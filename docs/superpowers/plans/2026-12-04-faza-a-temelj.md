@@ -67,7 +67,9 @@ Expected: verzija PostGIS-a (npr. `3.7 USE_GEOS=1 …`). Ako `CREATE EXTENSION p
 - [ ] **Step 3: Pokreni — očekuje se FAIL** (`php artisan test --compact tests/Feature/Foundation/DatabaseTest.php`; sqlite nema PostGIS)
 
 - [ ] **Step 4: Podesi**
-- `phpunit.xml`: `DB_CONNECTION=pgsql`, `DB_DATABASE=voltis_testing`, `DB_HOST=127.0.0.1`, `DB_USERNAME=petar`; obriši `DB_URL`.
+- `phpunit.xml`: samo `DB_CONNECTION=pgsql` (obriši `DB_DATABASE` i `DB_URL` iz phpunit.xml — ime test baze dolazi iz `.env.testing`, da svaki worktree toka ima svoju).
+- `.env.testing` (van gita; dodaj u `.gitignore`): kopija `.env` sa `APP_ENV=testing`, `DB_DATABASE=voltis_testing`, `CACHE_STORE=array`, `SESSION_DRIVER=array`, `QUEUE_CONNECTION=sync`, `MAIL_MAILER=array`. U `.env.example` dodaj napomenu da se pravi `.env.testing`.
+- `.gitignore`: dodaj `/.worktrees/` i `/.env.testing`.
 - `tests/Pest.php`: `pest()->extend(TestCase::class)->use(RefreshDatabase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Feature');` Ukloni primjer `toBeOne` i `something()`.
 - Migracija `enable_postgis`: `CREATE EXTENSION IF NOT EXISTS postgis` i `pg_trgm` u `up()`; `down()` ništa ne briše.
 - `config/voltis.php` sa ključevima iz Interfaces; vrijednosti iz `.env` (`PV_ENGINE_URL=http://127.0.0.1:8001`, `NOMINATIM_USER_AGENT="Voltis/0.1 (studentski projekat)"`, `EMAPA_BASE_URL=https://emapa.me`, `OVERTURE_RELEASE=`, `IMPORT_BBOX=19.18,42.38,19.32,42.52`, `LLM_ENABLED=false`, `VOLTIS_DEMO_EMAIL=demo@voltis.test`). Iste ključeve upiši u `.env.example` (bez tajni).
