@@ -57,7 +57,7 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
 - **`inputs` u odgovoru.** `AssessResponse` (POST i `GET /api/assessments/{id}`) nosi `inputs` = tačno tijelo `AssessRequest` (isto što i `assessments.inputs`). Vraća ga `AssessmentPresenter::present()`.
 - **`assess.request.json` je zakucan u Fazi A:** `building_id: null`, `emapa_building_id: 173393`, `polygon` = `roof.outline_lonlat` iz `real-data.json` (7 decimala), `roof_type: "gable"`, `tilt_deg: null` i `aspect_deg: null` (korisnik ih nije dirao), `consumption: {kind: "kwh_year", value: 5000, values: null}`, `connection_kw: 11`, `phases: 3`, `has_discount: false`, `building_type: "house"`, sva četiri `overrides` `null`.
 - **`src: user` samo za ono što je korisnik poslao.** Frontend šalje `aspect_deg` samo kad je korisnik okrenuo strelicu, a `tilt_deg` samo kad ga je dirnuo. Bez njih strana krova dolazi iz Overture `roof_direction` (`overture`) ili iz obrisa (`voltis`), a nagib iz PVGIS optimuma za ravan krov (`pvgis`) ili iz `default_tilt_sloped` (`param:default_tilt_sloped`).
-- **Istočna i zapadna varijanta (SPEC §7 R6).** `recommendation.variants` je lista `{side: 'istok' | 'zapad', aspect_deg: number, kwh_year: Sourced<number>}`, prazna kad R6 ne važi. Računa je ovaj tok: `kwh_year = round(kwp × specific_yield × orientation_yield_east_30 ÷ orientation_yield_south_30)`, odnosno sa `_west_30` za zapad. Lista se čuva u `rules_fired.variants`.
+- **Istočna i zapadna varijanta (SPEC §7 R6).** `recommendation.variants` je lista `{side: 'istok' | 'zapad', aspect_deg: number, kwh_year: Sourced<number>}`, prazna kad R6 ne važi. Računa je ovaj tok: `kwh_year = round(kwh_year procjene × OrientationFactor::forAspect(-90) ÷ OrientationFactor::forAspect(trenutni aspect))` za istok, odnosno `forAspect(90)` za zapad. `App\Support\OrientationFactor` pravi Faza A, po opisu iz plana `buildings-import`. Lista se čuva u `rules_fired.variants`.
 - **Van Crne Gore cijeli `economics` je `null`**, i u odgovoru i u koloni, uključujući `breakdown`. Voltis računa po crnogorskim propisima i cijenama (R4), pa za taj krov nema investicije, uštede ni CO₂. Kalkulatori uštede i CO₂ se tada ne zovu.
 - **Oblici JSON kolona i primjer `assess.json` su ugovor ovog plana** (sekcija ispod). Faza A ih koristi u `AssessmentFactory::showcase()`, u seed-u i u `resources/js/fixtures/assess.json`.
 - **Ugovorni testovi.** Pripremu za `api.assess`, `api.assessments.show` i `api.assessments.pack` propisuje i piše Faza A Task 9. Tok samo skida `skip`.
@@ -194,7 +194,7 @@ Oblici kolona tabele `assessments` (isti ishod; `AssessmentFactory::showcase()` 
 
 - Tok mijenja samo `app/Services/Sources/Pvgis/`, `app/Services/Assessment/`, `app/Http/Controllers/Api/Assessment/`, `app/Http/Requests/Assessment/`, `routes/api/assess.php`, `app/Console/Commands/Assessment/` i `tests/Feature/Assessment/`. Izuzeci po README pravilu 6: redovi `// tok: pvgis-assess` u `tests/Feature/Foundation/ContainerTest.php` i `->skip('tok: pvgis-assess')` u `tests/Feature/Contract/*`.
 - Ugovori i servisi drugih tokova se samo koriste: `RoofGeometry`, `HorizonBuilder` (roof-geometry), `ExpertSystem` (rules), `SavingsCalculator`, `Co2Calculator`, `ConsumptionConverter` (economics), `PvEngineClient` (series). Ako se njihovo ponašanje razlikuje od ovog plana, tok staje i javlja (`hc send t151`), a tuđi kod ne mijenja.
-- „Nema konstanti u kodu" (SPEC §0.4). Brojevi dolaze iz `parameters`: `system_loss`, `usable_factor`, `panel_wp_per_m2`, `default_tilt_sloped`, `floor_height`, `assumed_building_height`, `cedis_decision_days`, `gamma_pdc`, `albedo`, `faiman_u0`, `faiman_u1`. U kodu smiju stajati samo operativne vrijednosti: PVGIS adresa i verzija API-ja (`https://re.jrc.ec.europa.eu/api/v5_3/`), keš 30 dana, 2 ponovna pokušaja na 500 ms, vremenska ograničenja zahtjeva i starost 30 dana za `refreshStale` (SPEC §11).
+- „Nema konstanti u kodu" (SPEC §0.4). Brojevi dolaze iz `parameters`: `system_loss`, `usable_factor`, `panel_wp_per_m2`, `default_tilt_sloped`, `floor_height`, `assumed_building_height`, `cedis_decision_days`, `gamma_pdc`, `albedo`, `faiman_u0`, `faiman_u1` i `orientation_yield_*` (preko `OrientationFactor`). U kodu smiju stajati samo operativne vrijednosti: PVGIS adresa i verzija API-ja (`https://re.jrc.ec.europa.eu/api/v5_3/`), keš 30 dana, 2 ponovna pokušaja na 500 ms, vremenska ograničenja zahtjeva i starost 30 dana za `refreshStale` (SPEC §11).
 - „Nema izmišljenih vrijednosti" (SPEC §0.3). Parametar bez vrijednosti daje `null` do UI-ja. Kad PVGIS ne odgovori, vraća se samo raniji stvarni rezultat za isti unos (`stale: true`), inače 503. Neprepoznat odgovor izvora je `SourceUnavailable`, nikad nula.
 - Konvencije (dizajn spec §4): aspect 0 = jug, −90 = istok, 90 = zapad, ±180 = sjever. PVGIS `aspect` koristi istu konvenciju. Horizont je 36 vrijednosti od sjevera u smjeru kazaljke, a isto tako ga prima PVGIS `userhorizon` (SPEC §5.1). Koordinate u PVGIS upitima i ključevima keša su `sprintf('%.6f')`. Vrijeme je UTC.
 - PVGIS se zove samo sa servera, sa keširanjem i najviše 2 ponovna pokušaja (dizajn spec §10, NFR-7). Nijedan test ne izlazi na mrežu (`Http::preventStrayRequests()`). Jedini mrežni koraci su jednokratna snimanja fixture-a u Task 2 i Task 10, van Pest-a.
@@ -279,6 +279,7 @@ grep -n "tok: pvgis-assess" tests/Feature/Foundation/ContainerTest.php tests/Fea
 grep -n "buildings_emapa\|assess.request.json\|Assessment::factory()->showcase()" tests/Feature/Contract/*.php
 grep -n "assess\|pack\|show" routes/api/assess.php
 grep -n "economics" database/migrations/*_create_assessments_table.php resources/js/types/contracts.ts
+grep -n "function forAspect" app/Support/OrientationFactor.php
 ```
 
 Expected:
@@ -287,7 +288,8 @@ Expected:
 - dva reda u `ContainerTest` (`PvgisClient`, `AssessmentService`);
 - `skip('tok: pvgis-assess')` na ugovornim testovima za `assess`, `show` i `pack`, a njihova priprema (Faza A Task 9) postoji: red `buildings_emapa` 173393, tijelo `assess.request.json`, `Assessment::factory()->showcase()`;
 - sve tri rute;
-- kolona `assessments.economics` je `nullable` i TS `AssessResponse.economics` dozvoljava `null` (van CG je `null`).
+- kolona `assessments.economics` je `nullable` i TS `AssessResponse.economics` dozvoljava `null` (van CG je `null`);
+- `App\Support\OrientationFactor::forAspect(float $aspectDeg): ?float` postoji (Faza A).
 
 Ako se potpis razlikuje: `hc send t151 "tok pvgis-assess: ugovor se razlikuje: <šta>"` i stani.
 
@@ -555,9 +557,10 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
 - Consumes: `RoofAssessor`, `AssessedRoof` (Task 4); `AssessInputData` (Task 3); `PvgisClient::pvcalc` (Task 2); `ConsumptionConverter::toAnnualKwh(Consumption $c, float $connectionKw): ?float`; `ExpertSystem::evaluate(RuleInput $in): Recommendation` sa `RuleInput(..., ?float $kwpOverride = null)`; `SavingsCalculator::calculate(EconomicsInput $in): Economics`; `Co2Calculator::calculate(float $kwhYear): Co2Result`; model `App\Models\Assessment`.
 - Produces:
   - `final class AssessmentUnavailable extends RuntimeException` sa `__construct(public readonly ?Assessment $lastKnown, SourceUnavailable $previous)`. Poruka je poruka `$previous`.
-  - `OrientationVariants::__construct(Parameters $parameters)`; `for(Recommendation $rec, float $specificYield): array` (`list<array{side: 'istok'|'zapad', aspect_deg: float, kwh_year: array{value: float, unit: string, src: string}}>`):
-    - prazna lista kad je `rec.kwp` `null`, kad pravilo R6 nema `fired === true`, ili kad bilo koji od `orientation_yield_east_30`, `orientation_yield_west_30`, `orientation_yield_south_30` nema vrijednost;
-    - inače dva elementa, tim redom: `['side' => 'istok', 'aspect_deg' => -90.0, 'kwh_year' => Sourced::of(round(rec.kwp × specificYield × east_30 ÷ south_30), 'param:orientation_yield_east_30', 'kWh')]` i `['side' => 'zapad', 'aspect_deg' => 90.0, 'kwh_year' => Sourced::of(round(rec.kwp × specificYield × west_30 ÷ south_30), 'param:orientation_yield_west_30', 'kWh')]`.
+  - `OrientationVariants::__construct(OrientationFactor $orientation)` (`App\Support\OrientationFactor`, Faza A: `forAspect(float $aspectDeg): ?float` = linearna interpolacija `orientation_yield_*_30` po aspectu ÷ `orientation_yield_optimum`, `null` kad vrijednost nedostaje); `for(Recommendation $rec, float $kwhYear, float $aspectDeg): array` (`list<array{side: 'istok'|'zapad', aspect_deg: float, kwh_year: array{value: float, unit: string, src: string}}>`):
+    - `current = forAspect($aspectDeg)`;
+    - prazna lista kad je `rec.kwp` `null`, kad pravilo R6 nema `fired === true`, kad je `current` `null` ili `<= 0`, ili kad je `forAspect(-90)` ili `forAspect(90)` `null`;
+    - inače dva elementa, tim redom: `['side' => 'istok', 'aspect_deg' => -90.0, 'kwh_year' => Sourced::of(round($kwhYear × forAspect(-90) ÷ current), 'param:orientation_yield_east_30', 'kWh')]` i `['side' => 'zapad', 'aspect_deg' => 90.0, 'kwh_year' => Sourced::of(round($kwhYear × forAspect(90) ÷ current), 'param:orientation_yield_west_30', 'kWh')]`.
   - `PvgisAssessmentService::__construct(RoofAssessor $roofs, PvgisClient $pvgis, ConsumptionConverter $consumption, ExpertSystem $experts, SavingsCalculator $savings, Co2Calculator $co2, OrientationVariants $variants, Parameters $parameters)`; `assess(AssessInput $in): Assessment`. Koraci redom:
     1. `annual = toAnnualKwh(consumption, connectionKw)`. Kad je `null`, baca `ValidationException` na `consumption.value` sa T1. Kad je `<= 0`, isto sa T2. Oba slučaja se dešavaju prije bilo kog poziva izvora.
     2. `roof = roofs->assess(in)`.
@@ -565,7 +568,7 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
     4. `rec = experts->evaluate(new RuleInput(annual, pv.specificYield, roof.roofMaxKwp, connectionKw, phases, aspect, buildingType, inMontenegro, hasDiscount, overrides.kwp))` — `roofMaxKwp` je nezaokružen ili `null`, nikad 0.
     5. Kad je `rec.kwp !== null`:
        - `kwhYear = round(rec.kwp × pv.kwhYear)` i `kwhMonth[i] = round(rec.kwp × pv.kwhMonth[i])`;
-       - `variants = variants->for(rec, pv.specificYield)`;
+       - `variants = variants->for(rec, kwhYear, aspect)` (`aspect` = vrijednost iz `AssessedRoof::$aspectDeg`);
        - samo kad je `inMontenegro`: `econ = savings->calculate(new EconomicsInput(rec.kwp, kwhYear, kwhMonth, annual, hasDiscount, overrides.price_per_kwp))` i `co2 = co2->calculate(kwhYear)`. Van Crne Gore se ne zovu, a `economics` je `null`.
 
        Kad je `rec.kwp` `null`, baca se `ValidationException::withMessages(['consumption.value' => [T5]])` i ništa se ne upisuje (`assessments.kwp > 0`, dizajn spec §6.3).
@@ -660,8 +663,8 @@ it('assesses the showcase roof like real-data.json', function () {
     - `polygon: AssessFixtures::square(42.0683, 19.5126, 10)`, `roof_type: 'flat'` (Skadar, isti PVGIS fixture) → `in_montenegro === false`, `rules_fired.regime === 'out_of_scope'`, `kwp === 3.9`, `kwh_year === 4994.0`, a `economics` je `null` (ni `breakdown` ne postoji).
   - `it('does not price a roof outside Montenegro')` — `$this->mock(SavingsCalculator::class)->shouldNotReceive('calculate')` i `$this->mock(Co2Calculator::class)->shouldNotReceive('calculate')`, Skadar kao gore → procjena je upisana, `economics === null`, `pack_eligible === false`.
   - `it('offers east and west variants for a roof facing north')` — `aspect_deg: 180` → R6 ima `fired === true`, a `rules_fired['variants']` je:
-    `[['side' => 'istok', 'aspect_deg' => -90.0, 'kwh_year' => ['value' => 4000.0, 'unit' => 'kWh', 'src' => 'param:orientation_yield_east_30']], ['side' => 'zapad', 'aspect_deg' => 90.0, 'kwh_year' => ['value' => 3950.0, 'unit' => 'kWh', 'src' => 'param:orientation_yield_west_30']]]`
-    (3,9 × 1.280,4 × 1.123 ÷ 1.402 = 3.999,8; 3,9 × 1.280,4 × 1.109 ÷ 1.402 = 3.950,0). Poslije `setParameter('orientation_yield_south_30', null)` i novog servisa → `variants === []`.
+    `[['side' => 'istok', 'aspect_deg' => -90.0, 'kwh_year' => ['value' => 7312.0, 'unit' => 'kWh', 'src' => 'param:orientation_yield_east_30']], ['side' => 'zapad', 'aspect_deg' => 90.0, 'kwh_year' => ['value' => 7221.0, 'unit' => 'kWh', 'src' => 'param:orientation_yield_west_30']]]`
+    (`kwh_year` 4.994 jer lažni PVGIS vraća isti odgovor za svaku stranu; `forAspect(180)` = 767/1411, `forAspect(-90)` = 1123/1411, `forAspect(90)` = 1109/1411: 4.994 × 1.123 ÷ 767 = 7.311,9; 4.994 × 1.109 ÷ 767 = 7.220,8). Poslije `setParameter('orientation_yield_north_30', null)` i novog servisa (`app(AssessmentService::class)`, jer `OrientationFactor` drži `Parameters`) → `variants === []`.
 
 - [ ] **Step 2: Pokreni — očekuje se FAIL**
 
@@ -730,7 +733,7 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
       - `specific_yield` = `Sourced` sa `unit 'kWh/kWp'` i `src 'pvgis'`;
     - `recommendation` — `rules_fired` bez promjena (uključujući `variants`);
     - `economics` — kolona bez `source_keys`, ili `null` kad je kolona `null` (van Crne Gore);
-    - `sources` — `Sources::collect` nad sortiranim jedinstvenim skupom: svi `src` iz `roof_geometry` (uključujući `roof_height_m`), `production`, `recommendation.variants[].kwh_year` i `economics`, plus `roof_geometry.horizon_source_keys`, `economics.source_keys` (kad `economics` nije `null`), `rules`, i `param:orientation_yield_south_30` kad `variants` nije prazna. Datum u `sources.pvgis.date` je `fetched_at->toDateString()`;
+    - `sources` — `Sources::collect` nad sortiranim jedinstvenim skupom: svi `src` iz `roof_geometry` (uključujući `roof_height_m`), `production`, `recommendation.variants[].kwh_year` i `economics`, plus `roof_geometry.horizon_source_keys`, `economics.source_keys` (kad `economics` nije `null`), `rules`, i `param:orientation_yield_north_30` kad `variants` nije prazna (faktor trenutne strane za krov na koji R6 upozori leži između istoka ili zapada i sjevera). Datum u `sources.pvgis.date` je `fetched_at->toDateString()`;
     - `stale` i `fetched_at` (`toIso8601ZuluString()`).
   - `AssessController::__invoke(AssessRequest $request, AssessmentService $service, AssessmentPresenter $presenter): JsonResponse`:
     - uspjeh → 200 sa `present($a)`;
