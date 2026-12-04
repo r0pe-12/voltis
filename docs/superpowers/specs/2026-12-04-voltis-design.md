@@ -25,7 +25,7 @@ Dogovor tima je `docs/SPEC.md`. Ovaj dokument **ne ponavlja** SPEC, nego dodaje 
 
      **Kako ovo koristimo u kodu:** Laravel `EmapaClient` (`app/Services/Sources/Emapa/`, interfejs `App\Contracts\EmapaClient` iz Faze A) poziva ovaj URL sa servera i kešira odgovor u Redis-u 7 dana po `(layer, round(lng,6), round(lat,6))`. Redis lock drži ≤ 1 zahtjev u sekundi prema eMapi. Izuzetak od §10: prema eMapi nema ponovnih pokušaja (403 se ne popravlja ponavljanjem, a obećali smo 1 zahtjev u sekundi); šalje se samo Chrome User-Agent, po tački 2 dozvole, bez drugih zaglavlja pregledača. Pozivaoci:
      - `GET /api/buildings/at` (klik na mapi ili centar nacrtanog poligona) → `objekti` i `parcele` za tu tačku, redosljed u §5.3. Podaci iz `objekti` ulaze u procjenu (obris, površina, visina, tip krova), a broj parcele + K.O. + opština idu u tehnička polja CEDIS obrasca 002 (bez ličnih podataka);
-     - `NeighborHorizon` (FR-17) → do 36 poziva, po jedan po pravcu unutar 150 m (SPEC §6.2), sa dedupom po `id`.
+     - `NeighborHorizon` (FR-17) **ne zove eMapu** (36 poziva na 1 req/s ruši NFR-2 < 5 s): susjedi i njihove visine dolaze iz baze — Overture `buildings` i već keširani `buildings_emapa`.
 
      **Poznato stanje (provjereno 4.12.2026):** iz pravog pregledača endpoint vraća 200; sa servera (curl sa Chrome User-Agent-om) vraća Cloudflare 403. Tim je odlučio da per-klik ostaje ovako dizajniran. Ponašanje kad eMapa ne vrati 200 je **dio ugovora**, ne greška: `EmapaClient` vraća `null` (i bilježi `emapa_unavailable` u log), `/api/buildings/at` pada na Overture, a `NeighborHorizon` na Overture visine. Agent ovo **ne pokušava zaobići** (bez stealth zaglavlja, bez headless browsera na serveru); ako u produkciji stalno dobija 403, to javlja orkestratoru i tim odlučuje.
 
@@ -101,6 +101,8 @@ Osnova je §9 SPEC-a. Ovdje su promjene i dodatna polja:
 - `montenegro_border` (`id INT PK`, `geom MultiPolygon 4326 GiST`): statičan obris iz OSM-a, za provjeru „objekat u CG".
 
 ### 5.3 Izvor zgrade za klik
+
+Azimut krova aplikacija računa metodom iz SPEC §6.1 (orijentisani omotač, geodetski azimut). Za krov 2090/144 to daje aspect 55°; vrijednost 54° u `docs/design/data/real-data.json` i primjerima je iz najduže stranice obrisa i služi samo kao primjer oblika podataka.
 
 `GET /api/buildings/at?lat&lng` redom:
 

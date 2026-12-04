@@ -8,13 +8,7 @@
 
 **Tech Stack:** Python 3.12, FastAPI, Pydantic v2, pvlib, pandas, numpy, pytest, httpx (`TestClient`), `uv` (verzije zaključane u Fazi A, `pv-engine/uv.lock`).
 
-**Spec:** `docs/superpowers/specs/2026-12-04-voltis-design.md` (§4, §6.4) i `docs/SPEC.md` (§5.1, §6.4, §16). Ugovor je u planu Faze A (`2026-12-04-faza-a-temelj.md`): Task 11 (`pv-engine/pv_engine/schemas.py`) i Task 7 (`SimulateRequest`, `ValidateRequest`, `ValidateResult`). Podaci: `docs/design/data/real-data.json` i `tests/Fixtures/sources/{om_forecast,om_satellite,pvgis_roof}.json`.
-
-## Zahtjev za izmjenu ugovora (ne blokira ovaj tok)
-
-- **Šta:** dopuna opisa DTO-a `WeatherHour` (Faza A, Task 7) za `PvgisClient::tmy()`. Za PVGIS TMY važi `ts = time(UTC) + inputs.location.irradiance_time_offset h + 30 min`.
-- **Zašto:** pv-engine računa položaj sunca za `ts − 30 min`, kao i za Open-Meteo. PVGIS TMY daje zračenje u trenutku `time(UTC) + irradiance_time_offset`; 4.12.2026. taj pomak je bio 0,1726 h, odnosno oko 10 min. Ako `pvgis-assess` „kraj sata" shvati kao `time + 1 h`, sunce kasni 20 min. Tada `/validate` za krov 2090/144 daje +7,4 % umjesto +5,5 % (provjereno 4.12. sa pvlib 0.16.1), pa izvještaj pogrešno pokazuje grešku u modelu.
-- **Minimalno:** jedna rečenica u opisu `WeatherHour` i u planu toka `pvgis-assess`. pv-engine i šeme ostaju isti. Ovaj tok sam pravi svoje TMY primjere po istom pravilu (Task 5).
+**Spec:** `docs/superpowers/specs/2026-12-04-voltis-design.md` (§4, §6.4) i `docs/SPEC.md` (§5.1, §6.4, §16). Ugovor je u planu Faze A (`2026-12-04-faza-a-temelj.md`): Task 11 (`pv-engine/pv_engine/schemas.py`) i Task 7 (`SimulateRequest`, `ValidateRequest`, `ValidateResult`, `WeatherHour`). Podaci: `docs/design/data/real-data.json` i `tests/Fixtures/sources/{om_forecast,om_satellite,pvgis_roof}.json`.
 
 ## Global Constraints
 
@@ -28,8 +22,9 @@
   - `P = P_dc · (1 − loss)`.
 - Konvencije (dizajn spec §4):
   - `pvlib_az = (aspect + 180) mod 360` (aspect 0 = jug, −90 = istok, 90 = zapad, ±180 = sjever);
-  - horizont je 36 vrijednosti od sjevera u smjeru kazaljke, na 10°;
+  - horizont je 36 vrijednosti od sjevera u smjeru kazaljke, na 10°; `roof.horizon` je kombinovani horizont krova (`roofs.horizon_json`, `list<float>` od 36);
   - `ts` je kraj sata u UTC, a položaj sunca se računa za `ts − 30 min`;
+  - za PVGIS TMY ugovor (Faza A, Task 7, `WeatherHour`) propisuje `ts = time(UTC) + irradiance_time_offset h + 30 min`, pa `ts − 30 min` pada u trenutak PVGIS zračenja. pv-engine i tada samo oduzima 30 min, bez posebnog slučaja za TMY;
   - albedo 0,2 i izotropno nebo dolaze iz zahtjeva.
 - Odgovor `/simulate`: `ts` je isti trenutak kao ulazni `ts` (kraj sata, ne sredina), u UTC sa `Z`.
 - Tok mijenja **samo** `pv-engine/pv_engine/` (osim `schemas.py`) i `pv-engine/tests/`. Ne dira `pyproject.toml`, `uv.lock` ni `schemas.py`. Dostupne zavisnosti su `fastapi`, `uvicorn`, `pydantic`, `pvlib`, `pandas`, `numpy`, a za razvoj `pytest` i `httpx`. Za sve ostalo javi `hc send t151`.
@@ -391,7 +386,7 @@ git commit -m "feat(pv-engine): POST /simulate"
 Kako se pravi fajl:
 
 - Red `outputs.tmy_hourly[]` postaje sat:
-  - `ts` = `time(UTC)` (format `%Y%m%d:%H%M`, UTC) `+ inputs.location.irradiance_time_offset` h `+ 30 min`, zaokruženo na sekundu, ISO sa `Z`;
+  - `ts` = `time(UTC)` (format `%Y%m%d:%H%M`, UTC) `+ inputs.location.irradiance_time_offset` h `+ 30 min`, zaokruženo na sekundu, ISO sa `Z` (pravilo iz ugovora za TMY, Faza A, Task 7, `WeatherHour`);
   - `ghi = G(h)`, `dni = Gb(n)`, `dhi = Gd(h)`, `temp = T2m`, `wind = WS10m`.
 - `model` je `{"albedo": 0.2, "faiman_u0": 25.0, "faiman_u1": 6.84}`.
 - U docstring skripte upiši URL-ove i datum preuzimanja.

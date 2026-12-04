@@ -10,10 +10,13 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-04-voltis-design.md` (§4, §6.4, §9, §10) i `docs/SPEC.md` (§5, §5.1, §5.2, §6.4, §6.5, §11, NFR-1, NFR-3, NFR-7). Ugovori: `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 5, 7, 8, 11. Podaci: `docs/design/data/real-data.json`, snimci `tests/Fixtures/sources/om_forecast.json` i `om_satellite.json`.
 
-## Zahtjev za izmjenu ugovora
+## Odluke orkestratora koje plan prati
 
-1. **Blokira završnu provjeru — `tests/Feature/Foundation/ContainerTest.php` (Faza A Task 7).** Test traži da „poziv bilo koje metode prazne implementacije baca `NotImplemented`". Čim tok implementira klasu, to više ne važi (`forecast([])` vraća `[]`, ostale metode idu na `Http`), pa `php artisan test` pada u svakom toku, a tok ne smije da mijenja test. Minimalno: prazne implementacije u Fazi A nose atribut `#[App\Support\Placeholder]`, a `ContainerTest` provjerava `NotImplemented` samo za klase koje ga još imaju; tok uklanja atribut iz svojih klasa (to su njegovi fajlovi). Ovaj plan to radi u Task 2, 3 i 6 ako atribut postoji; ako orkestrator izabere drugi način, Task 7 Step 3 ga slijedi.
-2. **Preporuka (ne blokira) — `roofs.horizon_json`.** Faza A ne određuje oblik. Predlog: `list<float>` sa 36 vrijednosti kombinovanog horizonta (SPEC §6.2), a `RoofFactory::showcase()` i `DemoRoofsSeeder` ga upisuju (showcase: `horizon.terrain_36_from_north_cw` iz `real-data.json`; ostalih 7: PVGIS `printhorizon`, jednom, u Fazi A Task 6 Step 1, kao i obrisi). Dok toga nema, ovaj tok prihvata i `list<float>` i `{terrain, buildings, combined}`, a za `null` šalje 36 nula (ravan horizont) i bilježi `series.horizon_missing`.
+Zahtjevi za izmjenu ugovora iz prve verzije ovog plana su riješeni u Fazi A; ovaj plan nema otvorenih zahtjeva.
+
+- `tests/Feature/Foundation/ContainerTest.php`: provjera `NotImplemented` je dataset sa po jednim redom po interfejsu i komentarom `// tok: <ime>`; ovaj tok u posljednjem zadatku briše svoja tri reda (`OpenMeteoClient`, `PvEngineClient`, `SeriesFetcher`) — jedina dozvoljena izmjena fajla Faze A (README pravilo 6).
+- `roofs.horizon_json` je tačno `list<float>` od 36 vrijednosti (kombinovani horizont); Faza A seed ga puni za showcase i demo krovove. Kolona je i dalje nullable, pa `null` (krov bez izračunatog horizonta) daje 36 nula uz `series.horizon_missing` u logu; svaki drugi oblik je neispravan krov.
+- PVGIS TMY: `ts = time(UTC) + irradiance_time_offset h + 30 min` (pravi `pvgis-assess`), pa `ts` u `ValidateRequest::$tmy` nije na punom satu — `PvEngineWire` ga šalje sa minutama i sekundama, bez zaokruživanja.
 
 Tumačenja ugovora (bez izmjene; ovaj tok ih koristi, ostali tokovi treba da ih znaju):
 - `PvEngineClient::simulate()` vraća `array<string, list<array{ts: CarbonImmutable, kwh: float}>>` — ključ je `roof_id` kao string, `ts` u UTC.
@@ -23,7 +26,7 @@ Tumačenja ugovora (bez izmjene; ovaj tok ih koristi, ostali tokovi treba da ih 
 
 ## Global Constraints
 
-- Tok mijenja samo: `app/Services/Sources/OpenMeteo/`, `app/Services/Sources/PvEngine/`, `app/Services/Series/`, `tests/Feature/Series/`. Ugovore, modele, `app/Support`, posao `FetchHourlySeries`, `tests/Fixtures/`, `config/voltis.php`, `composer.json` samo čita; potrebna izmjena → `hc send t151`.
+- Tok mijenja samo: `app/Services/Sources/OpenMeteo/`, `app/Services/Sources/PvEngine/`, `app/Services/Series/`, `tests/Feature/Series/`, plus brisanje svojih redova `// tok: series` u `tests/Feature/Foundation/ContainerTest.php` (Task 7). Ugovore, modele, `app/Support`, posao `FetchHourlySeries`, `tests/Fixtures/`, `config/voltis.php`, `composer.json` samo čita; potrebna izmjena → `hc send t151`.
 - Nijedan test ne izlazi na mrežu (`Http::preventStrayRequests()` je globalno u `tests/Pest.php`); svaki `Http::fake` navodi tačan endpoint. Pauze između pokušaja: `Sleep::fake()`. Vrijeme: `travelTo()`.
 - Open-Meteo Forecast: `https://api.open-meteo.com/v1/forecast`, `hourly=shortwave_radiation,direct_normal_irradiance,diffuse_radiation,temperature_2m,wind_speed_10m`, `past_days=1`, `forecast_days=2`, `timezone=GMT`, `wind_speed_unit=ms`; **jedan poziv za sve ćelije** (koordinate odvojene zarezom).
 - Open-Meteo Satellite: `https://satellite-api.open-meteo.com/v1/archive`, `models=satellite_radiation_seamless`, `hourly=shortwave_radiation,direct_normal_irradiance,diffuse_radiation`, `timezone=GMT`; posljednja 24 h, po ćeliji. Koordinate ćelije su `GridCell::center()`.
@@ -64,7 +67,7 @@ ls app/Contracts/{OpenMeteoClient,PvEngineClient,SeriesFetcher}.php \
 
 Expected: svi postoje. Potpisi interfejsa i DTO-ova moraju biti kao u Interfaces blokovima ovog plana (prepisani iz Faze A Task 7); ako se razlikuju → `hc send t151 "tok series: ugovor <fajl> se razlikuje od plana: <šta>"` i čekaj.
 - [ ] **Step 4: Testovi Faze A prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` → sve PASS ili SKIPPED.
-- [ ] **Step 5: Zapiši stanje za Task 7** — `grep -rn "tok: series" tests` (ugovorni testovi za otključavanje) i `grep -rln "Placeholder" app/Services/Sources/OpenMeteo app/Services/Sources/PvEngine app/Services/Series tests/Feature/Foundation` (da li je usvojen zahtjev 1).
+- [ ] **Step 5: Zapiši stanje za Task 7** — `grep -rn "tok: series" tests` → `skip`-ovi ugovornih testova (ako ih ima) i tri reda `// tok: series` u dataset-u `tests/Feature/Foundation/ContainerTest.php`.
 
 ---
 
@@ -124,7 +127,7 @@ Ostali testovi u istom fajlu:
 
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Series/HttpOpenMeteoClientTest.php` (prazna implementacija baca `NotImplemented`).
 
-- [ ] **Step 3: Implementiraj `HttpOpenMeteoClient`** — konstante `FORECAST_URL`, `SATELLITE_URL`; `Http::timeout(20)->connectTimeout(5)->retry(3, 500, when: ConnectionException ili RequestException sa 5xx, throw: false)`; `ConnectionException` i ne-2xx → `SourceUnavailable`. Koordinate sa 4 decimale, spojene zarezom. Odgovor sa ključem `hourly` na vrhu je jedna lokacija → umotaj u niz; broj lokacija ≠ broj ćelija → `SourceUnavailable`. Jedan privatni parser kolona: `utc_offset_seconds` ≠ 0, nedostaje tražena promjenljiva ili različite dužine → `SourceUnavailable`; `ts = CarbonImmutable::createFromFormat('Y-m-d\TH:i', $time, 'UTC')`; sat sa ijednim `null` se preskače. Satelit: `start_date`/`end_date` su UTC datumi od `$from` i `$to`, zatim filter `$from < ts ≤ $to`. Ako klasa nosi `#[Placeholder]`, ukloni ga.
+- [ ] **Step 3: Implementiraj `HttpOpenMeteoClient`** — konstante `FORECAST_URL`, `SATELLITE_URL`; `Http::timeout(20)->connectTimeout(5)->retry(3, 500, when: ConnectionException ili RequestException sa 5xx, throw: false)`; `ConnectionException` i ne-2xx → `SourceUnavailable`. Koordinate sa 4 decimale, spojene zarezom. Odgovor sa ključem `hourly` na vrhu je jedna lokacija → umotaj u niz; broj lokacija ≠ broj ćelija → `SourceUnavailable`. Jedan privatni parser kolona: `utc_offset_seconds` ≠ 0, nedostaje tražena promjenljiva ili različite dužine → `SourceUnavailable`; `ts = CarbonImmutable::createFromFormat('Y-m-d\TH:i', $time, 'UTC')`; sat sa ijednim `null` se preskače. Satelit: `start_date`/`end_date` su UTC datumi od `$from` i `$to`, zatim filter `$from < ts ≤ $to`.
 
 - [ ] **Step 4: Pokreni — PASS** (ista komanda).
 
@@ -160,11 +163,11 @@ git commit -m "feat(series): Open-Meteo forecast and satellite client"
   - `it('reads the model parameters from the parameters table')` — `PvEngineWire::model(...)` je `['albedo' => 0.2, 'faiman_u0' => 25.0, 'faiman_u1' => 6.84]`; `PvEngineWire::parameter($p, 'gamma_pdc') === -0.0035`; `PvEngineWire::parameter($p, 'usable_factor')` baca `MissingParameter` (u seed-u je `null`).
   - `it('throws SourceUnavailable when pv-engine is down', ...)->with([...])` — dataset: tri odgovora 503 (`Http::assertSentCount(3)`); `Http::failedConnection()`; tijelo 200 bez `results`. Poruka sadrži `pv-engine`.
   - `it('does not retry a 422 from pv-engine')` — 422 → `SourceUnavailable`; `Http::assertSentCount(1)`.
-  - `it('validates a roof against the pvgis yearly total')` — fake `pv-engine.test/validate` → `{"engine_kwh_year": 1395, "pvgis_kwh_year": 1402, "diff_pct": -0.5}`; rezultat `ValidateResult(1395.0, 1402.0, -0.5)`; poslato tijelo ima `pvgis_kwh_year` 1402 i `tmy[0]` sa ključevima `ts, ghi, dni, dhi, temp, wind`.
+  - `it('validates a roof against the pvgis yearly total')` — fake `pv-engine.test/validate` → `{"engine_kwh_year": 1395, "pvgis_kwh_year": 1402, "diff_pct": -0.5}`; rezultat `ValidateResult(1395.0, 1402.0, -0.5)`; poslato tijelo ima `pvgis_kwh_year` 1402 i `tmy[0]` sa ključevima `ts, ghi, dni, dhi, temp, wind`; TMY sat sa `ts` 2005-01-01T10:40:30Z (PVGIS pomak, nije pun sat) poslat je kao `'2005-01-01T10:40:30Z'`.
 
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Series/HttpPvEngineClientTest.php`
 
-- [ ] **Step 3: Implementiraj** — `PvEngineWire` (`final`, statičke metode iz Interfaces). `HttpPvEngineClient`: `Http::baseUrl(config('voltis.pv_engine_url'))->acceptJson()->timeout(60)` (`validate`: 120), isti `retry` kao u Task 2; ne-2xx, `ConnectionException`, nedostaje `results` ili `hours` → `SourceUnavailable('pv-engine', …)` sa statusom i najviše 200 znakova tijela u poruci. Ako klasa nosi `#[Placeholder]`, ukloni ga.
+- [ ] **Step 3: Implementiraj** — `PvEngineWire` (`final`, statičke metode iz Interfaces). `HttpPvEngineClient`: `Http::baseUrl(config('voltis.pv_engine_url'))->acceptJson()->timeout(60)` (`validate`: 120), isti `retry` kao u Task 2; ne-2xx, `ConnectionException`, nedostaje `results` ili `hours` → `SourceUnavailable('pv-engine', …)` sa statusom i najviše 200 znakova tijela u poruci.
 
 - [ ] **Step 4: Pokreni — PASS** (ista komanda).
 
@@ -186,9 +189,9 @@ git commit -m "feat(series): Open-Meteo forecast and satellite client"
 
 - [ ] **Step 1: Napiši testove koji padaju**
   - `it('tracks the showcase roof at its centroid and cell')` — `Roof::factory()->showcase()->create()` → jedan `TrackedRoof`: `cell '42.4375_19.2875'`, `lat` 42.43226 ± 0.00005, `lng` 19.27724 ± 0.00005, `aspectDeg 54.0`, `tiltDeg 30.0`, `kwp 3.9`.
-  - `it('reads the horizon in either stored shape', ...)->with([...])` — `horizon_json` = niz `horizon.terrain_36_from_north_cw` iz `docs/design/data/real-data.json`, ili `['terrain' => <niz>, 'buildings' => null, 'combined' => <niz>]` → `horizon` je taj niz (prvi 3.8, deveti 5.3), `horizonAssumed false`.
+  - `it('sends the stored horizon')` — `horizon_json` = niz `horizon.terrain_36_from_north_cw` iz `docs/design/data/real-data.json` → `horizon` je taj niz (prvi 3.8, deveti 5.3), `horizonAssumed false`.
   - `it('assumes a flat horizon when none is stored')` — `horizon_json = null` → 36 nula, `horizonAssumed true`.
-  - `it('skips a roof that pv-engine would reject', ...)->with([...])` — dataset izmjena krova: `kwp 0`; `tilt_deg 95`; `aspect_deg 200`; `horizon_json` sa 35 vrijednosti; `horizon_json` sa jednim elementom `"x"`. Uz njega postoji jedan ispravan krov → `tracked()` vraća samo ispravan.
+  - `it('skips a roof that pv-engine would reject', ...)->with([...])` — dataset izmjena krova: `kwp 0`; `tilt_deg 95`; `aspect_deg 200`; `horizon_json` sa 35 vrijednosti; `horizon_json` sa jednim elementom `"x"`; `horizon_json` kao objekat `['combined' => <36 vrijednosti>]` (nije ugovoreni oblik). Uz njega postoji jedan ispravan krov → `tracked()` vraća samo ispravan.
   - `it('shapes a roof for pv-engine')` — `toEngineRoof(-0.0035, 0.14)` ima tačno ključeve `id, cell, lat, lon, tilt, aspect, kwp, gamma_pdc, loss, horizon`; `id` je string.
 
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Series/TrackedRoofRepositoryTest.php`
@@ -263,7 +266,7 @@ Redosljed u `run()` (algoritam koji potpisi ne određuju):
 
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Series/CellSeriesFetcherTest.php`
 
-- [ ] **Step 3: Implementiraj `run()`** po redosljedu iznad; rezultat `simulate` pretvori u `array<int, array<string, float>>` sa ključem sata `PvEngineWire::timestamp($hour['ts'])`. Ako klasa nosi `#[Placeholder]`, ukloni ga.
+- [ ] **Step 3: Implementiraj `run()`** po redosljedu iznad; rezultat `simulate` pretvori u `array<int, array<string, float>>` sa ključem sata `PvEngineWire::timestamp($hour['ts'])`.
 
 - [ ] **Step 4: Pokreni — PASS**; zatim `php artisan test --compact tests/Feature/Series` → sve PASS.
 
@@ -275,7 +278,7 @@ Redosljed u `run()` (algoritam koji potpisi ne određuju):
 
 **Files:** – (provjera; ako nešto ne prođe, ispravka samo u fajlovima toka)
 
-- [ ] **Step 1: Ugovorni testovi toka** — skini `->skip('tok: series')` sa testova nađenih u Task 1 Step 5 koji su u `tests/Feature/Series/`; ako je takav test u fajlu Faze A, ne diraj ga i javi `hc send t151 "tok series: otključati <test>"`. Pokreni ih — PASS.
+- [ ] **Step 1: Ugovorni testovi toka (README pravilo 6)** — skini `->skip('tok: series')` sa testova nađenih u Task 1 Step 5 (ako ih ima) i obriši tri reda `// tok: series` (`OpenMeteoClient`, `PvEngineClient`, `SeriesFetcher`) iz dataset-a `NotImplemented` u `tests/Feature/Foundation/ContainerTest.php`; ništa drugo u tom fajlu. `php artisan test --compact tests/Feature/Foundation/ContainerTest.php` → PASS.
 - [ ] **Step 2: Stvarni izvori (jednom, sa mreže, van testova)** — ako je pv-engine spojen u `main` (`git log main --merges --oneline | grep pv-engine`), prvo `git merge main` i pokreni pv-engine u pozadini (`uv run --directory pv-engine uvicorn pv_engine.main:app --host 127.0.0.1 --port 8001`). Zatim:
 
 ```bash
@@ -284,8 +287,8 @@ php artisan tinker --execute 'dump(app(App\Contracts\SeriesFetcher::class)->run(
 ```
 
 Expected sa pv-engine-om: `roofs 8`, `cells` = `select count(distinct grid_cell) from roofs` (7 po dizajn specu §9 + showcase), `failedCells []`, i `select count(*) from hourly_series where kwh_expected is not null` > 0. Bez pv-engine-a: svaka ćelija ima `['forecast', 'satellite']`, a `ghi_f` i `ghi_s` su upisani — u poruci orkestratoru napiši „integracija sa pv-engine čeka". Ako satelit vrati 400 zbog imena parametra, provjeri https://open-meteo.com/en/docs/satellite-radiation-api, ispravi konstantu i očekivanje u Task 2 testu, ponovi Task 2 Step 4 i ovaj korak.
-- [ ] **Step 3: Cijeli paket** — `php artisan test --compact` → sve PASS ili SKIPPED. Ako pada samo `tests/Feature/Foundation/ContainerTest.php` na provjeri `NotImplemented` za klase ovog toka (zahtjev 1 nije usvojen): ne mijenjaj test, javi `hc send t151 "tok series: ContainerTest pada na NotImplemented za HttpOpenMeteoClient, HttpPvEngineClient, CellSeriesFetcher — vidi Zahtjev 1 u planu toka"` i čekaj odgovor.
+- [ ] **Step 3: Cijeli paket** — `php artisan test --compact` → sve PASS ili SKIPPED (skip samo sa razlogom drugog toka).
 - [ ] **Step 4: Stil i statika** — `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse` → bez grešaka.
-- [ ] **Step 5: Vlasništvo** — `git diff --name-only main...HEAD` → samo putanje pod `app/Services/Sources/OpenMeteo/`, `app/Services/Sources/PvEngine/`, `app/Services/Series/`, `tests/Feature/Series/`.
+- [ ] **Step 5: Vlasništvo** — `git diff --name-only main...HEAD` → samo putanje pod `app/Services/Sources/OpenMeteo/`, `app/Services/Sources/PvEngine/`, `app/Services/Series/`, `tests/Feature/Series/` i `tests/Feature/Foundation/ContainerTest.php` (u njemu `git diff main...HEAD -- tests/Feature/Foundation/ContainerTest.php` pokazuje samo tri obrisana reda).
 - [ ] **Step 6: Commit** (ako su Step 1–4 nešto promijenili) — `git commit -am "chore(series): final checks"`
 - [ ] **Step 7: Javi** — `hc send t151 "tok series: gotovo, stream/series, Open-Meteo i pv-engine klijenti + CellSeriesFetcher; prošli sati prognoze se ne prepisuju; integracija sa pv-engine <provjerena|čeka>"`.
