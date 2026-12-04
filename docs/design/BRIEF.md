@@ -70,3 +70,18 @@ Plutajuće dugme za chat je uvijek vidljivo. Bot je **vođen razgovor sa dugmić
 - Ne pokrećeš druge agente.
 - Kad završiš dizajn sistem i prva dva landing poglavlja: `hc send t151 "dizajn: sistem + landing 1–2 gotovi, <kratko>"`, pa nastavi bez čekanja.
 - Kad završiš sve ili zapneš: `hc send t151 "<rezultat ili blokada; putanje fajlova; imena glavnih okvira>"`.
+
+## 7. Krug 3 — sve što je na sajtu mora biti u dizajnu, i to stvarno
+
+Sajt se pravi po dizajnu. Zato dizajn ne smije imati ništa što sajt neće prikazati, ni izmišljene prizore.
+
+1. **AI koncept kadrovi napolje.** `generated*.png` se ne koriste ni u jednom okviru koji prikazuje sajt (mogu ostati samo u posebnom okviru „Arhiva koncepata" ili se obrišu).
+2. **Prototipi u `docs/design/prototypes/`** — mali samostalni statični HTML fajlovi, biblioteke preko CDN-a samo za prototip (to nije kod aplikacije; aplikaciju kasnije pišu tokovi po njima):
+   - `landing-scene.html` — three.js scena kakvu će sajt stvarno imati: kuća, krov, paneli od osnovnih oblika, sunce, sjenke, tok energije. Stanje se bira parametrima (`?ch=3&progress=0.5`), uključujući okretanje kuće u poglavlju 3. Brojevi iz `data/real-data.json`.
+   - `map.html` — MapLibre GL: OpenFreeMap podloga stilizovana po našim tokenima, AWS Terrain Tiles teren + hillshade + nebo, 3D zgrade iz OpenFreeMap (OSM) sloja zgrada, izabrana zgrada 2090/144 iz `real-data.json` sa strelicom strane krova. Stanja: ništa izabrano, izabrana zgrada, crtanje, chat otvoren.
+   - `montenegro.html` — Landing 7: cijela Crna Gora u 3D sa stvarnim terenom, stvarnom granicom iz OSM-a (sačuvaj kao `data/montenegro-border.geojson`) i svjetlima na stvarnim naseljima iz OSM-a (veličina po broju stanovnika; `data/settlements.geojson`).
+   - Bez Google/Mapbox servisa, bez satelitskog snimka; atribucije vidljive (© OpenStreetMap contributors, OpenFreeMap, Mapzen/AWS Terrain Tiles, EU-DEM).
+3. **U pen.dev-u** prototipe prikaži kroz `browser` čvorove (lokalni statični server iz `docs/design/prototypes/`, npr. `python3 -m http.server 8765`) i/ili snimcima iz njih umjesto slika na ekranima. Okolina na ekranima mape mora biti stvarna (OSM zgrade oko Aerodromske), ne proceduralna.
+4. **Logo** završi (ne „privremen"): jednostavan znak + wordmark, kao SVG u `docs/design/logo/`.
+5. **MOTION.md** uskladi sa prototipom scene (iste pozicije kamere, iste vrijednosti po poglavljima).
+6. Javljanje kao ranije (`hc send t151`).
