@@ -23,7 +23,7 @@ Dogovor tima je `docs/SPEC.md`. Ovaj dokument **ne ponavlja** SPEC, nego dodaje 
 
   2. **Live, per-klik** — eMapa anonimno izlaže `/api/parcele/at?layer={objekti|parcele}&lng={lng}&lat={lat}`. Za `objekti` vraća GeoJSON objekta ispod tačke sa atributima: `id`, `gml_id`, `Broj_parcele`, `Katastarska_opština`, `Katastarski_srez`, `Opština`, `Površina`, `h` (visina u metrima), `hs` (šifra tipa krova; viđeno `g` za dvovodni — mapping u `parameters` ključevima `emapa.hs.*` popunjava tim kako se kliknu stvarni krovovi; nepoznata šifra = tip krova bira korisnik, kao u FR-3). Za `parcele` vraća poligon parcele + broj parcele + K.O. + opština. **Geometrija je EPSG:3857 metri** — pri upisu `ST_Transform(ST_SetSRID(geom, 3857), 4326)`.
 
-     **Kako ovo koristimo u kodu:** Laravel `EmapaClient` (`app/Services/Sources/Emapa/`, interfejs `App\Contracts\EmapaClient` iz Faze A) poziva ovaj URL sa servera i kešira odgovor u Redis-u 7 dana po `(layer, round(lng,6), round(lat,6))`. Redis lock drži ≤ 1 zahtjev u sekundi prema eMapi. Pozivaoci:
+     **Kako ovo koristimo u kodu:** Laravel `EmapaClient` (`app/Services/Sources/Emapa/`, interfejs `App\Contracts\EmapaClient` iz Faze A) poziva ovaj URL sa servera i kešira odgovor u Redis-u 7 dana po `(layer, round(lng,6), round(lat,6))`. Redis lock drži ≤ 1 zahtjev u sekundi prema eMapi. Izuzetak od §10: prema eMapi nema ponovnih pokušaja (403 se ne popravlja ponavljanjem, a obećali smo 1 zahtjev u sekundi); šalje se samo Chrome User-Agent, po tački 2 dozvole, bez drugih zaglavlja pregledača. Pozivaoci:
      - `GET /api/buildings/at` (klik na mapi ili centar nacrtanog poligona) → `objekti` i `parcele` za tu tačku, redosljed u §5.3. Podaci iz `objekti` ulaze u procjenu (obris, površina, visina, tip krova), a broj parcele + K.O. + opština idu u tehnička polja CEDIS obrasca 002 (bez ličnih podataka);
      - `NeighborHorizon` (FR-17) → do 36 poziva, po jedan po pravcu unutar 150 m (SPEC §6.2), sa dedupom po `id`.
 
@@ -386,7 +386,14 @@ Mapa se seli na `/mapa`. Landing je 3D priča na skrol: scena je zakačena preko
 - **Performanse i pristupačnost:** 3D kod se učitava lijeno; `prefers-reduced-motion` daje statične kadrove; bez WebGL-a ili na slabom uređaju prikazuje se slika; tekst i dugmad rade bez 3D-a.
 - **Tehnika:** `three` + `@react-three/fiber` + `@react-three/drei` za scenu, `motion` (`useScroll`) za vezu skrola i scene i za DOM animacije.
 
-## 13. Otvoreno (ide u `parameters` sa `needs_source=true`)
+## 13. Odluke tima (4.12.2026)
+
+- **CO₂:** koristi se IFI harmonizovani faktor 0,83 kg/kWh (parametar `emission_factor_ifi`). Gdje dizajn prikazuje raspon 1.298–4.145 kg, aplikacija prikazuje jednu vrijednost (krov 2090/144: 4.145 kg/god) sa izvorom.
+- **Ušteda u eurima** se računa **sa PDV-om** (parametar `vat_rate`), jer korisnik tako plaća račun.
+- **Kontrolna grupa (SPEC §16):** orkestrator u Fazi C predlaže 20 zgrada u Podgorici (10 kosih, 10 ravnih); nezavisna „prava" orijentacija dolazi iz ručno mapiranog OSM `roof:direction` gdje postoji, inače je tim mjeri na ortofotu. Petar potvrđuje CSV.
+- **Tarife, mrežarina, naknade, popusti i parametri panela:** vrijednosti iz primarnih izvora pribavlja orkestrator, Petar potvrđuje; dotle `needs_source = true`.
+
+## 14. Otvoreno (ide u `parameters` sa `needs_source=true`)
 
 Ostaje iz SPEC §20. Tim ih potvrđuje do predaje. Posebno:
 

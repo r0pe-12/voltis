@@ -209,7 +209,7 @@
   "savings_year_eur": {
    "value": null,
    "needs_source": true,
-   "note": "tarife EPCG/REGAGEN još nisu upisane — prikazati 'čeka potvrdu tarife'"
+   "note": "tarife i PDV još nijesu upisani — prikazati 'čeka potvrdu tarife'; ušteda se računa sa PDV-om"
   },
   "payback_years": {
    "value": null,
@@ -220,8 +220,10 @@
    "ifi_0_83": 4145,
    "grid_0_26": 1298,
    "grid_0_36": 1798,
-   "needs_source": true,
-   "note": "tim još bira faktor (SPEC §8)"
+   "needs_source": false,
+   "note": "odluka tima 4.12.2026: IFI 0,83 kg/kWh",
+   "chosen": "ifi_0_83",
+   "value": 4145
   }
  },
  "monitoring": {

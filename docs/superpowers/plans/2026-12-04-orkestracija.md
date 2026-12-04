@@ -76,7 +76,7 @@ Prioritet unutar talasa 1: `pv-engine` → `series` (posao svakog sata; čim su 
 ### Task 6: Faza C (poslije svih tokova)
 
 - [ ] End-to-end provjera na https://voltis.test: landing → mapa → klik na krov 2090/144 → procjena → prijava → Moj krov → unos proizvodnje → CEDIS paket; chat od landinga do mape.
-- [ ] Komanda `voltis:control-group` (kontrolna grupa od 20 krovova, SPEC §16) — mali tok ili orkestrator.
+- [ ] Kontrolna grupa (SPEC §16): orkestrator predlaže 20 zgrada u Podgorici (10 kosih, 10 ravnih; istina iz OSM `roof:direction` ili mjerenje na ortofotu), Petar potvrđuje CSV; komanda `voltis:control-group` računa grešku azimuta i proizvodnje.
 - [ ] Sigurnosni pregled (`/security-review`), throttle, IDOR testovi, CSP.
 - [ ] `README.md` repoa (pokretanje, arhitektura, izvori, atribucije uključujući eMapa).
 - [ ] Predaja Petru za deploy najkasnije 10.12.

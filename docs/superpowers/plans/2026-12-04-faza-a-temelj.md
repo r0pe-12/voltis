@@ -255,9 +255,8 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 | net_billing_discount | 0.05 | fraction | Zakon o OIE čl. 69 | false |
 | simplified_max_kw | 16 | kW | Zakon o OIE čl. 62 | false |
 | prosumer_max_kw | 50 | kW | Zakon o OIE čl. 69 | false |
-| emission_factor_ifi | 0.83 | kg/kWh | IFI harmonizovani | true |
-| emission_factor_grid_low | 0.26 | kg/kWh | prosjek mreže | true |
-| emission_factor_grid_high | 0.36 | kg/kWh | prosjek mreže | true |
+| emission_factor_ifi | 0.83 | kg/kWh | IFI harmonizovani (odluka tima 4.12.2026: koristi se za uštedu CO₂) | false |
+| vat_rate | null | fraction | stopa PDV-a na struju za domaćinstva (ušteda se računa sa PDV-om, odluka tima 4.12.2026) | true |
 | calibration_min_days | 14 | days | SPEC §6.5 | false |
 | calibration_max_days | 30 | days | SPEC §6.5 | false |
 | calibration_k_min | 0.6 | – | SPEC §6.5 | false |
@@ -314,20 +313,20 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 
 DTO-ovi (`App\Contracts\Data`, `final readonly class`, polja u ovom redu):
 - `PvcalcRequest(float $lat, float $lng, float $tiltDeg, float $aspectDeg, float $kwp, float $lossPct, ?array $horizon36)`; `PvcalcResult(float $kwhYear, array $kwhMonth, float $specificYield, CarbonImmutable $fetchedAt, string $sourceVersion)`; `OptimalAngles(float $tiltDeg, float $aspectDeg, float $specificYield)`
-- `WeatherHour(CarbonImmutable $ts, float $ghi, float $dni, float $dhi, float $tempC, float $windMs)`; `RadiationHour(CarbonImmutable $ts, float $ghi, float $dni, float $dhi)` — `ts` je kraj sata u UTC (Open-Meteo konvencija)
+- `WeatherHour(CarbonImmutable $ts, float $ghi, float $dni, float $dhi, float $tempC, float $windMs)`; `RadiationHour(CarbonImmutable $ts, float $ghi, float $dni, float $dhi)` — `ts` je kraj sata u UTC (Open-Meteo konvencija), pa je trenutak zračenja `ts − 30 min`. Za PVGIS TMY (`PvgisClient::tmy`) važi `ts = time(UTC) + irradiance_time_offset h + 30 min`, da `ts − 30 min` pogodi trenutak PVGIS zračenja.
 - `GeocodeCandidate(string $label, float $lat, float $lng, string $source)` (`emapa`|`nominatim`)
 - `EmapaBuilding(int $id, string $parcelNo, string $cadastralMunicipality, string $municipality, float $areaM2, ?float $heightM, ?string $roofCode, array $geometry)`; `EmapaParcel(int $id, string $parcelNo, string $cadastralMunicipality, string $municipality, array $geometry)` — `geometry` je GeoJSON u 4326
 - `SimulateRequest(array $roofs, array $series, array $model)` — oblik kao pv-engine §6.4 + `model: {albedo, faiman_u0, faiman_u1}`; `ValidateRequest(array $roof, array $tmy, float $pvgisKwhYear, array $model)`; `ValidateResult(float $engineKwhYear, float $pvgisKwhYear, float $diffPct)`
 - `RoofAnalysis(float $areaM2, float $aspectDeg, string $aspectSource, ?float $ridgeBearingDeg, float $centroidLat, float $centroidLng, bool $inMontenegro)` — `aspectSource`: `roof_direction`|`oriented_envelope`|`flat_default`|`emapa`|`user`
 - `HorizonResult(array $terrain36, ?array $buildings36, array $combined36, string $hash)`
-- `RuleInput(float $annualConsumptionKwh, float $specificYield, ?float $maxRoofKwp, float $connectionKw, int $phases, float $aspectDeg, string $buildingType, bool $inMontenegro, bool $hasDiscount)`; `RuleResult(string $id, ?bool $fired, string $title, string $explanation, string $basis)`; `Recommendation(?float $kwp, string $regime, bool $packEligible, array $rules, array $warnings)` — `regime`: `net_metering`|`net_billing`|`out_of_scope`
+- `RuleInput(float $annualConsumptionKwh, float $specificYield, ?float $maxRoofKwp, float $connectionKw, int $phases, float $aspectDeg, string $buildingType, bool $inMontenegro, bool $hasDiscount, ?float $kwpOverride = null)` — `kwpOverride` = `overrides.kwp` (snaga koju je korisnik izabrao; R9 se provjerava nad njom); `RuleResult(string $id, ?bool $fired, string $title, string $explanation, string $basis)`; `Recommendation(?float $kwp, string $regime, bool $packEligible, array $rules, array $warnings)` — `regime`: `net_metering`|`net_billing`|`out_of_scope`
 - `Consumption(string $kind, ?float $value, ?array $values)` — `kind`: `kwh_year`|`bill_monthly_eur`|`kwh_monthly`
 - `EconomicsInput(float $kwp, float $kwhYear, array $kwhMonth, float $annualConsumptionKwh, bool $hasDiscount, ?float $pricePerKwpOverride)`; `Economics(?float $investment, ?float $savingsYear, ?float $paybackYears, array $breakdown, array $sourceKeys)`; `Co2Result(?float $ifi, ?float $gridLow, ?float $gridHigh)`
 - `BuildingAt(string $source, array $geometry, ?float $areaM2, ?float $heightM, ?int $numFloors, ?string $roofShape, ?string $roofCode, ?float $roofDirectionDeg, ?array $parcel, ?string $buildingId, ?int $emapaId)` — `source`: `emapa`|`overture`
 - `AssessInput(?string $buildingId, ?array $polygon, string $roofType, ?float $tiltDeg, ?float $aspectDeg, Consumption $consumption, float $connectionKw, int $phases, bool $hasDiscount, string $buildingType, array $overrides)`
 - `FetchReport(int $cells, int $roofs, int $hoursWritten, array $failedCells, CarbonImmutable $finishedAt)`
 
-- [ ] **Step 1: Napiši test koji pada** — `ContainerTest`: za svaki interfejs iz tabele `app(<Interfejs>::class)` je instanca navedene klase; poziv bilo koje metode prazne implementacije baca `NotImplemented`.
+- [ ] **Step 1: Napiši test koji pada** — `ContainerTest`: (a) za svaki interfejs iz tabele `app(<Interfejs>::class)` je instanca navedene klase; (b) provjera da prazna implementacija baca `NotImplemented` je **dataset sa po jednim redom po interfejsu**, sa komentarom `// tok: <ime>` u redu — tok koji implementira servis briše samo svoj red (kao skidanje `skip`-a).
 - [ ] **Step 2: Pokreni — FAIL**
 - [ ] **Step 3: Napiši interfejse, DTO-ove, prazne klase i `VoltisServiceProvider`** (vezivanje `bind`; `Parameters` kao `singleton`). U istom provideru definiši rate limitere: `assess` 10/min po IP-u, `geocode` 30/min po IP-u, `buildings` 60/min po IP-u, `magic-link` 5/min po emailu + IP-u, `showcase` 60/min po IP-u.
 - [ ] **Step 4: Pokreni — PASS**
