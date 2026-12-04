@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="sr-Latn-ME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voltis · krug 4 · pravci scene (three.js)</title>
+<!--
+  PROTOTIP ZA DIZAJN (nije kod aplikacije). Krug 4: tri vizuelna pravca iste scene.
+  Pokretanje: iz docs/design/  →  python3 -m http.server 8765
+  http://localhost:8765/prototypes/krug4-scene.html?look=a&ch=1
+  Parametri:
+    look   a = Jutro (svijetlo, hladno-toplo dnevno svjetlo)
+           b = Zlatni sat (toplo, sunce na horizontu, kuća u polusjenci)
+           c = Volt (grafički, aksonometrija, putanja sunca)
+    ch     1 = hero (bez panela) | 4 = paneli na krovu
+  Sve je od osnovnih oblika (kutije, valjci, kupe, ikosaedri), izvodljivo u React Three Fiber + drei.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700&display=block">
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  #sky { position: fixed; inset: 0; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<div id="sky"></div>
+<script type="module">
+import * as THREE from "three";
+
+const Q = new URLSearchParams(location.search);
+const LOOK = ["a", "b", "c"].includes(Q.get("look")) ? Q.get("look") : "a";
+const CHAPTER = Q.get("ch") === "4" ? 4 : 1;
+const num = (k, d) => (Q.has(k) ? Number(Q.get(k)) : d);
+
+// ---------------------------------------------------------------- izgledi
+const LOOKS = {
+  a: {
+    skyStops: ["#7DB7E8", "#B9DBF3", "#EEF6FB"], mScale: 0.5,
+    fog: ["#EEF6FB", 80, 330], exposure: 1.08,
+    ground: "#EEF0E9", road: "#FBFBF9", plot: "#D3E4BF", wall: "#FFFFFF", wall2: "#F4F1EA", plinth: "#D9D5CC",
+    roof: "#C8643C", roofDark: "#B25632", trim: "#FFFFFF", shutter: "#2F6F73", door: "#2F6F73", glass: "#27425C", glow: 0,
+    tree: ["#4E8A5B", "#3F7A52", "#6FA06A"], cypress: "#2F6348", trunk: "#7A6652",
+    mountain: ["#A9C6DE", "#BFD6E8", "#D5E5F1"], neighbourWall: "#FAFAF7", neighbourRoof: ["#C8643C", "#B9573A", "#D07A4E"],
+    panel: "#12305E", panelFrame: "#D9DEE5", pole: "#8C96A3",
+    sun: { az: 104, el: 21, color: "#FFF1D6", intensity: 3.3 }, hemi: ["#CFE6FF", "#D9D2C4", 1.25],
+    cam: { pos: [23, 7.6, 28], tgt: [0, 3.4, 0], fov: 30, off: [-0.21, -0.06] },
+    cam4: { pos: [17, 11, 22], tgt: [0, 2.6, 0], fov: 30, off: [-0.2, -0.02] }, sun4: { az: 190, el: 44, color: "#FFFFFF", intensity: 3.4 },
+    edges: false, shadow: 0.0,
+  },
+  b: {
+    skyStops: ["#1F4E5F", "#6F9A9E", "#F6C78A"], skyGlow: "255,205,130", mScale: 0.6,
+    fog: ["#EDBB80", 60, 260], exposure: 1.05,
+    ground: "#5F6A4A", road: "#8A8468", plot: "#536244", wall: "#E9DCC6", wall2: "#DFCFB6", plinth: "#8E8672",
+    roof: "#8C3F2A", roofDark: "#7A3524", trim: "#F3E9D8", shutter: "#234A3F", door: "#234A3F", glass: "#3B2A1C", glow: 2.6,
+    tree: ["#33513B", "#2B4734", "#3E5C3C"], cypress: "#1F3B2E", trunk: "#3D3024",
+    mountain: ["#5E7F86", "#89A0A0", "#C2AE94"], neighbourWall: "#DCCDB4", neighbourRoof: ["#8C3F2A", "#7F3A28", "#9A4A30"],
+    panel: "#0F2440", panelFrame: "#B9B3A6", pole: "#4A4436",
+    sun: { az: 44, el: 5.2, color: "#FFB766", intensity: 4.4 }, hemi: ["#8DB9CC", "#5A5F4A", 1.35],
+    cam: { pos: [-15, 4.2, 25], tgt: [1.5, 5.0, 0], fov: 34, off: [-0.17, 0.0] },
+    cam4: { pos: [-14, 8, 22], tgt: [1, 2.8, 0], fov: 33, off: [-0.14, 0.0] }, sun4: { az: 250, el: 14, color: "#FFB766", intensity: 4.0 },
+    edges: false, shadow: 0.0, sunDisc: "#FFF3D0",
+  },
+  c: {
+    skyFlat: "#FFD60A",
+    fog: null, exposure: 1.0,
+    ground: "#FFFFFF", road: "#FFFFFF", plot: "#FFFFFF", wall: "#FFFFFF", wall2: "#FFFFFF", plinth: "#FFFFFF",
+    roof: "#111111", roofDark: "#111111", trim: "#FFFFFF", shutter: "#111111", door: "#111111", glass: "#111111", glow: 0,
+    tree: ["#FFFFFF", "#FFFFFF", "#FFFFFF"], cypress: "#FFFFFF", trunk: "#FFFFFF",
+    mountain: null, neighbourWall: "#FFFFFF", neighbourRoof: ["#FFFFFF", "#FFFFFF", "#FFFFFF"],
+    panel: "#111111", panelFrame: "#FFFFFF", pole: "#FFFFFF",
+    sun: { az: 118, el: 30, color: "#FFFFFF", intensity: 2.2 }, hemi: ["#FFFFFF", "#E8E8E8", 1.9],
+    cam: { pos: [17.6, 18.5, 54.3], tgt: [0, 3.6, 0], ortho: 14.2, off: [-0.17, -0.1] },
+    cam4: { pos: [17.6, 18.5, 54.3], tgt: [0, 3.6, 0], ortho: 14.2, off: [-0.17, -0.1] }, sun4: { az: 180, el: 47, color: "#FFFFFF", intensity: 2.2 },
+    edges: true, shadow: 0.9,
+  },
+};
+const L = LOOKS[LOOK];
+document.documentElement.style.background = LOOK === "c" ? "#FFD60A" : "#fff";
+
+// ---------------------------------------------------------------- renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = LOOK === "c" ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = L.exposure;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+if (L.fog) scene.fog = new THREE.Fog(...L.fog);
+
+const mats = new Map();
+const M = (color, o = {}) => {
+  const key = color + JSON.stringify(o);
+  if (!mats.has(key)) mats.set(key, LOOK === "c"
+    ? new THREE.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...("emissive" in o ? {} : o) })
+    : new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, ...o }));
+  return mats.get(key);
+};
+const edgeMat = new THREE.LineBasicMaterial({ color: "#111111" });
+const add = (geo, mat, parent, { pos = [0, 0, 0], rot = [0, 0, 0], cast = true, recv = true, edge = true, thr = 25 } = {}) => {
+  const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.rotation.set(...rot); m.castShadow = cast; m.receiveShadow = recv; parent.add(m);
+  if (L.edges && edge) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, thr), edgeMat));
+  return m;
+};
+const box = (w, h, d, mat, parent, o) => add(new THREE.BoxGeometry(w, h, d), mat, parent, o);
+
+// ---------------------------------------------------------------- tlo, put, parcele
+const world = new THREE.Group(); scene.add(world);
+if (LOOK === "c") {
+  add(new THREE.CylinderGeometry(15, 15, 0.7, 96), M("#FFFFFF"), world, { pos: [0, -0.35, 0], cast: false, thr: 40 });
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(15, 96), new THREE.ShadowMaterial({ color: "#111111", opacity: L.shadow })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.receiveShadow = true; world.add(sh);
+} else {
+  const g = new THREE.Mesh(new THREE.CircleGeometry(420, 96), M(L.ground)); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; world.add(g);
+  // ulica i prilaz
+  box(240, 0.04, 5.2, M(L.road), world, { pos: [0, 0.02, 15.5], cast: false });
+  box(2.4, 0.04, 9, M(L.road), world, { pos: [0, 0.021, 8.5], cast: false });
+  // parcele (bašte)
+  for (const [x, z, w, d] of [[0, 0.5, 22, 20], [-27, -1, 20, 22], [26, -2, 22, 24], [-4, -30, 30, 22], [34, -34, 26, 20], [-42, -34, 28, 22], [-58, 2, 22, 22], [58, 0, 24, 24], [0, 34, 26, 18], [-32, 36, 24, 18], [34, 36, 26, 18]])
+    box(w, 0.03, d, M(L.plot), world, { pos: [x, 0.015, z], cast: false });
+}
+
+// ---------------------------------------------------------------- kuća
+const TILT = Math.PI / 6, HZ = 3.45, RISE = HZ * Math.tan(TILT), SLOPE = HZ / Math.cos(TILT);
+function makeHouse({ wall, roof, hero = false, w = 8, d = 6, h = 3 }) {
+  const g = new THREE.Group();
+  const hz = d / 2 + 0.45, rise = hz * Math.tan(TILT), slope = hz / Math.cos(TILT);
+  box(w + 0.3, 0.3, d + 0.3, M(L.plinth), g, { pos: [0, 0.15, 0] });
+  box(w, h, d, M(wall), g, { pos: [0, h / 2 + 0.3, 0] });
+  const tri = new THREE.Shape(); tri.moveTo(-d / 2, 0); tri.lineTo(d / 2, 0); tri.lineTo(0, (d / 2) * Math.tan(TILT)); tri.closePath();
+  const gable = new THREE.ExtrudeGeometry(tri, { depth: w, bevelEnabled: false }); gable.rotateY(Math.PI / 2); gable.translate(-w / 2, h + 0.3, 0);
+  add(gable, M(wall), g);
+  const planes = [];
+  for (const s of [1, -1]) {
+    const pl = box(w + 0.9, 0.16, slope + 0.05, M(roof), g, { pos: [0, h + 0.3 + rise / 2 - 0.1, (s * hz) / 2], rot: [s * TILT, 0, 0] });
+    planes.push(pl);
+    if (hero && LOOK !== "c") { // ćeramida: redovi polukružnih crepova niz krov
+      const n = Math.floor((w + 0.9) / 0.34), tile = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.105, 0.105, slope + 0.05, 8, 1, false, 0, Math.PI), M(L.roofDark), n), o = new THREE.Object3D();
+      for (let i = 0; i < n; i++) { o.position.set((i - (n - 1) / 2) * 0.34, 0.08, 0); o.rotation.set(Math.PI / 2, Math.PI / 2, 0); o.updateMatrix(); tile.setMatrixAt(i, o.matrix); }
+      tile.castShadow = false; tile.receiveShadow = true; pl.add(tile);
+    }
+  }
+  box(w + 1.0, 0.22, 0.34, M(hero ? L.roofDark : roof), g, { pos: [0, h + 0.3 + rise - 0.02, 0] });
+  g.userData = { planes, hz, rise, slope, h };
+  return g;
+}
+const house = makeHouse({ wall: L.wall, roof: L.roof, hero: true }); world.add(house);
+const glassMat = LOOK === "c" ? M(L.glass) : new THREE.MeshStandardMaterial({ color: L.glass, emissive: "#FFB35C", emissiveIntensity: L.glow, roughness: 0.25, metalness: 0.1 });
+function windowAt(x, y, z, ry, w = 1.15, h = 1.3, shutters = true) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; house.add(g);
+  box(w + 0.22, h + 0.22, 0.1, M(L.trim), g, { pos: [0, 0, 0] });
+  box(w, h, 0.12, glassMat, g, { pos: [0, 0, 0.02], cast: false });
+  if (LOOK !== "c") { box(0.06, h, 0.14, M(L.trim), g, { pos: [0, 0, 0.03], cast: false }); box(w, 0.06, 0.14, M(L.trim), g, { pos: [0, 0.12, 0.03], cast: false }); }
+  box(w + 0.4, 0.09, 0.26, M(L.trim), g, { pos: [0, -h / 2 - 0.14, 0.08] });
+  if (shutters && LOOK !== "c") for (const s of [-1, 1]) box(0.5, h + 0.1, 0.07, M(L.shutter), g, { pos: [s * (w / 2 + 0.4), 0, 0.03] });
+}
+windowAt(-2.35, 1.95, 3.0, 0); windowAt(2.35, 1.95, 3.0, 0);
+windowAt(4.0, 1.95, 0.9, Math.PI / 2); windowAt(4.0, 1.95, -1.3, Math.PI / 2, 0.8, 1.3, false);
+windowAt(-4.0, 1.95, 0, -Math.PI / 2);
+windowAt(4.0, 4.05, 0, Math.PI / 2, 0.7, 0.7, false); windowAt(-4.0, 4.05, 0, -Math.PI / 2, 0.7, 0.7, false);
+// vrata, nadstrešnica, stepenik
+box(1.2, 2.25, 0.1, M(L.trim), house, { pos: [0, 1.42, 3.0] });
+box(1.0, 2.1, 0.12, M(L.door), house, { pos: [0, 1.35, 3.02] });
+box(2.6, 0.12, 1.5, M(L.trim), house, { pos: [0, 2.72, 3.7] });
+for (const s of [-1, 1]) box(0.12, 2.4, 0.12, M(L.trim), house, { pos: [s * 1.15, 1.5, 4.3] });
+box(3.0, 0.3, 1.9, M(L.plinth), house, { pos: [0, 0.15, 3.9] });
+box(3.6, 0.14, 0.5, M(L.plinth), house, { pos: [0, 0.07, 5.05] });
+// dimnjak
+box(0.7, 1.7, 0.7, M(L.wall2), house, { pos: [2.5, 5.1, -1.3] }); box(0.9, 0.14, 0.9, M(L.plinth), house, { pos: [2.5, 5.98, -1.3] });
+
+// paneli (poglavlje 4): 10 komada, 5 × 2 na južnoj strani krova
+if (CHAPTER === 4) {
+  const { hz, rise, h } = house.userData, up = new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT)), down = new THREE.Vector3(0, -Math.sin(TILT), Math.cos(TILT)), ridge = new THREE.Vector3(0, h + 0.3 + rise, 0);
+  for (let i = 0; i < 10; i++) {
+    const c = i % 5, r = Math.floor(i / 5), p = ridge.clone().addScaledVector(down, 1.2 + r * 1.74).addScaledVector(up, 0.32).add(new THREE.Vector3((c - 2) * 1.6, 0, 0));
+    const pg = new THREE.Group(); pg.position.copy(p); pg.rotation.x = TILT; house.add(pg);
+    box(1.5, 0.07, 1.66, M(L.panelFrame), pg, { pos: [0, -0.02, 0] });
+    const glass = LOOK === "c" ? M(L.panel) : new THREE.MeshStandardMaterial({ color: L.panel, roughness: 0.18, metalness: 0.55 });
+    box(1.4, 0.07, 1.56, glass, pg, { pos: [0, 0.01, 0], edge: false });
+    if (LOOK !== "c") for (const k of [-1, 0, 1]) box(0.012, 0.075, 1.56, M("#5B7FB8"), pg, { pos: [k * 0.35, 0.012, 0], cast: false });
+    else for (const k of [-1, 0, 1]) box(0.03, 0.075, 1.56, M("#FFFFFF"), pg, { pos: [k * 0.35, 0.014, 0], cast: false, edge: false });
+  }
+  // stub mreže
+  const pole = new THREE.Group(); world.add(pole);
+  add(new THREE.CylinderGeometry(0.13, 0.17, 8, 10), M(L.pole), pole, { pos: [13, 4, 12.2] });
+  box(2.6, 0.16, 0.16, M(L.pole), pole, { pos: [13, 7.5, 12.2] }); box(1.8, 0.14, 0.14, M(L.pole), pole, { pos: [13, 6.8, 12.2] });
+}
+
+const FENCE = [[-6.3, 10.6, 9.4, 0.25], [6.3, 10.6, 9.4, 0.25], [-11, 0.4, 0.25, 20.6], [11, 0.4, 0.25, 20.6], [0, -9.8, 22.3, 0.25]];
+// ograda (niski zid) oko parcele
+if (LOOK !== "c") {
+  for (const [x, z, w, d] of FENCE) box(w, 0.5, d, M(L.wall2), world, { pos: [x, 0.25, z] });
+} else {
+  for (const [x, z, w, d] of FENCE) box(w, 0.5, d, M("#FFFFFF"), world, { pos: [x, 0.25, z] });
+}
+
+// ---------------------------------------------------------------- drveće
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+function tree(x, z, s = 1, kind = "round") {
+  const t = new THREE.Group(); t.position.set(x, 0, z); t.scale.setScalar(s); t.rotation.y = rnd() * 6; world.add(t);
+  if (kind === "cypress") {
+    add(new THREE.CylinderGeometry(0.12, 0.16, 0.8, 6), M(L.trunk), t, { pos: [0, 0.4, 0], edge: false });
+    const c = new THREE.SphereGeometry(1, 10, 10); c.scale(0.62, 3.0, 0.62);
+    add(LOOK === "c" ? new THREE.ConeGeometry(1.15, 4.6, 8) : c, M(L.cypress, { flatShading: false }), t, { pos: [0, 3.5, 0] });
+  } else {
+    add(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 6), M(L.trunk), t, { pos: [0, 0.8, 0], edge: false });
+    const col = L.tree[Math.floor(rnd() * 3)];
+    add(new THREE.IcosahedronGeometry(1.5, 1), M(col, { flatShading: true }), t, { pos: [0, 2.6, 0], thr: 1 });
+    if (LOOK !== "c") add(new THREE.IcosahedronGeometry(1.0, 1), M(col, { flatShading: true }), t, { pos: [0.9, 2.1, 0.3] });
+  }
+}
+const TREES = LOOK === "c"
+  ? [[-7.8, 5.2, 0.95, "round"], [-8.2, -5, 1.0, "cypress"], [8.4, -5.5, 1, "round"], [8.2, 6.4, 0.8, "cypress"], [-3.5, -7.5, 0.9, "round"]]
+  : LOOK === "b"
+  ? [[7.6, 5.4, 1.0, "round"], [8.6, -5.6, 1.15, "cypress"], [9.8, -7.0, 0.95, "cypress"], [-8.4, -6.2, 1.1, "round"], [6.2, -8, 1.2, "cypress"], [-3.2, -7.8, 0.9, "round"],
+     [20, 8, 0.9, "round"], [33, -10, 1.1, "round"], [36, 5, 1.0, "cypress"], [-10, -22, 1.2, "round"], [6, -24, 1.0, "cypress"], [18, -22, 1.3, "round"], [-20, -14, 1.0, "cypress"], [-33, -9, 1.2, "round"]]
+  : [[-7.6, 4.8, 1.05, "round"], [-8.4, -5.2, 1.1, "cypress"], [-9.4, -6.6, 0.9, "cypress"], [8.4, -5.8, 1.15, "round"], [8.6, 7.4, 0.75, "cypress"], [-3.2, -7.8, 0.9, "round"], [5, -7.5, 1.0, "cypress"],
+     [-20, 6, 1.0, "round"], [-33, -9, 1.2, "cypress"], [-31, 7, 0.9, "round"], [20, 8, 0.9, "round"], [33, -10, 1.1, "round"], [36, 5, 1.0, "cypress"], [-10, -22, 1.2, "round"], [6, -24, 1.0, "cypress"], [18, -22, 1.3, "round"],
+     [-52, -8, 1.2, "round"], [-48, 10, 1.0, "cypress"], [52, 9, 1.1, "round"], [66, -8, 1.2, "cypress"], [-24, -42, 1.3, "round"], [12, -46, 1.2, "round"], [44, -44, 1.3, "cypress"], [-60, -40, 1.2, "round"], [-14, 26, 1.0, "round"], [16, 28, 0.9, "cypress"], [-40, 30, 1.1, "round"], [44, 30, 1.0, "round"]];
+for (const t of TREES) tree(...t);
+// žbunje uz kuću
+if (LOOK !== "c") for (const [x, z, s] of [[-3.4, 3.7, 0.55], [3.5, 3.7, 0.5], [-4.6, 3.4, 0.4], [4.7, -3.6, 0.5]]) { const b = new THREE.SphereGeometry(1, 10, 8); b.scale(1.2, 0.8, 1); add(b, M(L.tree[2], { flatShading: false }), world, { pos: [x, 0.35 * s + 0.2, z] }).scale.setScalar(s); }
+
+// ---------------------------------------------------------------- susjedi
+const NEIGH = LOOK === "c"
+  ? []
+  : [[-27, -3, 0.25, 0, 0.8], [26, -4, -0.15, 1, 0.85], [-6, -32, 1.57, 2, 0.8], [32, -36, 0.1, 0, 0.75], [-44, -34, -0.2, 1, 0.8], [-58, 2, 1.4, 2, 0.75], [58, 0, 0.3, 0, 0.8], [0, 34, 0.0, 1, 0.75], [-32, 36, 1.57, 0, 0.7], [34, 36, 0.2, 2, 0.75], [84, -30, 0.5, 1, 0.9], [-86, -22, 0.2, 0, 0.9], [8, -62, 0.3, 2, 0.9], [-30, -70, 1.2, 1, 0.9], [60, -70, 0.1, 0, 0.9]];
+for (const [x, z, ry, ri, s] of NEIGH) { const n = makeHouse({ wall: L.neighbourWall, roof: L.neighbourRoof[ri], w: 7 + ri, d: 5.5 }); n.position.set(x, 0, z); n.rotation.y = ry; n.scale.setScalar(s); world.add(n); }
+
+// daleka okolina (raspršeno, determinisano): kuće i drveće u prstenu 46–190 m
+if (LOOK !== "c") { seed = 41;
+  for (let i = 0; i < 150; i++) { const a = rnd() * Math.PI * 2, r = 46 + rnd() * 150, x = Math.cos(a) * r, z = Math.sin(a) * r, k = rnd();
+    if (Math.abs(z - 15.5) < 6 || (Math.abs(x) < 70 && Math.abs(z) < 44)) continue;
+    if (k < 0.3) { const n = makeHouse({ wall: L.neighbourWall, roof: L.neighbourRoof[i % 3], w: 6.5 + (i % 3), d: 5.5 }); n.position.set(x, 0, z); n.rotation.y = Math.floor(rnd() * 2) * 1.57 + (rnd() - 0.5) * 0.3; n.scale.setScalar(0.8 + rnd() * 0.3); world.add(n); }
+    else tree(x, z, 0.9 + rnd() * 0.6, k < 0.55 ? "cypress" : "round"); } }
+
+// ---------------------------------------------------------------- planine (slojevi u izmaglici)
+if (L.mountain) {
+  const ridge = (dist, hgt, color, sd, bearing = 0) => {
+    seed = sd; const s = new THREE.Shape(), W = 900, n = 46; s.moveTo(-W / 2, -4);
+    for (let i = 0; i <= n; i++) { const u = i / n; s.lineTo(-W / 2 + u * W, hgt * L.mScale * (0.45 + 0.4 * Math.sin(u * 5.1 + sd) + 0.28 * Math.sin(u * 13.7 + sd * 2) + 0.16 * rnd())); }
+    s.lineTo(W / 2, -4); s.closePath();
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: false })); const a = (bearing * Math.PI) / 180;
+    m.position.set(Math.sin(a) * dist, 0, -Math.cos(a) * dist); m.rotation.y = -a; world.add(m);
+  };
+  const B = LOOK === "b" ? 40 : -45; // prema kameri: pravac u koji gleda
+  ridge(330, 62, L.mountain[2], 3, B); ridge(290, 44, L.mountain[1], 11, B + 6); ridge(250, 26, L.mountain[0], 19, B - 5);
+  ridge(330, 62, L.mountain[2], 5, B + 80); ridge(290, 40, L.mountain[1], 13, B + 86); ridge(330, 60, L.mountain[2], 8, B - 80); ridge(290, 40, L.mountain[1], 15, B - 86);
+}
+
+// ---------------------------------------------------------------- svjetlo i sunce
+const S = CHAPTER === 4 ? L.sun4 : L.sun;
+const sunDir = (az, el) => { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; return new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a)); };
+const hemi = new THREE.HemisphereLight(L.hemi[0], L.hemi[1], L.hemi[2]); scene.add(hemi);
+const sun = new THREE.DirectionalLight(S.color, S.intensity); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 260 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06;
+sun.position.copy(sunDir(num("az", S.az), num("el", S.el))).multiplyScalar(120); scene.add(sun, sun.target);
+if (L.sunDisc && CHAPTER === 1) { const d = new THREE.Mesh(new THREE.CircleGeometry(7.5, 48), new THREE.MeshBasicMaterial({ color: L.sunDisc, fog: false, toneMapped: false })); d.position.copy(sunDir(S.az, S.el)).multiplyScalar(380); d.lookAt(0, 0, 0); scene.add(d); }
+
+// pravac C: putanja sunca (ravnodnevica, Podgorica 42,4° N) sa satima
+if (LOOK === "c") {
+  try { await document.fonts.load("700 78px 'Sofia Sans Condensed'"); } catch (e) {}
+  const R = 12.6, pts = [], hour = (t) => sunDir(90 + 180 * t, 47.6 * Math.sin(Math.PI * t)).multiplyScalar(R).add(new THREE.Vector3(0, 0.4, 0));
+  for (let i = 0; i <= 96; i++) pts.push(hour(i / 96));
+  const arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.07, 6), new THREE.MeshBasicMaterial({ color: "#111111" })); scene.add(arc);
+  const label = (txt, p, size = 1.5) => { const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d"); x.font = "700 78px 'Sofia Sans Condensed','Arial Narrow',Arial,sans-serif"; x.fillStyle = "#111"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(txt, 128, 68);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.set(size * 2, size, 1); sp.position.copy(p); scene.add(sp); };
+  for (let h = 6; h <= 18; h += 1) { const t = (h - 6) / 12, p = hour(t), big = h % 3 === 0;
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(big ? 0.24 : 0.12, 12, 8), new THREE.MeshBasicMaterial({ color: "#111111" })); dot.position.copy(p); scene.add(dot);
+    if (big) label(h + " h", p.clone().add(new THREE.Vector3(p.x * 0.09, 1.0, 0)), 1.25); }
+  const sp = hour(CHAPTER === 4 ? 0.5 : 0.125);
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(1.0, 32, 16), new THREE.MeshBasicMaterial({ color: "#FFFFFF" })); disc.position.copy(sp); scene.add(disc);
+  const ring = new THREE.Mesh(new THREE.SphereGeometry(1.1, 32, 16), new THREE.MeshBasicMaterial({ color: "#111111", side: THREE.BackSide })); ring.position.copy(sp); scene.add(ring);
+  sun.position.copy(sp.clone().normalize().multiplyScalar(120));
+  // strane svijeta na postolju
+  for (const [t, a] of [["istok", 90], ["jug", 180], ["zapad", 270]]) label(t, sunDir(a, 0).multiplyScalar(13.9).add(new THREE.Vector3(0, 0.15, 0)), 1.15);
+}
+
+// ---------------------------------------------------------------- kamera
+const C = CHAPTER === 4 ? L.cam4 : L.cam;
+let camera;
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
+  const portrait = w < h, off = portrait ? [0, 0.18] : C.off;
+  if (C.ortho) { const hh = C.ortho * (portrait ? 1.35 : 1), hw = hh * (w / h); camera = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 0.1, 400); }
+  else camera = new THREE.PerspectiveCamera(portrait ? C.fov * 1.7 : C.fov, w / h, 0.1, 900);
+  camera.position.set(...C.pos); camera.lookAt(...C.tgt);
+  camera.setViewOffset(w, h, w * off[0], h * off[1], w, h); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  // nebo: CSS iza providnog platna; horizont i sjaj sunca se računaju iz kamere
+  const skyEl = document.getElementById("sky");
+  if (L.skyFlat) skyEl.style.background = L.skyFlat;
+  else { const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
+    const hp = camera.position.clone().addScaledVector(f, 5000); hp.y = 0; hp.project(camera); const H = Math.max(8, Math.min(92, (1 - (hp.y + 1) / 2) * 100));
+    let glow = ""; if (L.skyGlow && CHAPTER === 1) { const sp = camera.position.clone().addScaledVector(sunDir(S.az, S.el), 5000).project(camera); const gx = ((sp.x + 1) / 2) * 100, gy = (1 - (sp.y + 1) / 2) * 100;
+      glow = `radial-gradient(34% 44% at ${gx.toFixed(1)}% ${gy.toFixed(1)}%, rgba(${L.skyGlow},.95), rgba(${L.skyGlow},.5) 35%, rgba(${L.skyGlow},0) 72%), `; }
+    skyEl.style.background = `${glow}linear-gradient(${L.skyStops[0]} 0%, ${L.skyStops[1]} ${(H * 0.55).toFixed(1)}%, ${L.skyStops[2]} ${H.toFixed(1)}%, ${L.skyStops[2]} 100%)`; }
+}
+addEventListener("resize", () => { resize(); renderer.render(scene, camera); });
+resize();
+let frames = 0; (function draw() { renderer.render(scene, camera); if (++frames < 3) requestAnimationFrame(draw); else { window.__ready = true; document.title = "ready · " + LOOK + " · " + CHAPTER; } })();
+</script>
+</body>
+</html>

@@ -363,7 +363,7 @@ Izgled cijele aplikacije i landing stranice pravi posebna dizajn sesija (Claude 
 
 ### 12.2 Landing (`/`)
 
-Mapa se seli na `/mapa`. Landing je 3D priča na skrol: scena je zakačena preko cijelog ekrana, a napredak skrola pokreće kameru, sunce i objekte. Kuća, krov i paneli se prave kodom od osnovnih oblika (bez tuđih 3D modela), pa je dizajn naš (SPEC §0.1).
+Mapa se seli na `/mapa`. Landing je 3D priča na skrol: scena je zakačena preko cijelog ekrana, a napredak skrola pokreće kameru, sunce i objekte. Ciljni izgled scene su filmski kadrovi landinga u `docs/design/voltis.pen`; scena u kodu ih prati što bliže. Dozvoljeni su CC0 resursi (teksture, HDRI, modeli sa Poly Haven, ambientCG, Kenney), upisani u `docs/design/ASSETS.md`; ništa iz hackathon prototipa (SPEC §0.1). Poglavlje 7 prikazuje stvarnu Crnu Goru (teren, OSM granica, naselja).
 
 | # | Poglavlje | Interakcija |
 |---|---|---|

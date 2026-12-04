@@ -107,3 +107,15 @@ Petru kuća izgleda loše u sva tri pravca. Prije izbora pravca kuća mora izgle
 - **Dozvoljeni tuđi resursi:** samo CC0 (Poly Haven, ambientCG, Kenney), sa izvorom upisanim u `docs/design/ASSETS.md`; ništa iz hackathon prototipa.
 - **Budžet za veb:** teksture do 2K, scena mora ostati brza.
 - **Postupak:** prvo samo kuća u `prototypes/krug4-scene.html`; čim prva verzija bude bolja, `hc send t151 "dizajn-z: kuća v1, <putanja snimka>"`. Iteriraj dok Petar ne kaže da je dobra, pa tek onda primijeni na pravce i ekrane.
+
+## 10. Odluka (zamjenjuje §8 i §9): prvi izgled + filmski 3D
+
+Petar je izabrao: **izgled iz prvog kruga + filmski 3D na landingu**. Landing ne mora da liči na aplikaciju — treba da bude „bomba"; aplikaciju poslije pravimo što bliže dizajnu.
+
+1. **Pravci A/B/C → arhiva.** Premjesti ih u okvir „Arhiva · krug 4" (ne briši). §9 (kuća u three.js) se ne radi.
+2. **Vizuelni sistem iz prvog kruga ostaje:** ink skala + sunce `#F5A300`, Bricolage Grotesque / IBM Plex Sans / IBM Plex Mono, tokeni i komponente kakvi su bili. Iz krugova 2–3 zadržavamo: stvarne podatke, običan jezik na landingu, završen logo, stvarne snimke mape na ekranima aplikacije.
+3. **Landing 1–6:** vrati filmske kadrove (`generated*.png` su vraćeni u `docs/design/`) kao vizuelni sloj poglavlja — to je **ciljni izgled** scene koji implementacija prati što bliže. Možeš ih doraditi ili generisati nove u istom duhu (dramatično svjetlo, crnogorska kuća sa panelima, Podgorica i brda), ali bez lažnih podataka u tekstu i brojevima.
+4. **Landing 7 — stvarna Crna Gora, filmski:** pođi od stvarnog prikaza (`prototypes/montenegro.html`, OSM granica, obala, Boka, Skadarsko jezero, naselja) i napravi filmsku verziju preko `Generate` transformacije postojeće slike. Geografija mora ostati tačna — uporedi konturu sa `data/montenegro-border.geojson` prije nego je ostaviš.
+5. **Ekrani aplikacije:** prođi ih još jednom da budu što ljepši u ovom stilu (bez mijenjanja podataka i pravila).
+6. **MOTION.md:** upiši da su landing kadrovi ciljni izgled; scena u kodu (React Three Fiber) ih prati što bliže, uz CC0 resurse (teksture, HDRI, modeli) upisane u `docs/design/ASSETS.md`.
+7. Javljanje: `hc send t151 "<rezultat>"`. Mijenjaš samo `docs/design/`, nema commit-a.
