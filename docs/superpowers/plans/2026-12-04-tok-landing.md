@@ -79,6 +79,10 @@ Poslije pregleda (`docs/superpowers/plans/review/2026-12-04-odluke.md`, red `lan
    };
    ```
 
+   Tip je nullable za svako polje koje endpoint može vratiti kao `null`: `roof.label`, `refreshed.*`, `days[].expected_kwh`/`measured_kwh`/`actual_kwh`, `orientation[].yield.value`, `yearly.kwh_year.value`/`co2_kg_year.value`/`fetched_at`, `facts.*.value` i `SourceInfo.url`/`date`. Jedino `roof.system_kw.value` nije, jer je `roofs.kwp` NOT NULL. Faza A prepisuje tip tačno ovako.
+
+   Nizovi u primjeru i pravilo helpera (svaki element niza u odgovoru odgovara obliku bar jednog elementa primjera; `null` u odgovoru samo gdje je primjer `null`): `days` ima dan sa `measured_kwh: null` (5.12.) i dan u toku (4.12., `measured_partial: true`), a `actual_kwh` je svuda `null` (dozvoljava broj). Primjer ostaje stvaran (svih 8 `expected_kwh` i 4 `yield` su brojevi), jer ga koriste testovi landinga (procenti strana, 8 tačaka grafikona), a ugovorni test pravi tačno stanje ispod, u kojem se `expected_kwh: null` i `yield.value: null` ne javljaju.
+
    Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru (svaka vrijednost koja u primjeru nije `null` mora postojati i u odgovoru):
    - `travelTo('2026-12-04T10:00:00Z')`, `$this->seed(ParametersSeeder::class)`;
    - `$roof = Roof::factory()->showcase()->create(['forecast_fetched_at' => '2026-12-04T09:45:49Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z'])`;
@@ -94,9 +98,10 @@ Poslije pregleda (`docs/superpowers/plans/review/2026-12-04-odluke.md`, red `lan
 ## Odluke ovog plana
 
 - **7 dana, ne 14.** Okvir Landing 5 piše „posljednjih 14 dana", a dizajn spec §12.2 kaže 7; važi spec. Podnaslov grafikona: „koliko struje dnevno, kWh · posljednjih 7 dana i sjutra".
-- **CO₂ po odluci tima (§13):** umjesto kartice „nepotvrđeno" iz okvira Landing 6 prikazuje se jedna vrijednost (`yearly.co2_kg_year`, danas 4.145 kg godišnje za primjer krova uz faktor 0,83) sa izvorom `param:emission_factor_ifi`; „nepotvrđeno" samo ako faktor ima `needs_source = true`. Faktor može postati 0,739 (čeka potvrdu tima): nijedan broj CO₂ ni faktora nije u kodu landinga, a testovi ga uzimaju iz parametra ili fixture-a.
-- **Sat → lokalni dan po sredini sata:** `ts` je kraj sata (Open-Meteo), pa red pripada lokalnom danu (`Europe/Podgorica`) trenutka `ts − 30 min`. Isto pravilo treba da koristi `monitoring-api` za `/daily`.
-- **„Osvježeno u HH:MM"** pokazuje stariji od dva sloja (`forecast`, `satellite`), da nikad ne precijeni svježinu; zastarjelo je kad je stariji sloj stariji od 120 min (posao radi svaki sat, NFR-1).
+- **CO₂ po odluci tima (§13):** umjesto kartice „nepotvrđeno" iz okvira Landing 6 prikazuje se jedna vrijednost (`yearly.co2_kg_year`) sa izvorom `param:emission_factor_ifi`; „nepotvrđeno" samo ako faktor ima `needs_source = true`. API čita CO₂ iz `economics.co2_kg_year` posljednje procjene showcase krova (izračunao ga je `pvgis-assess` ili seed) i ne zove `Co2Calculator`, pa landing ne zavisi od toka `economics`. Vrijednost faktora uvijek dolazi iz parametra `emission_factor_ifi`; nijedan broj CO₂ ni faktora nije u kodu landinga, a testovi ga uzimaju iz parametra ili fixture-a.
+- **Sat → lokalni dan po sredini sata:** `ts` je kraj sata (Open-Meteo), pa red pripada lokalnom danu (`Europe/Podgorica`) trenutka `ts − 30 min`. Isto pravilo koristi `monitoring-api` za `/daily`.
+- **Nepotpun dan kao u `/daily`:** sloj (`expected`, `measured`) je potpun kad ima vrijednost u svakom satu lokalnog dana (23/24/25 sati). Nepotpun prošli dan i sjutra → `null`, nikad djelimičan zbir kao cio dan. Jedino današnje izmjereno je zbir do sada, sa `measured_partial: true`. Isto pravilo ima `monitoring-api` (`DailyReport`), pa primjer krova na landingu i na Moj krov pokazuje iste brojeve.
+- **„Osvježeno u HH:MM"** pokazuje stariji od dva sloja (`forecast`, `satellite`), da nikad ne precijeni svježinu. Prag i format kao `monitoring-ui`: zastarjelo je kad je stariji sloj stariji od 120 min (tačno 120 min još nije; posao radi svaki sat, NFR-1), konstanta `STALE_AFTER_MINUTES = 120` u `lib/showcase-view.ts`; datum `d.M.` bez razmaka („3.12."), kao oznake grafikona i okvir Landing 5.
 - **Naziv krova** je `roofs.label` showcase krova (u primjeru „Podgorica, kod ugla Dositeja Obradovića i Aerodromske"), ne „Krov na parceli 2090/144" iz okvira Landing 5; bez naziva kartica piše „Primjer krova".
 - **`ShowcaseData`** živi u `app/Http/Controllers/Api/Landing/` jer je to jedini PHP folder toka.
 - **Chat:** landing ima plutajuće dugme i animiran omotač (MOTION §2.10); sadržaj `<ChatPanel variant="hero">` je tok `chat`.
@@ -119,6 +124,7 @@ Poslije pregleda (`docs/superpowers/plans/review/2026-12-04-odluke.md`, red `lan
 - Budžet (MOTION §7): JS za prvi prikaz ≤ 170 KB gzip; 3D dio lijeno, ≤ 250 KB gzip; 3D resursi ≤ 1,5 MB; statična slika ≤ 120 KB; scena kuće ≤ 80.000 trouglova i ≤ 60 poziva crtanja; `frameloop="demand"`; CLS 0.
 - Samo CC0 resursi (Poly Haven, ambientCG, Kenney), upisani u `docs/design/ASSETS.md` **prije** nego fajl uđe u repo.
 - Nijedan test ne izlazi na mrežu (`Http::preventStrayRequests()` globalno). vitest radi u jsdom-u bez WebGL-a: R3F komponente se ne renderuju u testovima (`vi.mock` lijenog platna), sva odlučujuća logika je u `features/landing/lib/` i testira se direktno.
+- vitest setup Faze A (`resources/js/test/setup.ts`) daje jest-dom matcher-e, `cleanup` poslije svakog testa i jsdom dodatke (`ResizeObserver`, `IntersectionObserver`, `matchMedia`, pointer capture, `scrollIntoView`). Tok ih ne pravi sam; test koji treba drugačiji odgovor prepisuje ga lokalno (`vi.spyOn(window, 'matchMedia')`). `useChatStore` se prije svakog testa vraća sa `useChatStore.getState().reset()` (`open: false`).
 - Ciljni izgled: okviri `docs/design/export/landing-*-1440.png` i `-390.png` (DOM) i kadrovi `docs/design/kadrovi/` (scena); ponašanje: MOTION.md; gdje se razlikuju u ponašanju, važi MOTION.
 
 ## Review Focus
@@ -127,7 +133,7 @@ Poslije pregleda (`docs/superpowers/plans/review/2026-12-04-odluke.md`, red `lan
 2. **API ne odgovori ili kasni** — nijedan procenat, kWh ni kg ne smije se pojaviti iz koda; pogl. 3 i 5 pokazuju skelet pa poruku sa „Pokušaj ponovo", kuća se i dalje okreće. → testovi u Task 7 i Task 9.
 3. **Telefon, pogl. 3: prevlačenje preko platna** ne smije blokirati vertikalni skrol — kuća se okreće tek kad je pokret pretežno vodoravan (|dx| > |dy| i |dx| > 6 px), uz `touch-action: pan-y`. → test u Task 7.
 4. **Bez WebGL-a, uz reduced motion ili na slabom uređaju** — svih 7 poglavlja sa naslovima, tekstom, dugmadima i kontrolama pogl. 3 mora raditi; platno se ne učitava. → testovi u Task 4 i Task 12.
-5. **Dan u toku** — današnje izmjereno je zbir do sada; ne smije izgledati kao pad proizvodnje: šuplja tačka i tačkasta spojnica, ne dio pune linije. Prošli dan sa manje satelitskih sati od sati dana je takođe „djelimičan". → testovi u Task 2 i Task 9.
+5. **Dan u toku i nepotpuni dani** — današnje izmjereno je zbir do sada; ne smije izgledati kao pad proizvodnje: šuplja tačka i tačkasta spojnica, ne dio pune linije. Prošli dan ili sjutra sa slojem kojem fali sat je `null` (prekid linije), kao u `/daily`. → testovi u Task 2 i Task 9.
 
 ---
 
@@ -143,13 +149,14 @@ ls app/Http/Controllers/Api/Landing/ShowcaseController.php routes/api/showcase.p
    resources/js/pages/landing/index.tsx resources/js/fixtures/showcase.json \
    resources/js/components/{chat-panel,source-badge}.tsx resources/js/layouts/landing-layout.tsx \
    resources/js/lib/{api,format}.ts resources/js/stores/chat.ts tests/Support/Contract.php \
-   app/Support/{Parameters,Sources,Sourced}.php app/Contracts/Co2Calculator.php
+   app/Support/{Parameters,Sources,Sourced}.php resources/js/test/setup.ts
 grep -n "ShowcaseResponse" resources/js/types/contracts.ts
+grep -n "function showcase" database/factories/{RoofFactory,AssessmentFactory}.php
 php artisan route:list --name=api.public.showcase
 php artisan wayfinder:generate && ls resources/js/routes/api/public/
 ```
 
-Expected: sve postoji; ruta `GET api/public/showcase` sa `throttle:showcase`; `psql -h 127.0.0.1 -d voltis_landing -Atc "select key, value from parameters where key in ('orientation_yield_south_30','orientation_yield_southeast_30','orientation_yield_east_30','orientation_yield_north_30') order by key"` → 4 reda (1123, 767, 1402, 1325); `psql -h 127.0.0.1 -d voltis_landing -Atc "select label from roofs where is_showcase"` → jedan red. Ako se `showcase.json`/`ShowcaseResponse` razlikuju od zahtjeva 1 → `hc send t151 "tok landing: ugovor <šta> se razlikuje od plana"` i čekaj odluku. `php artisan tinker --execute 'echo json_encode([App\Support\Sources::info("law:oie")["label"], App\Support\Sources::info("law:153-dev")["label"]]);'` → dva naziva (zahtjev 2); `psql -h 127.0.0.1 -d voltis_landing -Atc "select a.kwh_year from assessments a join roofs r on r.id = a.roof_id where r.is_showcase"` → `4994` (zahtjev 3). Ako nešto od toga fali → `hc send t151 "tok landing: Faza A nema <šta>"` i čekaj.
+Expected: sve postoji; ruta `GET api/public/showcase` sa `throttle:showcase`; `psql -h 127.0.0.1 -d voltis_landing -Atc "select key, value from parameters where key in ('orientation_yield_south_30','orientation_yield_southeast_30','orientation_yield_east_30','orientation_yield_north_30') order by key"` → 4 reda (1123, 767, 1402, 1325); `psql -h 127.0.0.1 -d voltis_landing -Atc "select label from roofs where is_showcase"` → jedan red. Ako se `showcase.json`/`ShowcaseResponse` razlikuju od zahtjeva 1 → `hc send t151 "tok landing: ugovor <šta> se razlikuje od plana"` i čekaj odluku. `php artisan tinker --execute 'echo json_encode([App\Support\Sources::info("law:oie")["label"], App\Support\Sources::info("law:153-dev")["label"]]);'` → dva naziva (zahtjev 2); `psql -h 127.0.0.1 -d voltis_landing -Atc "select a.kwh_year, a.economics->'co2_kg_year'->>'src', a.economics->'co2_kg_year'->>'value' from assessments a join roofs r on r.id = a.roof_id where r.is_showcase"` → `4994|param:emission_factor_ifi|<broj>` (zahtjev 3). Ako nešto od toga fali → `hc send t151 "tok landing: Faza A nema <šta>"` i čekaj.
 - [ ] **Step 3: Kako stranica bira layout** — `grep -n "layout" resources/js/app.tsx resources/js/pages/landing/index.tsx`; zapiši mehanizam (Task 4 ga zadržava).
 - [ ] **Step 4: Testovi Faze A prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` → PASS ili SKIPPED; `npm run test && npm run types:check` → prolaze.
 - [ ] **Step 5: Alati i sajt** — `node -v` → `v24.*`; `which cwebp` → putanja; `ls "/Applications/Google Chrome.app"`; `curl -sk -o /dev/null -w '%{http_code}' https://voltis-landing.test/` → `200`.
@@ -197,10 +204,10 @@ it('returns the last seven local days and tomorrow', function () {
 it('assigns an hour to the local day of its midpoint whatever the session time zone', function () {
     DB::statement("set time zone 'Europe/Podgorica'");
     $roof = Roof::factory()->showcase()->create();
-    DB::table('hourly_series')->insert([
-        ['roof_id' => $roof->id, 'ts' => '2026-12-02T23:00:00Z', 'kwh_expected' => 1.0, 'updated_at' => now()],
-        ['roof_id' => $roof->id, 'ts' => '2026-12-03T00:00:00Z', 'kwh_expected' => 2.0, 'updated_at' => now()],
-    ]);
+    ShowcaseFixtures::seedDay($roof, '2026-12-02', 0.0, null);
+    ShowcaseFixtures::seedDay($roof, '2026-12-03', 0.0, null);
+    DB::table('hourly_series')->where('roof_id', $roof->id)->where('ts', '2026-12-02T23:00:00Z')->update(['kwh_expected' => 1.0]); // 23–24 h, 2. 12.
+    DB::table('hourly_series')->where('roof_id', $roof->id)->where('ts', '2026-12-03T00:00:00Z')->update(['kwh_expected' => 2.0]); // 00–01 h, 3. 12.
 
     $days = collect($this->getJson('/api/public/showcase')->json('days'))->keyBy('day');
 
@@ -208,15 +215,20 @@ it('assigns an hour to the local day of its midpoint whatever the session time z
         ->and($days['2026-12-03']['expected_kwh'])->toEqualWithDelta(2.0, 0.001);
 });
 
-it('marks a past day with missing satellite hours as partial', function () {
+it('returns null for a layer missing an hour on a past day or tomorrow', function () {
     $roof = Roof::factory()->showcase()->create();
     ShowcaseFixtures::seedDay($roof, '2026-12-02', 11.39, 12.01, 20);
     ShowcaseFixtures::seedDay($roof, '2026-12-03', 10.84, 11.8);
+    ShowcaseFixtures::seedDay($roof, '2026-12-05', 10.72, null);
+    DB::table('hourly_series')->where('roof_id', $roof->id)->where('ts', '2026-12-05T22:00:00Z')->delete(); // sat 22–23 h, 5. 12.
 
     $days = collect($this->getJson('/api/public/showcase')->json('days'))->keyBy('day');
 
-    expect($days['2026-12-02']['measured_partial'])->toBeTrue()
-        ->and($days['2026-12-03']['measured_partial'])->toBeFalse();
+    expect($days['2026-12-02'])->toMatchArray(['measured_kwh' => null, 'measured_partial' => false])
+        ->and($days['2026-12-02']['expected_kwh'])->toEqualWithDelta(11.39, 0.001)
+        ->and($days['2026-12-03']['measured_kwh'])->toEqualWithDelta(11.8, 0.001)
+        ->and($days['2026-12-03']['measured_partial'])->toBeFalse()
+        ->and($days['2026-12-05']['expected_kwh'])->toBeNull();
 });
 
 it('returns null, not zero, for days without hours and reads actual production', function () {
@@ -257,8 +269,9 @@ it('answers 404 in Montenegrin without a showcase roof', function () {
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Landing/ShowcaseDaysTest.php` → padaju (501 iz prazne implementacije).
 - [ ] **Step 3: Implementiraj `ShowcaseData::build()` (dio: `roof`, `refreshed`, `days`) i `ShowcaseController::__invoke()`**
   - Lokalni dani: `today = $now->setTimezone(tz)->startOfDay()`; dani `today − 6 … today + 1` (uvijek 8).
-  - Jedan upit nad `hourly_series` za krov u opsegu `(početak prvog dana, kraj sjutra]` u UTC, grupisan po `((ts - interval '30 minutes') at time zone ?)::date` (tz kao binding), sa `sum/count` za `kwh_expected` i `kwh_measured`; `count = 0` → `null`. `actual_production` za iste dane. kWh zaokruženo na 2 decimale.
-  - `measured_partial = measured_kwh !== null && (dan === danas || broj_satelitskih_sati < broj_sati_lokalnog_dana)` (23/24/25 sati preko Carbona u `Europe/Podgorica`).
+  - Jedan upit nad `hourly_series` za krov u opsegu `(početak prvog dana, kraj sjutra]` u UTC, grupisan po `((ts - interval '30 minutes') at time zone ?)::date` (tz kao binding), sa `sum/count` za `kwh_expected` i `kwh_measured`. `actual_production` za iste dane. kWh zaokruženo na 2 decimale.
+  - Potpunost (isto kao `DailyReport` u planu `monitoring-api`): sloj je potpun kad je `count` jednak broju sati lokalnog dana (23/24/25 preko Carbona u `Europe/Podgorica`). `expected_kwh` = zbir samo za potpun sloj, inače `null`. `measured_kwh`: danas = zbir do sada (`count > 0`), inače `null`; ostali dani = zbir samo za potpun sloj, inače `null`.
+  - `measured_partial = dan === danas && measured_kwh !== null`.
   - `label` = `roofs.label` (može biti `null`). `system_kw = Sourced::of((float) $roof->kwp, 'user', 'kW')`. Vremena kao UTC `Y-m-d\TH:i:s\Z` ili `null`.
   - Kontroler: `Cache::remember('landing.showcase', now()->addMinutes(15), fn () => $data->build(CarbonImmutable::now()))`; `null` → 404 sa porukom iz testa (`null` se ne kešira).
 - [ ] **Step 4: Pokreni — PASS** (ista komanda).
@@ -269,12 +282,14 @@ it('answers 404 in Montenegrin without a showcase roof', function () {
 ### Task 3: API — strane krova, činjenice, godišnja proizvodnja, CO₂, keš i throttle
 
 **Files:**
-- Modify: `app/Http/Controllers/Api/Landing/ShowcaseData.php`
+- Modify: `app/Http/Controllers/Api/Landing/ShowcaseData.php`, `tests/Feature/Landing/ShowcaseFixtures.php`
 - Test: `tests/Feature/Landing/ShowcaseFactsTest.php`
 
 **Interfaces:**
-- Consumes: `App\Support\Parameters::get(string $key): ParameterValue` (`value`, `unit`, `needsSource`), `Sources::collect(array $srcKeys): array`, `App\Contracts\Co2Calculator::calculate(float $kwhYear): Co2Result` (`?float $ifi`), `App\Models\Assessment` (`roof_id`, `kwh_year`, `fetched_at`), `Database\Seeders\ParametersSeeder`, `expectMatchesContract(TestResponse $response, string $fixture): void`.
-- Produces: kompletan `ShowcaseResponse` (zahtjev 1): `orientation` (4 reda, redom `south, southeast, east, north`, ključevi `orientation_yield_{side}_30`), `yearly` (posljednja procjena showcase krova po `fetched_at`; `co2_kg_year = Co2Calculator::calculate($kwhYear)->ifi`), `facts` (6 ključeva iz zahtjeva 1, `unit` iz reda parametra), `sources` (`Sources::collect` nad svim `src` iz odgovora + `pvgis`, `overture`, `open-meteo-forecast`, `open-meteo-satellite`, `user`, `law:oie`, `law:153-dev`).
+- Consumes: `App\Support\Parameters::get(string $key): ParameterValue` (`value`, `unit`, `needsSource`), `Parameters::value(string $key): ?float`, `Sources::collect(array $srcKeys): array`, `App\Models\Assessment` (`roof_id`, `kwh_year`, `economics` — oblik iz plana `pvgis-assess`, `economics.co2_kg_year` = `Sourced`; `fetched_at`), `AssessmentFactory::showcase()`, `Database\Seeders\ParametersSeeder`, `expectMatchesContract(TestResponse $response, string $fixture): void`.
+- Produces:
+  - kompletan `ShowcaseResponse` (zahtjev 1): `orientation` (4 reda, redom `south, southeast, east, north`, ključevi `orientation_yield_{side}_30`), `yearly` (posljednja procjena showcase krova po `fetched_at`; `kwh_year` iz kolone, `co2_kg_year.value = data_get($assessment->economics, 'co2_kg_year.value')`, `unit 'kg'`, `src 'param:emission_factor_ifi'`), `facts` (6 ključeva iz zahtjeva 1, `unit` iz reda parametra), `sources` (`Sources::collect` nad sortiranim jedinstvenim skupom svih `src` iz odgovora + `pvgis`, `overture`, `open-meteo-forecast`, `open-meteo-satellite`, `user`, `law:oie`, `law:153-dev` — 17 ključeva iz primjera).
+  - `ShowcaseFixtures::assessment(Roof $roof, float $kwhYear, ?float $co2Kg, string $fetchedAt): Assessment` — `Assessment::factory()->showcase()->create(['roof_id' => $roof->id, 'kwh_year' => …, 'fetched_at' => …, 'economics' => <economics stanja showcase sa co2_kg_year = Sourced::of($co2Kg, 'param:emission_factor_ifi', 'kg')>])`; `roof_id` ide u `create` (ne `for()`) da stanje ne napravi drugi showcase krov.
 
 - [ ] **Step 1: Napiši testove koji padaju** (`beforeEach`: `travelTo('2026-12-04T10:00:00Z')`, `$this->seed(ParametersSeeder::class)`, `Roof::factory()->showcase()->create()`)
 
@@ -307,11 +322,11 @@ it('lists a source for every src in the response', function () {
         ->and(array_keys($json['sources']))->toContain(...$srcs->all(), 'law:oie', 'law:153-dev', 'open-meteo-forecast', 'open-meteo-satellite', 'overture');
 });
 
-it('derives yearly production and CO2 from the latest assessment', function () {
+it('reads yearly production and CO2 from the latest assessment without the CO2 calculator', function () {
     $roof = Roof::query()->where('is_showcase', true)->sole();
-    Assessment::factory()->for($roof)->create(['kwh_year' => 3000, 'fetched_at' => '2026-11-01T08:00:00Z']);
-    Assessment::factory()->for($roof)->create(['kwh_year' => 4994, 'fetched_at' => '2026-12-04T09:45:49Z']);
-    $this->mock(Co2Calculator::class)->shouldReceive('calculate')->once()->with(4994.0)->andReturn(new Co2Result(4145.0, 1298.0, 1798.0));
+    ShowcaseFixtures::assessment($roof, 3000, 2490.0, '2026-11-01T08:00:00Z');
+    ShowcaseFixtures::assessment($roof, 4994, 4145.0, '2026-12-04T09:45:49Z');
+    $this->mock(Co2Calculator::class)->shouldNotReceive('calculate');
 
     $yearly = $this->getJson('/api/public/showcase')->json('yearly');
 
@@ -320,9 +335,17 @@ it('derives yearly production and CO2 from the latest assessment', function () {
         ->and($yearly['fetched_at'])->toBe('2026-12-04T09:45:49Z');
 });
 
-it('leaves yearly values null without an assessment', function () {
-    $this->mock(Co2Calculator::class)->shouldNotReceive('calculate');
+it('leaves CO2 null when the assessment has none', function () {
+    $roof = Roof::query()->where('is_showcase', true)->sole();
+    ShowcaseFixtures::assessment($roof, 4994, null, '2026-12-04T09:45:49Z');
 
+    $yearly = $this->getJson('/api/public/showcase')->json('yearly');
+
+    expect($yearly['kwh_year']['value'])->toEqual(4994)
+        ->and($yearly['co2_kg_year'])->toEqual(['value' => null, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi']);
+});
+
+it('leaves yearly values null without an assessment', function () {
     expect($this->getJson('/api/public/showcase')->json('yearly'))->toEqual([
         'kwh_year' => ['value' => null, 'unit' => 'kWh', 'src' => 'pvgis'],
         'co2_kg_year' => ['value' => null, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'],
@@ -353,15 +376,14 @@ it('matches the showcase contract', function () {
         ShowcaseFixtures::seedDay($roof, $day, $expected, $measured, $day === '2026-12-04' ? 11 : null);
     }
     $roof->update(['forecast_fetched_at' => '2026-12-04T09:45:49Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z']);
-    Assessment::factory()->for($roof)->create(['kwh_year' => 4994, 'fetched_at' => '2026-12-04T09:45:49Z']);
-    $this->mock(Co2Calculator::class)->shouldReceive('calculate')->andReturn(new Co2Result(4145.0, 1298.0, 1798.0));
+    ShowcaseFixtures::assessment($roof, 4994, 4145.0, '2026-12-04T09:45:49Z');
 
     expectMatchesContract($this->getJson('/api/public/showcase'), 'showcase.json');
 });
 ```
 
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Landing/ShowcaseFactsTest.php`.
-- [ ] **Step 3: Implementiraj ostatak `ShowcaseData::build()`** — vrijednosti iz `Parameters::get()` (`MissingParameter` se ne hvata: nedostajući ključ je greška seed-a, dizajn spec §10); cijeli brojevi iz `parameters` (`decimal`) idu kao `float`; `Co2Calculator` se zove samo kad procjena postoji.
+- [ ] **Step 3: Implementiraj ostatak `ShowcaseData::build()` i `ShowcaseFixtures::assessment()`** — vrijednosti iz `Parameters::get()` (`MissingParameter` se ne hvata: nedostajući ključ je greška seed-a, dizajn spec §10); cijeli brojevi iz `parameters` (`decimal`) idu kao `float`; CO₂ samo iz `economics.co2_kg_year.value` posljednje procjene (nedostaje ključ ili procjena → `null`), bez poziva `Co2Calculator` ili bilo kog servisa toka `economics`.
 - [ ] **Step 4: Pokreni — PASS** — `php artisan test --compact tests/Feature/Landing` → oba fajla prolaze.
 - [ ] **Step 5: Commit** — `git commit -am "feat(landing): showcase sides, facts, yearly CO2, cache and throttle"` (uz `git add` novog testa)
 
@@ -412,9 +434,9 @@ expect(detectRenderMode({ ...ok, cores: 4, memory: undefined })).toBe('scene');
 expect(detectRenderMode({ ...ok, saveData: true })).toBe('static');
 ```
 
-`story/landing-story.test.tsx` (`vi.mock` platna scene i Crne Gore → `null`; `apiGet` vraća `fixtures/showcase.json`; `window.scrollTo = vi.fn()`; elementu priče postavi `offsetTop 900`, `offsetHeight 6300`, `innerHeight 900`):
+`story/landing-story.test.tsx` (`vi.mock` platna scene i Crne Gore → `null`; `apiGet` vraća `fixtures/showcase.json`; `window.scrollTo = vi.fn()`; `beforeEach`: `useChatStore.getState().reset()`; elementu priče postavi `offsetTop 900`, `offsetHeight 6300`, `innerHeight 900`):
 - `it('renders one h1 and six h2 in chapter order')` — `h1` „Koliko struje može dati tvoj krov?"; 6 × `h2`, prvi „Svaki krov ima svoje sunce", posljednji „Pronađi svoj krov".
-- `it('scrolls to a chapter from the nav')` — dugme `aria-label="Poglavlje 3: Strana krova"` → `scrollTo` sa `{ top: 2412, behavior: 'smooth' }`; uz `matchMedia('(prefers-reduced-motion: reduce)')` → `behavior: 'auto'`.
+- `it('scrolls to a chapter from the nav')` — dugme `aria-label="Poglavlje 3: Strana krova"` → `scrollTo` sa `{ top: 2412, behavior: 'smooth' }`; uz `vi.spyOn(window, 'matchMedia')` koji za `(prefers-reduced-motion: reduce)` vraća `matches: true` → `behavior: 'auto'`.
 - `it('scrolls to an off-screen chapter when keyboard focus enters it')` — fokus na link „Otvori mapu" → `scrollTo` sa `top` od pogl. 7.
 - `it('links skip and map buttons to /mapa')` — „Preskoči priču" i „Procijeni krov na mapi" imaju `href="/mapa"`.
 - `it('opens the hero chat from the floating button and from chapter buttons')` — klik „Pitaj Voltis" → `useChatStore.getState().open === true`; zatvaranje (`Escape`) → `false`; klik „Pitaj Voltis asistenta" u pogl. 1 → `true`.
@@ -603,8 +625,9 @@ expect(energyDrawn(0.5)).toBe(0); expect(energyDrawn(0.675)).toBeCloseTo(0.5); e
 **Interfaces:**
 - Consumes: `ShowcaseResponse.{roof, refreshed, days, sources}`, `formatNumber`.
 - Produces (`lib/showcase-view.ts`):
-  - `chartModel(days: ShowcaseDay[], size: { width: number; height: number }): { yMax: number; ticks: number[]; xLabels: string[]; expected: string; measured: string; actual: string | null; partial: { x: number; y: number } | null; connector: { from: { x: number; y: number }; to: { x: number; y: number } } | null }` — `yMax = max(5, ceil(max/5)·5)`, `ticks` po 5; putanje kao SVG `d` u kojima svaka tačka ima svoju komandu `M` ili `L`, `null` vrijednost prekida liniju (novi `M`), nikad 0; djelimičan dan nije dio pune linije nego `partial` + `connector` od posljednje pune tačke; `actual = null` kad nijedan dan nema `actual_kwh`; `xLabels` formata `d.M.`.
-  - `refreshView(refreshed: ShowcaseResponse['refreshed'], now: Date): { text: string; stale: boolean }` — stariji od dva ne-`null` sloja; danas → „osvježeno u HH:MM", ranije → „osvježeno d. M. u HH:MM" (`Europe/Podgorica`); `stale` kad je stariji od 120 min; oba `null` → `{ text: 'još nema podataka', stale: true }`.
+  - `chartModel(days: ShowcaseDay[], size: { width: number; height: number }): { yMax: number; ticks: number[]; xLabels: string[]; expected: string; measured: string; actual: string | null; partial: { x: number; y: number } | null; connector: { from: { x: number; y: number }; to: { x: number; y: number } } | null }` — `yMax = max(5, ceil(max/5)·5)`, `ticks` po 5; putanje kao SVG `d` u kojima svaka tačka ima svoju komandu `M` ili `L`, `null` vrijednost prekida liniju (novi `M`), nikad 0; djelimičan dan (`measured_partial`, samo danas) nije dio pune linije nego `partial` + `connector` od posljednje pune tačke; `actual = null` kad nijedan dan nema `actual_kwh`; `xLabels` formata `d.M.`.
+  - `STALE_AFTER_MINUTES = 120` (isti prag kao `monitoring-ui`; vlastita konstanta, bez uvoza iz `features/monitoring`).
+  - `refreshView(refreshed: ShowcaseResponse['refreshed'], now: Date): { text: string; stale: boolean }` — stariji od dva ne-`null` sloja; danas → „osvježeno u HH:MM", ranije → „osvježeno d.M. u HH:MM" (bez razmaka, kao `monitoring-ui`; `Europe/Podgorica`); `stale` kad je stariji od `STALE_AFTER_MINUTES` (tačno 120 min nije); oba `null` → `{ text: 'još nema podataka', stale: true }`.
   - `drawWindow(t: number, line: 'expected' | 'measured' | 'actual'): number` — `pathLength` 0 → 1: očekivano `t` 0,10–0,55, izmjereno 0,18–0,63, stvarno 0,26–0,71.
 
 - [ ] **Step 1: Napiši testove koji padaju**
@@ -620,7 +643,9 @@ const gap = fixture.days.map(d => d.day === '2026-11-30' ? { ...d, measured_kwh:
 expect(chartModel(gap, { width: 560, height: 180 }).measured.match(/M/g)).toHaveLength(2);
 expect(refreshView({ forecast: '2026-12-04T09:25:12Z', satellite: '2026-12-04T09:45:49Z' }, new Date('2026-12-04T10:00:00Z'))).toEqual({ text: 'osvježeno u 10:25', stale: false });
 expect(refreshView({ forecast: '2026-12-04T09:25:12Z', satellite: null }, new Date('2026-12-04T12:00:00Z')).stale).toBe(true);
-expect(refreshView({ forecast: '2026-12-03T09:25:00Z', satellite: '2026-12-03T09:25:00Z' }, new Date('2026-12-04T10:00:00Z')).text).toBe('osvježeno 3. 12. u 10:25');
+expect(refreshView({ forecast: '2026-12-03T09:25:00Z', satellite: '2026-12-03T09:25:00Z' }, new Date('2026-12-04T10:00:00Z')).text).toBe('osvježeno 3.12. u 10:25');
+expect(refreshView({ forecast: '2026-12-04T07:45:49Z', satellite: '2026-12-04T09:45:49Z' }, new Date('2026-12-04T09:45:49Z')).stale).toBe(false); // tačno 120 min
+expect(refreshView({ forecast: '2026-12-04T07:44:49Z', satellite: '2026-12-04T09:45:49Z' }, new Date('2026-12-04T09:45:49Z')).stale).toBe(true);
 expect(refreshView({ forecast: null, satellite: null }, new Date())).toEqual({ text: 'još nema podataka', stale: true });
 expect(drawWindow(0.1, 'expected')).toBe(0); expect(drawWindow(0.55, 'expected')).toBe(1); expect(drawWindow(0.405, 'measured')).toBeCloseTo(0.5);
 ```
@@ -644,16 +669,16 @@ expect(drawWindow(0.1, 'expected')).toBe(0); expect(drawWindow(0.55, 'expected')
 - Consumes: `ShowcaseResponse.{yearly, facts.emission_factor, facts.simplified_max_kw, facts.cedis_decision_days, roof.system_kw, sources}` (`sources['law:153-dev']` za karticu CEDIS-a), `formatNumber(value: number, decimals = 0): string`.
 - Produces:
   - `co2View(factor: Sourced<number | null>, yearly: ShowcaseResponse['yearly'], sources: Record<string, SourceInfo>): { kind: 'yearly'; kg: number; factor: number } | { kind: 'factor'; factor: number } | { kind: 'unconfirmed' }` — `unconfirmed` kad faktor nema vrijednost ili `needs_source`; `yearly` kad postoji i `co2_kg_year`.
-  - `factorText(factor: number): string` — faktor sa onoliko decimala koliko ih parametar ima, najviše 3 (`formatNumber`), da 0,83 i 0,739 oba stoje tačno.
+  - `factorText(factor: number): string` — faktor sa onoliko decimala koliko ih vrijednost parametra ima, najviše 3 (`formatNumber`), da se prikaže tačno ono što piše u `parameters`.
   - `type PaperStatus = 'waiting' | 'filling' | 'filled'`; `paperworkState(t: number): { dev001: PaperStatus; dev002: { status: PaperStatus; progress: number }; annex1: { status: PaperStatus; progress: number } }` po tabeli MOTION §2.8.
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
 ```ts
-const { yearly, facts, sources } = fixture; // brojevi CO₂ samo iz fixture-a (faktor može postati 0,739)
+const { yearly, facts, sources } = fixture; // brojevi CO₂ i faktora samo iz fixture-a, nikad zakucani u testu
 expect(co2View(facts.emission_factor, yearly, sources)).toEqual({ kind: 'yearly', kg: yearly.co2_kg_year.value, factor: facts.emission_factor.value });
 expect(co2View(facts.emission_factor, { ...yearly, co2_kg_year: { ...yearly.co2_kg_year, value: null } }, sources)).toEqual({ kind: 'factor', factor: facts.emission_factor.value });
-expect(factorText(0.83)).toBe('0,83'); expect(factorText(0.739)).toBe('0,739'); expect(factorText(1)).toBe('1');
+expect(factorText(0.83)).toBe('0,83'); expect(factorText(0.125)).toBe('0,125'); expect(factorText(0.1234)).toBe('0,123'); expect(factorText(1)).toBe('1');
 expect(co2View({ ...fixture.facts.emission_factor, value: null }, fixture.yearly, fixture.sources)).toEqual({ kind: 'unconfirmed' });
 expect(paperworkState(0.2).dev001).toBe('waiting'); expect(paperworkState(0.25).dev001).toBe('filled');
 expect(paperworkState(0.45).dev002.status).toBe('filling'); expect(paperworkState(0.45).dev002.progress).toBeCloseTo(0.5);
