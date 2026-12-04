@@ -200,6 +200,8 @@ Primjer je stvaran krov iz `docs/design/data/real-data.json` (parcela 2090/144, 
 
 Lista i putanje su u §10 SPEC-a. Dopune:
 
+- `GET /api/assessments/{id}` vraća sačuvanu procjenu (isti oblik kao `POST /api/assess`, uz `stale` i `fetched_at`); javan po UUID-u, kao `/pack`.
+- Procjena se uvijek upisuje i ima `kwp > 0`. Ako se potrošnja ne može pretvoriti u kWh (unos iznosa računa dok tarife imaju `needs_source`), `POST /api/assess` vraća 422 na polju potrošnje: „Iznos računa još ne možemo pretvoriti u kWh — unesite potrošnju u kWh."
 - `GET /api/geocode?q=` radi **prvo preko lokalne tabele `addresses` (eMapa)**, pa `streets`, pa Nominatim ako nema pogodka. Svaki kandidat nosi `source` (`emapa` ili `nominatim`).
 - `GET /api/buildings/at?lat&lng` radi po §5.3; odgovor uvijek nosi `source` (`emapa` ili `overture`) i polja koja taj izvor ima (ostala su `null`).
 - `POST /api/roofs` prima `{assessment_id}`: krov se čuva iz urađene procjene. Tok Sačuvaj i prati: prijavljen korisnik → `POST /api/roofs`; neprijavljen → `/prijava?assessment=<uuid>`, link u mejlu nosi `?assessment`, potvrda prijave sačuva krov i vodi na `/moj-krov`.
