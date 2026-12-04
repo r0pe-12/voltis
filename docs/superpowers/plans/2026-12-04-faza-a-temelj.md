@@ -141,7 +141,7 @@ Bez `--legacy-peer-deps`. Ako neki paket traži nekompatibilan peer, prijavi ork
 | `streets` | id (bigint PK), name, geom (multilinestring), source, fetched_at | gist(geom); gin(name gin_trgm_ops) |
 | `montenegro_border` | id (int PK), geom (multipolygon) | gist(geom) |
 | `grid_cells` | cell (string PK), lat (double), lng (double), optimal_specific_yield (real?), fetched_at? | |
-| `roofs` | id, user_id (fk cascade), building_id (text?, fk nullOnDelete), emapa_building_id (bigint?), geom (polygon), area_m2 (real), roof_type (`flat`\|`mono`\|`gable`), tilt_deg (real), aspect_deg (real), usable_factor (real?), kwp (real), connection_kw (real), phases (smallint), building_type (`house`\|`apartment_building`\|`other`), has_discount (bool), horizon_json (jsonb?), grid_cell (string), is_showcase (bool, default false), forecast_fetched_at?, satellite_fetched_at?, timestamps | index(grid_cell); gist(geom); partial unique(is_showcase) where is_showcase |
+| `roofs` | id, user_id (fk cascade), building_id (text?, fk nullOnDelete), emapa_building_id (bigint?), geom (polygon), area_m2 (real), roof_type (`flat`\|`mono`\|`gable`), tilt_deg (real), aspect_deg (real), usable_factor (real?), kwp (real), connection_kw (real), phases (smallint), building_type (`house`\|`apartment_building`\|`other`), has_discount (bool), horizon_json (jsonb? — tačno `list<float>` od 36 vrijednosti, kombinovani horizont, §4 dizajn speca), grid_cell (string), is_showcase (bool, default false), forecast_fetched_at?, satellite_fetched_at?, timestamps | index(grid_cell); gist(geom); partial unique(is_showcase) where is_showcase |
 | `assessments` | id (uuid PK), roof_id (fk nullOnDelete ?), lat, lng (double), tilt_deg, aspect_deg, kwp (real), kwh_year (real), kwh_month (jsonb), specific_yield (real), horizon_hash (char 40), inputs (jsonb), roof_geometry (jsonb), horizon (jsonb), in_montenegro (bool), rules_fired (jsonb), economics (jsonb), source_version, fetched_at, timestamps | |
 | `hourly_series` | roof_id (fk cascade), ts (timestamptz), ghi_f, dni_f, dhi_f, ghi_s, dni_s, dhi_s, temp_c, wind_ms, kwh_expected, kwh_measured (sve real?), updated_at | PK(roof_id, ts) |
 | `actual_production` | roof_id (fk cascade), day (date), kwh (real), source (`manual`\|`csv`\|`inverter`), created_at | PK(roof_id, day) |
@@ -269,12 +269,14 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 - [ ] **Step 1: Pribavi podatke (jednom, sa mreže, van testova)**
   - Granica: `https://nominatim.openstreetmap.org/lookup?osm_ids=R53296&format=geojson&polygon_geojson=1` (User-Agent iz `NOMINATIM_USER_AGENT`) → `database/seeders/data/montenegro-border.geojson`.
   - 7 obrisa: Overpass `way(id:51497832,28538070,491572867,564418097,1543279396,232476358,585652844); out geom;` → GeoJSON poligoni.
+  - Horizont terena za svih 7 OSM krovova: PVGIS `printhorizon` jednom po krovu, pretvoren sa `Horizon::fromPvgisProfile` (Task 5) i upisan u `properties.horizon36`; showcase koristi `horizon.terrain_36_from_north_cw` iz `real-data.json`. Seed upisuje to u `roofs.horizon_json`.
   - Za 6 kosih/ravnih OSM krovova izračunaj `aspect_deg` jednom (najduža stranica obrisa = sljeme; voda bliža jugu; ravni krov = 0) i upiši u `properties` uz `"aspect_source": "precomputed"`. Showcase: `aspect_deg = 54` iz `real-data.json`.
 - [ ] **Step 2: Napiši test koji pada** (`SeedersTest`, `$this->seed()`):
   - broj redova u `parameters` = broj ključeva iz tabele; `Parameters::value('system_loss') === 0.14`;
   - tačno 8 krovova demo korisnika i tačno jedan `is_showcase`, sa `area_m2` 159,93 ± 2 %;
   - svih 8 krovova je unutar `montenegro_border` (`ST_Contains`); tačke Dubrovnik (42.6507, 18.0944), Skadar (42.0683, 19.5126) i Trebinje (42.7114, 18.3442) nijesu;
-  - `grid_cell` svakog krova = `GridCell::forPoint` njegovog centroida.
+  - `grid_cell` svakog krova = `GridCell::forPoint` njegovog centroida;
+  - `horizon_json` svakog krova je niz od tačno 36 brojeva; za showcase prvi element je 3,8.
 - [ ] **Step 3: Pokreni — FAIL**
 - [ ] **Step 4: Implementiraj seed-ove** (seed ne ide na mrežu; čita samo fajlove)
 - [ ] **Step 5: Pokreni — PASS**; `php artisan migrate:fresh --seed` na lokalnoj bazi bez greške
