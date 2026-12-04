@@ -32,6 +32,10 @@ Izvor: `docs/superpowers/plans/review/2026-12-04-odluke.md` (red `roof-geometry`
 3. **Pokrivenost podacima ostaje vezana za Overture uvoz:** `hasBuildingData` gleda samo okvir uvoza i tabelu `buildings`. Keširana eMapa sama nije pokrivenost, jer sadrži samo kliknute zgrade, pa bi van uvoza „bez susjeda" bio izmišljen podatak.
 4. **`import_bbox` je string `xmin,ymin,xmax,ymax`** (Faza A, Task 1: `IMPORT_BBOX`). Varijanta „niz od 4 broja" je izbačena.
 
+## Dopuna orkestratora (4.12.)
+
+- `IMPORT_BBOX` je jedan ili više okvira `xmin,ymin,xmax,ymax` odvojenih sa `;`. `hasBuildingData` koristi `App\Support\ImportBbox::contains(lat, lng)` iz Faze A umjesto sopstvenog parsiranja.
+
 ## Global Constraints
 
 - Tok mijenja samo `app/Services/Roof/` i `tests/Feature/Roof/`. Ne dira `composer.json`, `package.json`, migracije, modele, `app/Support`, `app/Contracts`, `app/Providers/VoltisServiceProvider.php` ni testove Faze A. Jedini izuzetak je brisanje redova `// tok: roof-geometry` u `tests/Feature/Foundation/ContainerTest.php` (Task 7). Zato su svi testovi toka u `tests/Feature/Roof/`, uključujući i čisto računske.
@@ -421,9 +425,28 @@ it('reads eMapa heights already stored and excludes the roof by its eMapa id', f
 
     $hits = app(NeighborSectors::class)->scan(42.44, 19.26, 150, null, null);
 
-    expect($hits[0]->emapaId)->toBe(900001)
+    expect($hits)->toHaveCount(1)                                                   // par se ne broji dvaput
+        ->and($hits[0]->buildingId)->not->toStartWith('emapa:')
+        ->and($hits[0]->emapaId)->toBe(900001)
         ->and($hits[0]->emapaHeightM)->toBe(40.0)
         ->and(app(NeighborSectors::class)->scan(42.44, 19.26, 150, null, 900001))->toBe([]);
+});
+
+it('counts a stored eMapa building that Overture lacks', function () {
+    RoofFixtures::insertEmapa(900003, RoofFixtures::squareAt(42.44, 19.26, 180, 40, 6), 20.0);
+    RoofFixtures::insertEmapa(900004, RoofFixtures::rectangle(42.44, 19.26, 20, 10, 0), 9.0);   // sadrži centroid krova
+
+    $hits = app(NeighborSectors::class)->scan(42.44, 19.26, 150, null, null);
+
+    expect($hits)->toHaveCount(1)
+        ->and($hits[0]->directionDeg)->toBe(180)
+        ->and($hits[0]->buildingId)->toBe('emapa:900003')
+        ->and($hits[0]->distanceM)->toEqualWithDelta(37.0, 0.1)
+        ->and($hits[0]->heightM)->toBeNull()
+        ->and($hits[0]->numFloors)->toBeNull()
+        ->and($hits[0]->emapaId)->toBe(900003)
+        ->and($hits[0]->emapaHeightM)->toBe(20.0)
+        ->and(app(NeighborSectors::class)->scan(42.44, 19.26, 150, null, 900003))->toBe([]);
 });
 
 it('knows where building data exists', function () {
@@ -432,10 +455,14 @@ it('knows where building data exists', function () {
 
     expect($sectors->hasBuildingData(42.44, 19.26))->toBeFalse();                        // prazna tabela
 
+    RoofFixtures::insertEmapa(900005, RoofFixtures::squareAt(42.44, 19.26, 90, 60, 6), 20.0);
+
+    expect($sectors->hasBuildingData(42.44, 19.26))->toBeFalse();                        // keširana eMapa nije pokrivenost
+
     RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 90, 60, 4), height: 32.0);
 
     expect($sectors->hasBuildingData(42.44, 19.26))->toBeTrue()
-        ->and($sectors->hasBuildingData(42.82291, 19.52117))->toBeFalse();          // Kolašin, van okvira uvoza
+        ->and($sectors->hasBuildingData(42.82291, 19.52117))->toBeFalse();          // Kolašin, van okvira zadatog u testu
 
     config(['voltis.import_bbox' => '']);
 
@@ -475,7 +502,7 @@ git commit -m "feat(roof): neighbouring buildings per horizon sector"
   - `heights` je po `buildingId`, samo za susjede sa poznatom visinom, redom prvog pojavljivanja u `$hits`;
   - `sources` su jedinstveni i sortirani ključevi korišćenih izvora (`emapa`, `overture`, `param:floor_height`, `param:assumed_building_height`).
 
-**Pravila po susjedu** (redom; važi prvo koje da broj > 0). Nema poziva prema eMapi (odluka 4).
+**Pravila po susjedu** (redom; važi prvo koje da broj > 0). Nema poziva prema eMapi (odluka 4). Keširana eMapa zgrada bez Overture para (`heightM` i `numFloors` `null`) prolazi pravilo 1, inače pravilo 4.
 1. `emapaHeightM` iz `buildings_emapa` (`SectorHit`) → `emapa`.
 2. Overture `heightM` → `overture`.
 3. `numFloors > 0` i `floor_height !== null` → `numFloors × floor_height` → `overture` + `param:floor_height`.
@@ -563,7 +590,7 @@ git commit -m "feat(roof): neighbour heights from stored eMapa, Overture and par
     - donja granica je 0;
     - zaokruženo na 1 decimalu.
   - **`combined36`** = `Horizon::combine(terrain36, buildings36)`, a **`hash`** = `Horizon::hash(combined36)`.
-  - **`sourceKeys`:** sortirani jedinstveni ključevi. `pvgis` je uvijek tu. Kad je `buildings36 !== null`, dodaju se i `overture`, `param:neighbor_radius` i `sources` iz `NeighborHeights`.
+  - **`sourceKeys`:** sortirani jedinstveni ključevi. `pvgis` je uvijek tu. Kad je `buildings36 !== null`, dodaju se i `overture` (skup susjeda počiva na Overture uvozu, i kad je jedini pogodak keširana eMapa zgrada), `param:neighbor_radius` i `sources` iz `NeighborHeights`.
 
 - [ ] **Step 1: Napiši test koji pada**
 
@@ -608,6 +635,16 @@ it('lets a stored eMapa height override Overture', function () {
         ->and($result->sourceKeys)->toBe(['emapa', 'overture', 'param:neighbor_radius', 'pvgis']);
 });
 
+it('uses a stored eMapa building that Overture lacks', function () {
+    RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 270, 100, 4), height: 5.0);       // niži susjed, daje 0
+    RoofFixtures::insertEmapa(900003, RoofFixtures::squareAt(42.44, 19.26, 180, 40, 6), 20.0);
+
+    $result = app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, null);
+
+    expect($result->buildings36)->toBe(RoofFixtures::buildingsHorizon([18 => 12.2]))     // atan(8 / 37)
+        ->and($result->sourceKeys)->toBe(['emapa', 'overture', 'param:neighbor_radius', 'pvgis']);
+});
+
 it('uses floors when the height is missing', function () {
     RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 90, 60, 4), numFloors: 7);
 
@@ -645,8 +682,8 @@ it('does not invent neighbours where no building data exists', function (float $
     expect($result->buildings36)->toBeNull()
         ->and($result->combined36)->toBe($this->terrain)
         ->and($result->sourceKeys)->toBe(['pvgis']);
-})->with([
-    'Kolašin, outside the import box' => [42.82291, 19.52117, 12.0],
+})->with([                                                                               // okvir zadat u beforeEach
+    'Kolašin, outside the configured import box' => [42.82291, 19.52117, 12.0],
     'unknown roof height' => [42.44, 19.26, 0.0],
 ]);
 

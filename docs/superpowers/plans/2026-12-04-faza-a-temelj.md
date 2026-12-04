@@ -199,7 +199,7 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 ### Task 5: Pomoćne klase (ćelija, azimut, horizont, parametri, izvori)
 
 **Files:**
-- Create: `app/Support/{GridCell,Aspect,Horizon,Parameters,ParameterValue,Sources,Sourced}.php`
+- Create: `app/Support/{GridCell,Aspect,Horizon,Parameters,ParameterValue,Sources,Sourced,ImportBbox}.php`
 - Create: `app/Exceptions/{MissingParameter,SourceUnavailable,NotImplemented}.php`
 - Test: `tests/Unit/Support/AspectTest.php`, `tests/Feature/Support/{GridCellTest,HorizonTest,ParametersTest,SourcesTest}.php` (GridCell i Horizon čitaju `config()`/`base_path()`, pa idu u Feature)
 
@@ -211,6 +211,7 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 - `ParameterValue` (readonly): `key`, `value: ?float`, `unit: ?string`, `sourceLabel: string`, `sourceUrl: ?string`, `sourceDate: ?string`, `needsSource: bool`, `validFrom: string`, `validTo: ?string`; `toSourceInfo(): array{label: string, url: ?string, date: ?string, needs_source: bool}`.
 - `Sources::info(string $src): array{label, url, date, needs_source}` za `pvgis`, `open-meteo-forecast`, `open-meteo-satellite`, `overture`, `emapa`, `nominatim`, `osm`, `voltis`, `user`, `rules`, `law:oie` (Zakon o OIE, Sl. list CG 82/24), `law:153-dev` (CEDIS Procedura 153-DEV v1), `law:izgradnja` (Zakon o izgradnji objekata 114/26) — URL-ovi iz SPEC §21 — i `param:<key>` (preko `Parameters`); `Sources::collect(array $srcKeys): array<string, array>`.
 - `Sourced::of(mixed $value, string $src, ?string $unit = null): array{value: mixed, unit?: string, src: string}`.
+- `ImportBbox::boxes(): list<array{xmin: float, ymin: float, xmax: float, ymax: float}>` (čita `config('voltis.import_bbox')`; format je jedan ili više okvira `xmin,ymin,xmax,ymax` odvojenih sa `;`) i `ImportBbox::contains(float $lat, float $lng): bool`; test u `tests/Feature/Support/ImportBboxTest.php` (jedan okvir, dva okvira, tačka van).
 - `SourceUnavailable(string $source, string $reason)`, `MissingParameter(string $key)`, `NotImplemented(string $what)`.
 
 - [ ] **Step 1: Napiši testove koji padaju** (tačne vrijednosti):
