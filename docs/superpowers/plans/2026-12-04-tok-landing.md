@@ -12,13 +12,13 @@
 
 ## Zahtjev za izmjenu ugovora
 
-Orkestrator odlučuje prije pokretanja toka. Zahtjevi 1 i 2 blokiraju (bez njih landing mora izmisliti oblik ili držati brojeve u kodu); 3 ne blokira.
+Orkestrator odlučuje prije pokretanja toka. Zahtjev 1 blokira (bez njega landing mora izmisliti oblik odgovora); 2 i 3 ne blokiraju. Već usvojeno u Fazi A (commit `894b3e8`, `d08828d`) i ovdje se koristi: parametri `orientation_yield_{south,southeast,east,north}_30` (Task 6), kolona `roofs.label` i `RoofFactory::showcase()` sa `label = 'Podgorica, kod ugla Dositeja Obradovića i Aerodromske'`; showcase krov je uvijek `roofs.is_showcase` (ne `.env`).
 
 1. **Oblik `GET /api/public/showcase` i njegov ugovorni test (Faza A Task 9 Step 2–3, Task 10).** Faza A pravi `resources/js/fixtures/showcase.json` i `ShowcaseResponse` „iz `real-data.json`", ali oblik nije zapisan, a landing treba više od dnevnih zbirova: procente strana krova (pogl. 3), brojeve u oblačiću panela (pogl. 4), CO₂ i rok CEDIS-a (pogl. 6) — svaki sa izvorom. Minimalno: primjer i tip tačno ovako (vrijednosti iz `real-data.json`; `days` = posljednjih 7 lokalnih dana i sjutra, dizajn spec §12.2):
 
    ```jsonc
    {
-     "roof": { "label": "Krov na parceli 2090/144, Podgorica", "system_kw": { "value": 3.9, "unit": "kW", "src": "user" } },
+     "roof": { "label": "Podgorica, kod ugla Dositeja Obradovića i Aerodromske", "system_kw": { "value": 3.9, "unit": "kW", "src": "user" } },
      "refreshed": { "forecast": "2026-12-04T09:45:49Z", "satellite": "2026-12-04T09:45:49Z" },
      "days": [
        { "day": "2026-11-28", "expected_kwh": 2.95,  "measured_kwh": 1.83,  "measured_partial": false, "actual_kwh": null },
@@ -67,11 +67,11 @@ Orkestrator odlučuje prije pokretanja toka. Zahtjevi 1 i 2 blokiraju (bez njih 
    };
    ```
 
-   Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru: `travelTo('2026-12-04T10:00:00Z')`, `ParametersSeeder`, `Roof::factory()->showcase()` povezan sa jednim `buildings_emapa` redom (`2090/144`, `Podgorica`), jedan `assessments` red (`kwh_year 4994`), sati u `hourly_series` za tih 8 dana, i `Co2Calculator` zamijenjen fake-om koji vraća `Co2Result(4145.0, 1298.0, 1798.0)` (tok `economics` ne mora biti spojen). Inače `expectMatchesContract` pada čim tok skine `skip` (broj u primjeru, `null` u odgovoru), a tok ne smije mijenjati tuđi test.
+   Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru: `travelTo('2026-12-04T10:00:00Z')`, `ParametersSeeder`, `Roof::factory()->showcase()`, jedan `assessments` red tog krova (`kwh_year 4994`), sati u `hourly_series` za tih 8 dana, i `Co2Calculator` zamijenjen fake-om koji vraća `Co2Result(4145.0, 1298.0, 1798.0)` (tok `economics` ne mora biti spojen). Inače `expectMatchesContract` pada čim tok skine `skip` (broj u primjeru, `null` u odgovoru), a tok ne smije mijenjati tuđi test.
 
-2. **Podaci sa izvorom koje landing prikazuje (Faza A Task 5 i Task 6).** MOTION §2.5: „tabela je podatak iz `parameters`/fixture-a, ne iz koda", a `ParametersSeeder` je nema. Minimalno: 9 redova iz SPEC §6.1 (`valid_from 2026-01-01`, `unit kWh/kWp`, `source_label „PVGIS 5.3, centar Podgorice, 1 kWp, gubici 14 % (SPEC §6.1)"`, `source_url https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en`, `source_date 2026-11-26`, `needs_source false`): `orientation_yield_optimal` 1411, `orientation_yield_south_30` 1402, `orientation_yield_south_20` 1361, `orientation_yield_flat` 1185, `orientation_yield_southeast_30` 1325, `orientation_yield_southwest_30` 1314, `orientation_yield_east_30` 1123, `orientation_yield_west_30` 1109, `orientation_yield_north_30` 767. Landing koristi 4; istu tabelu traži SPEC §12.2 za indikativni potencijal (`map`, `buildings-import`). Uz to `Sources::info('law:oie')` → `{label: "Zakon o korišćenju energije iz obnovljivih izvora (Sl. list CG 82/24)", url: <SPEC §21>, date: "2024", needs_source: false}` za tvrdnju „obračun jednom godišnje, 1. aprila" (pogl. 4). Ako se odbije: tabelu landing drži u svom fajlu `public/landing/data/pvgis-orientation.json` (`{source: {label, url, date}, rows: {south: 1402, …}}`), a `src` strana je `pvgis`; za pogl. 4 badge je `param:simplified_max_kw` (isti zakon).
+2. **Izvor `law:oie` u `Sources::info` (Faza A Task 5; ne blokira).** Pogl. 4 tvrdi „Obračun je jednom godišnje, 1. aprila" (Zakon o OIE čl. 63, 68), a nijedan postojeći ključ izvora nije taj zakon kao cjelina. Minimalno: `Sources::info('law:oie')` → `{label: "Zakon o korišćenju energije iz obnovljivih izvora (Sl. list CG 82/24)", url: <SPEC §21>, date: "2024", needs_source: false}`. Ako se odbije: badge u pogl. 4 je `param:simplified_max_kw` (izvor mu je isti zakon), a `law:oie` se izbacuje iz `sources` i iz testa u Task 3.
 
-3. **Showcase krov sa eMapa objektom i procjenom (Faza A Task 6; ne blokira).** `roofs` nema naziv, a procjene showcase krova nema dok neko ne pokrene `pvgis-assess`. Minimalno: samo `DemoRoofsSeeder` (ne `RoofFactory::showcase()`, da testovi drugih tokova ne dobiju neočekivane redove) (a) upišu `buildings_emapa` red 173393 iz `docs/design/data/raw/emapa_objekti_at.json` (geometrija preko `Geo::fromWebMercatorGeoJson`, `parcel_no 2090/144`, `municipality Podgorica`, `area_m2 159.93`, `height_m 12`, `roof_code g`) i postave `roofs.emapa_building_id = 173393`; (b) upišu jedan `assessments` red za showcase krov iz `real-data.json` (`kwh_year 4994`, `kwh_month`, `specific_yield 1280.4`, `kwp 3.9`, `tilt_deg 30`, `aspect_deg 54`, `fetched_at 2026-12-04T09:45:49Z`, `source_version "PVGIS 5.3"`, ostale jsonb kolone iz istog fajla). `RefreshAssessments` ga kasnije obnavlja. Ako se odbije: kartica pogl. 5 piše „Primjer krova", a CO₂ kartica samo faktor (0,83 kg po kWh) bez godišnjeg broja.
+3. **Procjena showcase krova u seed-u (Faza A Task 6; ne blokira).** Procjene showcase krova nema dok neko ne pokrene `pvgis-assess`, pa landing nema godišnju proizvodnju za CO₂ (4.145 kg, odluka tima §13). Minimalno: samo `DemoRoofsSeeder` (ne `RoofFactory::showcase()`, da testovi drugih tokova ne dobiju neočekivane redove) upiše jedan `assessments` red za showcase krov iz `real-data.json` (`kwh_year 4994`, `kwh_month`, `specific_yield 1280.4`, `kwp 3.9`, `tilt_deg 30`, `aspect_deg 54`, `fetched_at 2026-12-04T09:45:49Z`, `source_version "PVGIS 5.3"`, `inputs` = `assess.request.json`, `horizon` = `{terrain, buildings: null, combined}`, ostale jsonb kolone iz istog fajla). `RefreshAssessments` ga kasnije obnavlja. Ako se odbije: CO₂ kartica pokazuje samo faktor (0,83 kg po kWh) bez godišnjeg broja dok procjena ne postoji.
 
 ## Odluke ovog plana
 
@@ -79,6 +79,7 @@ Orkestrator odlučuje prije pokretanja toka. Zahtjevi 1 i 2 blokiraju (bez njih 
 - **CO₂ po odluci tima (§13):** umjesto kartice „nepotvrđeno" iz okvira Landing 6 prikazuje se jedna vrijednost (4.145 kg godišnje za primjer krova) sa izvorom `param:emission_factor_ifi`; „nepotvrđeno" samo ako faktor ima `needs_source = true`.
 - **Sat → lokalni dan po sredini sata:** `ts` je kraj sata (Open-Meteo), pa red pripada lokalnom danu (`Europe/Podgorica`) trenutka `ts − 30 min`. Isto pravilo treba da koristi `monitoring-api` za `/daily`.
 - **„Osvježeno u HH:MM"** pokazuje stariji od dva sloja (`forecast`, `satellite`), da nikad ne precijeni svježinu; zastarjelo je kad je stariji sloj stariji od 120 min (posao radi svaki sat, NFR-1).
+- **Naziv krova** je `roofs.label` showcase krova (u primjeru „Podgorica, kod ugla Dositeja Obradovića i Aerodromske"), ne „Krov na parceli 2090/144" iz okvira Landing 5; bez naziva kartica piše „Primjer krova".
 - **`ShowcaseData`** živi u `app/Http/Controllers/Api/Landing/` jer je to jedini PHP folder toka.
 - **Chat:** landing ima plutajuće dugme i animiran omotač (MOTION §2.10); sadržaj `<ChatPanel variant="hero">` je tok `chat`.
 - **Grafikon pogl. 5 je naš SVG**, ne Recharts: `pathLength` je vezan za napredak skrola (MOTION §2.7), a tačaka je 8.
@@ -130,7 +131,7 @@ php artisan route:list --name=api.public.showcase
 php artisan wayfinder:generate && ls resources/js/routes/api/public/
 ```
 
-Expected: sve postoji; ruta `GET api/public/showcase` sa `throttle:showcase`. Ako se `showcase.json`/`ShowcaseResponse` razlikuju od zahtjeva 1 ili `psql -h 127.0.0.1 -d voltis_landing -Atc "select count(*) from parameters where key like 'orientation_yield_%'"` nije `9` (zahtjev 2) → `hc send t151 "tok landing: ugovor <šta> se razlikuje od plana"` i čekaj odluku.
+Expected: sve postoji; ruta `GET api/public/showcase` sa `throttle:showcase`; `psql -h 127.0.0.1 -d voltis_landing -Atc "select key, value from parameters where key in ('orientation_yield_south_30','orientation_yield_southeast_30','orientation_yield_east_30','orientation_yield_north_30') order by key"` → 4 reda (1123, 767, 1402, 1325); `psql -h 127.0.0.1 -d voltis_landing -Atc "select label from roofs where is_showcase"` → jedan red. Ako se `showcase.json`/`ShowcaseResponse` razlikuju od zahtjeva 1 → `hc send t151 "tok landing: ugovor <šta> se razlikuje od plana"` i čekaj odluku. Zapiši da li `Sources::info('law:oie')` postoji (zahtjev 2) i da li seed ima procjenu showcase krova (zahtjev 3).
 - [ ] **Step 3: Kako stranica bira layout** — `grep -n "layout" resources/js/app.tsx resources/js/pages/landing/index.tsx`; zapiši mehanizam (Task 4 ga zadržava).
 - [ ] **Step 4: Testovi Faze A prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` → PASS ili SKIPPED; `npm run test && npm run types:check` → prolaze.
 - [ ] **Step 5: Alati i sajt** — `node -v` → `v24.*`; `which cwebp` → putanja; `ls "/Applications/Google Chrome.app"`; `curl -sk -o /dev/null -w '%{http_code}' https://voltis-landing.test/` → `200`.
@@ -147,7 +148,7 @@ Expected: sve postoji; ruta `GET api/public/showcase` sa `throttle:showcase`. Ak
 - Test: `tests/Feature/Landing/ShowcaseDaysTest.php`
 
 **Interfaces:**
-- Consumes: `App\Models\{Roof, BuildingEmapa}`, `RoofFactory::showcase()`, tabele `hourly_series` (`roof_id, ts, kwh_expected, kwh_measured, updated_at`), `actual_production` (`roof_id, day, kwh, source, created_at`), `App\Support\Sourced::of(mixed $value, string $src, ?string $unit = null): array`, `config('voltis.timezone')`.
+- Consumes: `App\Models\Roof` (`label`, `kwp`, `is_showcase`, `forecast_fetched_at`, `satellite_fetched_at`), `RoofFactory::showcase()`, tabele `hourly_series` (`roof_id, ts, kwh_expected, kwh_measured, updated_at`), `actual_production` (`roof_id, day, kwh, source, created_at`), `App\Support\Sourced::of(mixed $value, string $src, ?string $unit = null): array`, `config('voltis.timezone')`.
 - Produces:
   - `ShowcaseData::build(CarbonImmutable $now): ?array` — `null` kad nema krova sa `is_showcase`; inače niz oblika `ShowcaseResponse` (zahtjev 1). U ovom zadatku: `roof`, `refreshed`, `days`; ostali ključevi u Task 3.
   - `ShowcaseController::__invoke(ShowcaseData $data): JsonResponse` — 200 sa nizom; 404 `{"message": "Primjer krova trenutno nije dostupan."}`.
@@ -214,20 +215,18 @@ it('exposes refresh times and a label without personal data', function () {
     $roof = Roof::factory()->showcase()->create([
         'forecast_fetched_at' => '2026-12-04T09:25:12Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z',
     ]);
-    $emapa = BuildingEmapa::factory()->create(['id' => 900001, 'parcel_no' => '2090/144', 'municipality' => 'Podgorica']);
-    $roof->update(['emapa_building_id' => $emapa->id]);
 
     $response = $this->getJson('/api/public/showcase')->assertOk();
 
     expect($response->json('refreshed'))->toEqual(['forecast' => '2026-12-04T09:25:12Z', 'satellite' => '2026-12-04T09:45:49Z'])
-        ->and($response->json('roof.label'))->toBe('Krov na parceli 2090/144, Podgorica')
+        ->and($response->json('roof.label'))->toBe('Podgorica, kod ugla Dositeja Obradovića i Aerodromske')
         ->and($response->json('roof.system_kw'))->toEqual(['value' => 3.9, 'unit' => 'kW', 'src' => 'user'])
         ->and($response->json('roof'))->toHaveCount(2)->toHaveKeys(['label', 'system_kw'])
         ->and($response->getContent())->not->toContain($roof->user->email)->not->toContain('user_id')->not->toContain('coordinates');
 });
 
-it('has no label without a linked eMapa building', function () {
-    Roof::factory()->showcase()->create(['emapa_building_id' => null]);
+it('has a null label when the roof has none', function () {
+    Roof::factory()->showcase()->create(['label' => null]);
 
     expect($this->getJson('/api/public/showcase')->json('roof.label'))->toBeNull();
 });
@@ -242,7 +241,7 @@ it('answers 404 in Montenegrin without a showcase roof', function () {
   - Lokalni dani: `today = $now->setTimezone(tz)->startOfDay()`; dani `today − 6 … today + 1` (uvijek 8).
   - Jedan upit nad `hourly_series` za krov u opsegu `(početak prvog dana, kraj sjutra]` u UTC, grupisan po `((ts - interval '30 minutes') at time zone ?)::date` (tz kao binding), sa `sum/count` za `kwh_expected` i `kwh_measured`; `count = 0` → `null`. `actual_production` za iste dane. kWh zaokruženo na 2 decimale.
   - `measured_partial = measured_kwh !== null && (dan === danas || broj_satelitskih_sati < broj_sati_lokalnog_dana)` (23/24/25 sati preko Carbona u `Europe/Podgorica`).
-  - `label`: `"Krov na parceli {parcel_no}, {municipality}"` iz `buildings_emapa` preko `roofs.emapa_building_id`, inače `null`. `system_kw = Sourced::of((float) $roof->kwp, 'user', 'kW')`. Vremena kao UTC `Y-m-d\TH:i:s\Z` ili `null`.
+  - `label` = `roofs.label` (može biti `null`). `system_kw = Sourced::of((float) $roof->kwp, 'user', 'kW')`. Vremena kao UTC `Y-m-d\TH:i:s\Z` ili `null`.
   - Kontroler: `Cache::remember('landing.showcase', now()->addMinutes(15), fn () => $data->build(CarbonImmutable::now()))`; `null` → 404 sa porukom iz testa (`null` se ne kešira).
 - [ ] **Step 4: Pokreni — PASS** (ista komanda).
 - [ ] **Step 5: Commit** — `git add app/Http/Controllers/Api/Landing tests/Feature/Landing && git commit -m "feat(landing): showcase daily totals by local day"`
@@ -335,8 +334,7 @@ it('matches the showcase contract', function () {
     foreach (ShowcaseFixtures::REAL_DAILY as [$day, $expected, $measured]) {
         ShowcaseFixtures::seedDay($roof, $day, $expected, $measured, $day === '2026-12-04' ? 11 : null);
     }
-    BuildingEmapa::factory()->create(['id' => 900001, 'parcel_no' => '2090/144', 'municipality' => 'Podgorica']);
-    $roof->update(['emapa_building_id' => 900001, 'forecast_fetched_at' => '2026-12-04T09:45:49Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z']);
+    $roof->update(['forecast_fetched_at' => '2026-12-04T09:45:49Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z']);
     Assessment::factory()->for($roof)->create(['kwh_year' => 4994, 'fetched_at' => '2026-12-04T09:45:49Z']);
     $this->mock(Co2Calculator::class)->shouldReceive('calculate')->andReturn(new Co2Result(4145.0, 1298.0, 1798.0));
 
@@ -344,7 +342,7 @@ it('matches the showcase contract', function () {
 });
 ```
 
-Ako je zahtjev 2 odbijen: prvi test čita iste brojeve iz `public/landing/data/pvgis-orientation.json` (fajl napravi u ovom zadatku) i očekuje `src` `pvgis`; iz trećeg testa izbaci `law:oie`.
+Ako je zahtjev 2 odbijen: iz trećeg testa izbaci `law:oie`.
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Landing/ShowcaseFactsTest.php`.
 - [ ] **Step 3: Implementiraj ostatak `ShowcaseData::build()`** — vrijednosti iz `Parameters::get()` (`MissingParameter` se ne hvata: nedostajući ključ je greška seed-a, dizajn spec §10); cijeli brojevi iz `parameters` (`decimal`) idu kao `float`; `Co2Calculator` se zove samo kad procjena postoji.
 - [ ] **Step 4: Pokreni — PASS** — `php artisan test --compact tests/Feature/Landing` → oba fajla prolaze.
@@ -610,7 +608,7 @@ expect(refreshView({ forecast: null, satellite: null }, new Date())).toEqual({ t
 expect(drawWindow(0.1, 'expected')).toBe(0); expect(drawWindow(0.55, 'expected')).toBe(1); expect(drawWindow(0.405, 'measured')).toBeCloseTo(0.5);
 ```
 
-`chapters/realtime.test.tsx`: `it('titles the card with the roof and system size')` — „Krov na parceli 2090/144, Podgorica · sistem od 3,9 kW" i „koliko struje dnevno, kWh · posljednjih 7 dana i sjutra"; bez `label` → „Primjer krova · sistem od 3,9 kW". `it('keeps the actual line in the legend only')` — legenda „stvarno (dodaješ ti)", nema `path[data-line="actual"]`. `it('shows a skeleton, then a message with retry on error')` — nijedan broj iz `days` u DOM-u u stanju `error`. `it('marks a stale refresh')` — `refreshed` star 3 h → čip ima `data-stale="true"`. `it('cites each layer')` — „Očekivano" (`open-meteo-forecast`), „Izmjereno" (`open-meteo-satellite`), „Stvarno" (`user`).
+`chapters/realtime.test.tsx`: `it('titles the card with the roof and system size')` — „Podgorica, kod ugla Dositeja Obradovića i Aerodromske · sistem od 3,9 kW" i „koliko struje dnevno, kWh · posljednjih 7 dana i sjutra"; bez `label` → „Primjer krova · sistem od 3,9 kW". `it('keeps the actual line in the legend only')` — legenda „stvarno (dodaješ ti)", nema `path[data-line="actual"]`. `it('shows a skeleton, then a message with retry on error')` — nijedan broj iz `days` u DOM-u u stanju `error`. `it('marks a stale refresh')` — `refreshed` star 3 h → čip ima `data-stale="true"`. `it('cites each layer')` — „Očekivano" (`open-meteo-forecast`), „Izmjereno" (`open-meteo-satellite`), „Stvarno" (`user`).
 - [ ] **Step 2: Pokreni — FAIL**.
 - [ ] **Step 3: Implementiraj** po MOTION §2.7 i okviru Landing 5 (+390): SVG `viewBox` iz `chartModel`, `motion.path` sa `pathLength` iz `drawWindow(t, …)`, tačke `scale 0 → 1` kad ih linija dostigne, djelimičan dan šuplja tačka + tačkasta spojnica, boje iz tokena `series-expected/measured/actual`; čip osvježavanja bez animacije (`data-stale` → izgled `warning`); skelet dok se učitava (pulsira; reduced motion statičan); u sceni satelit (kutija + 2 pločice, visina 17, `x = −16 + 6t`) i niski oblaci iz kadra 5.
 - [ ] **Step 4: Pokreni — PASS**; snimak `?still=5` pored `kadar-5-realno-vrijeme-*.jpg`; ispravi razlike.

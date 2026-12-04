@@ -101,7 +101,7 @@ Expected: verzija PostGIS-a (npr. `3.7 USE_GEOS=1 …`). Ako `CREATE EXTENSION p
 - [ ] **Step 3: Instaliraj i podesi**
 
 ```bash
-npm install maplibre-gl pmtiles terra-draw terra-draw-maplibre-gl-adapter zustand recharts pdf-lib jszip date-fns three @react-three/fiber @react-three/drei motion @fontsource/bricolage-grotesque @fontsource/ibm-plex-sans @fontsource/ibm-plex-mono
+npm install maplibre-gl pmtiles zustand recharts pdf-lib jszip date-fns three @react-three/fiber @react-three/drei motion @fontsource/bricolage-grotesque @fontsource/ibm-plex-sans @fontsource/ibm-plex-mono
 npm install -D @types/three jsdom @testing-library/react
 composer require league/csv
 npx shadcn@latest init        # TS, CSS: resources/css/app.css, alias @/components, @/lib/utils
@@ -334,7 +334,7 @@ DTO-ovi (`App\Contracts\Data`, `final readonly class`, polja u ovom redu):
 - `Consumption(string $kind, ?float $value, ?array $values)` — `kind`: `kwh_year`|`bill_monthly_eur`|`kwh_monthly`
 - `EconomicsInput(float $kwp, float $kwhYear, array $kwhMonth, float $annualConsumptionKwh, bool $hasDiscount, ?float $pricePerKwpOverride)`; `Economics(?float $investment, ?float $savingsYear, ?float $paybackYears, array $breakdown, array $sourceKeys)`; `Co2Result(?float $ifi, ?float $gridLow, ?float $gridHigh)`
 - `BuildingAt(string $source, array $geometry, ?float $areaM2, ?float $heightM, ?int $numFloors, ?string $roofShape, ?string $roofCode, ?float $roofDirectionDeg, ?array $parcel, ?string $buildingId, ?int $emapaId, ?string $buildingClass = null)` — `source`: `emapa`|`overture`; `buildingClass` = Overture `class` (SPEC §7, stambena zgrada)
-- `AssessInput(?string $buildingId, ?array $polygon, string $roofType, ?float $tiltDeg, ?float $aspectDeg, Consumption $consumption, float $connectionKw, int $phases, bool $hasDiscount, string $buildingType, array $overrides)`
+- `AssessInput(?string $buildingId, ?int $emapaBuildingId, ?array $polygon, string $roofType, ?float $tiltDeg, ?float $aspectDeg, Consumption $consumption, float $connectionKw, int $phases, bool $hasDiscount, string $buildingType, array $overrides)`
 - `FetchReport(int $cells, int $roofs, int $hoursWritten, array $failedCells, CarbonImmutable $finishedAt)`
 
 - [ ] **Step 1: Napiši test koji pada** — `ContainerTest`: (a) za svaki interfejs iz tabele `app(<Interfejs>::class)` je instanca navedene klase; (b) provjera da prazna implementacija baca `NotImplemented` je **dataset sa po jednim redom po interfejsu**, sa komentarom `// tok: <ime>` u redu — tok koji implementira servis briše samo svoj red (kao skidanje `skip`-a).
@@ -446,7 +446,7 @@ Ugovorni helper: `expectMatchesContract(TestResponse $response, string $fixture)
 - `components/source-badge.tsx`: `<SourceBadge src: string; sources: Record<string, SourceInfo> />` — ikonica sa popoverom (naziv, link, datum); `needs_source` → oznaka „nepotvrđeno" (izgled iz `docs/design/export/ds-komponente.png`).
 - `components/chat-panel.tsx`: `<ChatPanel variant: 'hero' | 'sidebar' />` — prazna ljuštura (tok `chat` je popunjava).
 - Store-ovi (zustand):
-  - `useMapStore`: `selection: { kind: 'building'; building: BuildingAtResponse } | { kind: 'drawn'; polygon: GeoJSON.Polygon } | null`, `aspectDeg: number | null`, `mode: 'browse' | 'draw'`, akcije `select`, `clear`, `setAspect`, `startDrawing`, `finishDrawing(polygon)`, `flyTo(lng, lat, zoom?)` (registruje je mapa preko `registerFlyTo(fn)`), `highlight(id)`.
+  - `useMapStore`: `selection: { kind: 'building'; building: BuildingAtResponse } | { kind: 'drawn'; polygon: GeoJSON.Polygon } | null`, `aspectDeg: number | null`, `mode: 'browse' | 'draw'`, `highlightedId: string | null`, akcije `select`, `clear` (vraća i `mode` na `'browse'`), `setAspect`, `startDrawing`, `finishDrawing(polygon)`, `flyTo(lng, lat, zoom?)` (registruje je mapa preko `registerFlyTo(fn)`), `highlight(id: string | null)` (upisuje `highlightedId`).
   - `useAssessmentStore`: `draft: Partial<AssessRequest>`, `result: AssessResponse | null`, `setDraft`, `setResult`, `reset`.
   - `useChatStore` (persist u `sessionStorage`, ključ `voltis-chat`): `messages: ChatMessage[]`, `step: string`, `open: boolean`, `context: Record<string, unknown>`, akcije `push`, `setStep`, `setOpen`, `reset`.
 - Layout: zaglavlje i podnožje po `docs/design/export/` (podnožje sa svim atribucijama iz SPEC §18 + eMapa); logo iz `docs/design/logo/`.

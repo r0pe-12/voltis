@@ -21,7 +21,7 @@ Dogovor tima je `docs/SPEC.md`. Ovaj dokument **ne ponavlja** SPEC, nego dodaje 
      - Ćelije se dodiruju, pa se isti feature može pojaviti u dvije ćelije: uvoz radi dedup (adrese po `address` + tački zaokruženoj na 6 decimala; ulice po `id`).
      - Komanda `php artisan voltis:import-emapa` čita ove fajlove i puni tabele `addresses` i `streets` (§5.2). Agenti **nikad** ne zovu eMapu radi bulk podataka; samo uvoze fajlove. Ako fajlova nema (npr. na serveru prije nego ih Petar prekopira), komanda ne radi ništa, a geokodiranje ide preko Nominatim-a.
 
-  2. **Live, per-klik** — eMapa anonimno izlaže `/api/parcele/at?layer={objekti|parcele}&lng={lng}&lat={lat}`. Za `objekti` vraća GeoJSON objekta ispod tačke sa atributima: `id`, `gml_id`, `Broj_parcele`, `Katastarska_opština`, `Katastarski_srez`, `Opština`, `Površina`, `h` (visina u metrima), `hs` (šifra tipa krova; viđeno `g` za dvovodni — mapping u `parameters` ključevima `emapa.hs.*` popunjava tim kako se kliknu stvarni krovovi; nepoznata šifra = tip krova bira korisnik, kao u FR-3). Za `parcele` vraća poligon parcele + broj parcele + K.O. + opština. **Geometrija je EPSG:3857 metri** — pri upisu `ST_Transform(ST_SetSRID(geom, 3857), 4326)`.
+  2. **Live, per-klik** — eMapa anonimno izlaže `/api/parcele/at?layer={objekti|parcele}&lng={lng}&lat={lat}`. Za `objekti` vraća GeoJSON objekta ispod tačke sa atributima: `id`, `gml_id`, `Broj_parcele`, `Katastarska_opština`, `Katastarski_srez`, `Opština`, `Površina`, `h` (visina u metrima), `hs` (šifra tipa krova; viđeno `g` za dvovodni — mapa šifru samo **predlaže** kao tip krova, korisnik potvrđuje kao u FR-3; nepoznata šifra = bez prijedloga). Za `parcele` vraća poligon parcele + broj parcele + K.O. + opština. **Geometrija je EPSG:3857 metri** — pri upisu `ST_Transform(ST_SetSRID(geom, 3857), 4326)`.
 
      **Kako ovo koristimo u kodu:** Laravel `EmapaClient` (`app/Services/Sources/Emapa/`, interfejs `App\Contracts\EmapaClient` iz Faze A) poziva ovaj URL sa servera i kešira odgovor u Redis-u 7 dana po `(layer, round(lng,6), round(lat,6))`. Redis lock drži ≤ 1 zahtjev u sekundi prema eMapi. Izuzetak od §10: prema eMapi nema ponovnih pokušaja (403 se ne popravlja ponavljanjem, a obećali smo 1 zahtjev u sekundi); šalje se samo Chrome User-Agent, po tački 2 dozvole, bez drugih zaglavlja pregledača. Pozivaoci:
      - `GET /api/buildings/at` (klik na mapi ili centar nacrtanog poligona) → `objekti` i `parcele` za tu tačku, redosljed u §5.3. Podaci iz `objekti` ulaze u procjenu (obris, površina, visina, tip krova), a broj parcele + K.O. + opština idu u tehnička polja CEDIS obrasca 002 (bez ličnih podataka);
@@ -46,7 +46,7 @@ Dogovor tima je `docs/SPEC.md`. Ovaj dokument **ne ponavlja** SPEC, nego dodaje 
 - **Baza:** Homebrew Postgres 18 + PostGIS (`brew install postgis`; Faza A provjerava da ekstenzija radi nad Postgres-om 18).
 - **Keš i red poslova:** Redis (Homebrew, već radi); `queue:work` i `schedule:work`.
 - **pv-engine:** FastAPI + pvlib, Python preko `uv` (verzije zaključava Faza A u `pv-engine/uv.lock`). Pokreće se kroz `composer run dev`, uz `queue:work`, `schedule:work` i `vite`.
-- **Mapa:** MapLibre GL JS, `pmtiles`, `terra-draw` (crtanje poligona).
+- **Mapa:** MapLibre GL JS, `pmtiles`; crtanje poligona vlastitom logikom (sa poništavanjem tjemena).
 - **PDF u pregledaču:** `pdf-lib`, `jszip`.
 - **Grafikoni:** Recharts.
 - **Store:** zustand.
@@ -141,6 +141,7 @@ Primjer je stvaran krov iz `docs/design/data/real-data.json` (parcela 2090/144, 
 // zahtjev
 {
   "building_id": "overture_id?",         // ili polygon
+  "emapa_building_id": 173393,           // opciono, kad je zgrada došla iz eMape
   "polygon": { /* GeoJSON Polygon? */ },
   "roof_type": "flat|mono|gable",
   "tilt_deg": 30,                         // opciono; za ravan krov predloži optimum
