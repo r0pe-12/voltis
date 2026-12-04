@@ -8,7 +8,7 @@
 
 **Tech Stack:** React 19, TypeScript, Inertia 3, Wayfinder, Tailwind v4 (tokeni iz Faze A), shadcn (`@/components/ui`), Recharts, `motion`, vitest + jsdom + `@testing-library/react` + `@testing-library/jest-dom` (setup Faze A: `resources/js/test/setup.ts`).
 
-**Spec:** `docs/SPEC.md` §6.5, §10, §12.1 (ekrani 4 i 5), FR-8–14, NFR-1, NFR-3, NFR-4; `docs/superpowers/specs/2026-12-04-voltis-design.md` §4, §6.1, §6.3, §10, §13; plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 9 (rute, stranice, primjeri) i Task 10 (`lib/api.ts`, `contracts.ts`, `SourceBadge`, store-ovi, tokeni); oblik odgovora: Prilog A plana `2026-12-04-tok-auth-roofs.md` (`roof.json`, `roofs.json`) i ZIU-1 plana `2026-12-04-tok-monitoring-api.md` (`forecast.json`, `daily.json`, `production-preview.json`, `ProductionRequest`); dizajn `docs/design/export/{moj-krov-1440,moj-krov-390,moj-krov-varijanta-primjer-1440,unos-proizvodnje-1440,unos-proizvodnje-390,stanje-prazno-1440,stanje-prazno-390,stanje-izvor-nedostupan-1440,ds-komponente}.png`, `docs/design/MOTION.md` §1, §3.4, §4, `docs/design/tokens.json`, `docs/design/data/real-data.json` (`roof`, `monitoring`).
+**Spec:** `docs/SPEC.md` §6.5, §9 (brisanje naloga i krovova), §10, §12.1 (ekrani 4 i 5), FR-8–14, NFR-1, NFR-3, NFR-4; odluke pregleda `docs/superpowers/plans/review/2026-12-04-odluke.md` (red `monitoring-ui`: M14, M16, FR-12, MINOR) i konačni Prilog A plana `auth-roofs` (uključujući brisanje krova i naloga, Global Constraints tog plana); `docs/superpowers/specs/2026-12-04-voltis-design.md` §4, §6.1, §6.3, §10, §13; plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 9 (rute, stranice, primjeri) i Task 10 (`lib/api.ts`, `contracts.ts`, `SourceBadge`, store-ovi, tokeni); oblik odgovora: Prilog A plana `2026-12-04-tok-auth-roofs.md` (`roof.json`, `roofs.json`) i ZIU-1 plana `2026-12-04-tok-monitoring-api.md` (`forecast.json`, `daily.json`, `production-preview.json`, `ProductionRequest`); dizajn `docs/design/export/{moj-krov-1440,moj-krov-390,moj-krov-varijanta-primjer-1440,unos-proizvodnje-1440,unos-proizvodnje-390,stanje-prazno-1440,stanje-prazno-390,stanje-izvor-nedostupan-1440,ds-komponente}.png`, `docs/design/MOTION.md` §1, §3.4, §4, `docs/design/tokens.json`, `docs/design/data/real-data.json` (`roof`, `monitoring`).
 
 ## Ugovor koji tok koristi (bez zahtjeva za izmjenu)
 
@@ -24,7 +24,7 @@ Oblik je zaključan u Fazi A Task 9 Step 2 po planovima `auth-roofs` (Prilog A) 
 | `DELETE /api/roofs/{roof}` (`api.roofs.destroy`), `DELETE /api/account` (`api.account.destroy`) | tok `auth-roofs`: 204 bez tijela; krov sa naslovne strane i nalog koji ga ima → 403 sa porukom („Krov sa naslovne strane se ne može obrisati.", „Nalog koji čuva krov sa naslovne strane se ne može obrisati."); brisanje naloga odjavljuje korisnika |
 | `ApiError` (`@/lib/api`) | `constructor(status: number, message: string, errors: Record<string, string[]> = {})` (Faza A) |
 
-Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 10:45 lokalno) su iz `real-data.json`; CSV primjer je `DESIGN_CSV` iz plana `monitoring-api` (13 redova, 21.11.–3.12.; 23.11. zamjena 3,2 → 3,0; 27.11. `empty_value`). Primjeri `roof.json`/`roofs.json` nose **stvarni ishod čuvanja** (posao još nije radio): `forecast_fetched_at` i `satellite_fetched_at` su `null`; testovi kojima treba „osvježen" krov koriste `syncedRoof`/`syncedRoofs` iz `test-utils.tsx` (Task 2).
+Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 10:45 lokalno) su iz `real-data.json`; CSV primjer je `DESIGN_CSV` iz plana `monitoring-api` (13 redova, 21.11.–3.12.; 23.11. zamjena 3,2 → 3,0; 27.11. `empty_value`). Primjeri `roof.json`/`roofs.json` su konačni Prilog A plana `auth-roofs` i nose **stvarni ishod**: krov 8 je tek sačuvan (posao još nije radio: `forecast_fetched_at`/`satellite_fetched_at` `null`), nagib `param:default_tilt_sloped`, strana `voltis` (korisnik ih nije dirao), kWp `rules`; `roofs.json` ima dva krova — 8 i demo krov 9 „Skupština Crne Gore, Podgorica" (ravan, bez procjene, `kwh_year: null`, izvori `voltis`, povučen `2026-12-04T09:25:00Z`). Testovi kojima treba „osvježen" krov 8 koriste `syncedRoof` iz `test-utils.tsx` (Task 2); test sa jednim krovom koristi `roofs: [roofsFixture.roofs[0]]`.
 
 ## Odluke ovog plana
 
@@ -94,8 +94,8 @@ grep -E "constructor\(" resources/js/lib/api.ts   # (status: number, message: st
 node -e '
 const j=(f)=>require("./resources/js/fixtures/"+f+".json");
 const f=j("forecast"),d=j("daily"),p=j("production-preview"),r=j("roof"),rs=j("roofs");
-console.log(f.days[0].day,f.days[0].hours.length,f.days[0].best_hours.start,d.days.length,d.days[12].measured_until,d.calibration.min_days.value,d.layers.actual.src,p.rows.length,p.summary.new,r.id,r.kwp.src,r.forecast_fetched_at,r.assessment.id,rs.roofs.length)'
-# 2026-12-04 24 2026-12-04T10:00:00Z 14 2026-12-04T09:00:00Z 14 user 13 11 8 rules null 0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61 1
+console.log(f.days[0].day,f.days[0].hours.length,f.days[0].best_hours.start,d.days.length,d.days[12].measured_until,d.calibration.min_days.value,d.layers.actual.src,p.rows.length,p.summary.new,r.id,r.kwp.src,r.tilt_deg.src,r.aspect_deg.src,r.forecast_fetched_at,r.assessment.id,rs.roofs.length,rs.roofs[1].id,rs.roofs[1].kwh_year,rs.roofs[1].forecast_fetched_at)'
+# 2026-12-04 24 2026-12-04T10:00:00Z 14 2026-12-04T09:00:00Z 14 user 13 11 8 rules param:default_tilt_sloped voltis null 0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61 2 9 null 2026-12-04T09:25:00Z
 ```
 
 Ako bilo šta odstupa: **stani** i `hc send t151 "tok monitoring-ui: primjeri se razlikuju od plana (<šta>), čekam odluku"`.
@@ -123,13 +123,13 @@ Ako bilo šta odstupa: **stani** i `hc send t151 "tok monitoring-ui: primjeri se
   - `aspectLabel(aspectDeg: number): string` — sektor `Math.floor((aspect + 22.5) / 45)` (mod 8) → `jug, jugozapad, zapad, sjeverozapad, sjever, sjeveroistok, istok, jugoistok`
   - `roofFactParts(roof: RoofFacts): { kwp: string; shape: string; aspect: string | null }` — dijelovi podnaslova krova, svaki se prikazuje sa svojom značkom izvora (Task 6)
 - Produces (`types.ts`): `ResourceState<T> = { data: T | null; error: Error | null; loading: boolean; reload: () => void }`; `DailyRangeDays = 14 | 30`; aliasi nad tipovima Faze A: `ForecastDay = ForecastResponse['days'][number]`, `DailyDay = DailyResponse['days'][number]`, `DailyCalibration = DailyResponse['calibration']`, `PreviewRow = ProductionPreviewResponse['rows'][number]`, `RoofSummary = RoofsResponse['roofs'][number]`, `RoofFacts = Pick<RoofResponse, 'kwp' | 'roof_type' | 'tilt_deg' | 'aspect_deg'>`, `RoofHeading = Pick<RoofResponse, 'id' | 'label' | 'kwp' | 'roof_type' | 'tilt_deg' | 'aspect_deg'>` — i `RoofResponse` i `RoofSummary` se mogu dodijeliti ovim tipovima (zajednička polja), pa ih koriste i zaglavlje (`Show` šalje `RoofResponse`) i kartica liste (`RoofSummary`).
-- Produces (`test-utils.tsx`): `NOW = new Date('2026-12-04T09:45:49Z')`; `fixNow(at?: Date): void` (`vi.useFakeTimers({ toFake: ['Date'] })` + `vi.setSystemTime`); `inertiaModuleMock` (`Link` → `<a href>`, `Head` → `null`, `router: { visit: vi.fn() }`, `usePage: vi.fn(() => ({ url: '/moj-krov', props: {}, flash: {} }))`); `sourceBadgeMock` (`{ SourceBadge: ({ src }: { src: string }) => <span data-testid="source-badge" data-src={src} /> }`, za `vi.mock('@/components/source-badge', async () => (await import('./test-utils')).sourceBadgeMock)`); `badgeSources(root: HTMLElement = document.body): string[]` — `data-src` svih znački ispod `root`, redom u DOM-u; `mockApiGet(byPath: Record<string, unknown>): void` (vrijednost tipa `Error` se baca); `apiError(status: number, message: string): ApiError` = `new ApiError(status, message)` (potpis Faze A: `constructor(status, message, errors = {})`); tipizovani primjeri `roofFixture: RoofResponse`, `roofsFixture: RoofsResponse`, `forecastFixture: ForecastResponse`, `dailyFixture: DailyResponse`, `previewFixture: ProductionPreviewResponse` (uvoz iz `@/fixtures/*.json` sa `as`; `roofFixture`/`roofsFixture` imaju `*_fetched_at: null`); `syncedRoof: RoofResponse` = `{ ...roofFixture, forecast_fetched_at: '2026-12-04T09:45:49Z', satellite_fetched_at: '2026-12-04T09:45:49Z' }` i `syncedRoofs: RoofsResponse` (isto za svaki krov liste) — krov poslije prvog povlačenja; `dailyWithActual(): DailyResponse` — kopija `dailyFixture` sa `actual_kwh` 22.11. 3,6; 23.11. 3,0; 24.11. 10,9; 25.11. 2,7; 26.11. 1,4; 28.11. 1,8; 29.11. 6,1; 30.11. 10,8; 1.12. 11,1; 2.12. 11,0; 3.12. 10,9 (varijanta dizajna; 27.11. bez unosa). Bez sopstvenih jsdom dodataka i `cleanup` poziva (setup Faze A).
+- Produces (`test-utils.tsx`): `NOW = new Date('2026-12-04T09:45:49Z')`; `fixNow(at?: Date): void` (`vi.useFakeTimers({ toFake: ['Date'] })` + `vi.setSystemTime`); `inertiaModuleMock` (`Link` → `<a href>`, `Head` → `null`, `router: { visit: vi.fn() }`, `usePage: vi.fn(() => ({ url: '/moj-krov', props: {}, flash: {} }))`); `sourceBadgeMock` (`{ SourceBadge: ({ src }: { src: string }) => <span data-testid="source-badge" data-src={src} /> }`, za `vi.mock('@/components/source-badge', async () => (await import('./test-utils')).sourceBadgeMock)`); `badgeSources(root: HTMLElement = document.body): string[]` — `data-src` svih znački ispod `root`, redom u DOM-u; `mockApiGet(byPath: Record<string, unknown>): void` (vrijednost tipa `Error` se baca); `apiError(status: number, message: string): ApiError` = `new ApiError(status, message)` (potpis Faze A: `constructor(status, message, errors = {})`); tipizovani primjeri `roofFixture: RoofResponse`, `roofsFixture: RoofsResponse`, `forecastFixture: ForecastResponse`, `dailyFixture: DailyResponse`, `previewFixture: ProductionPreviewResponse` (uvoz iz `@/fixtures/*.json` sa `as`; `roofFixture`/`roofsFixture` imaju `*_fetched_at: null`); `syncedRoof: RoofResponse` = `{ ...roofFixture, forecast_fetched_at: '2026-12-04T09:45:49Z', satellite_fetched_at: '2026-12-04T09:45:49Z' }` — krov 8 poslije prvog povlačenja; `dailyWithActual(): DailyResponse` — kopija `dailyFixture` sa `actual_kwh` 22.11. 3,6; 23.11. 3,0; 24.11. 10,9; 25.11. 2,7; 26.11. 1,4; 28.11. 1,8; 29.11. 6,1; 30.11. 10,8; 1.12. 11,1; 2.12. 11,0; 3.12. 10,9 (varijanta dizajna; 27.11. bez unosa). Bez sopstvenih jsdom dodataka i `cleanup` poziva (setup Faze A).
 
 - [ ] **Step 1: Napiši test koji pada** (`format.test.ts`)
 
 ```ts
 import { describe, expect, it } from 'vitest';
-import { roofFixture } from './test-utils';
+import { roofFixture, roofsFixture } from './test-utils';
 import { addDays, aspectLabel, dayMonthLabel, formatDecimal, fullDateLabel, instantDayMonth, instantFullDate,
     instantHour, instantTime, kwhText, localDate, plural, roofFactParts } from './format';
 
@@ -176,8 +176,7 @@ describe('format', () => {
     });
     it('describes the roof in parts that each carry a source', () => {
         expect(roofFactParts(roofFixture)).toEqual({ kwp: '3,9 kWp', shape: 'dvovodni krov, nagib 30°', aspect: 'gleda na jugozapad' });
-        expect(roofFactParts({ ...roofFixture, roof_type: 'flat', tilt_deg: { value: 0, src: 'user' } }))
-            .toEqual({ kwp: '3,9 kWp', shape: 'ravan krov, nagib 0°', aspect: null });
+        expect(roofFactParts(roofsFixture.roofs[1])).toEqual({ kwp: '10 kWp', shape: 'ravan krov, nagib 0°', aspect: null });
     });
 });
 ```
@@ -515,7 +514,7 @@ it('renders the monitored roof', async () => {
     render(<Show roof={8} />);
     await screen.findByText('Parcela 2090/144, Podgorica');
     expect(screen.getByTestId('roof-facts')).toHaveTextContent('3,9 kWp · dvovodni krov, nagib 30°, gleda na jugozapad');
-    expect(badgeSources(screen.getByTestId('roof-facts'))).toEqual(['rules', 'user', 'user']);
+    expect(badgeSources(screen.getByTestId('roof-facts'))).toEqual(['rules', 'param:default_tilt_sloped', 'voltis']);
     screen.getByText('prognoza · osvježeno 4.12. u 10:45');
     screen.getByText('satelit · osvježeno 4.12. u 10:45');
     await screen.findByText('11–14 h');
@@ -608,27 +607,31 @@ it('opens the assistant on the map', async () => {
     expect(useChatStore.getState().open).toBe(true);
     expect(inertiaModuleMock.router.visit).toHaveBeenCalledWith('/mapa');
 });
+const onlyFirstRoof = { ...roofsFixture, roofs: [roofsFixture.roofs[0]] };
+
 it('goes straight to the only roof', async () => {
-    mockApiGet({ '/api/roofs': roofsFixture });
+    mockApiGet({ '/api/roofs': onlyFirstRoof });
     render(<Index />);
     await waitFor(() => expect(inertiaModuleMock.router.visit).toHaveBeenCalledWith('/moj-krov/8', { replace: true }));
 });
 it('stays to show a login warning', async () => {
     inertiaModuleMock.usePage.mockReturnValue({ url: '/moj-krov', props: {}, flash: { warning } });
-    mockApiGet({ '/api/roofs': roofsFixture });
+    mockApiGet({ '/api/roofs': onlyFirstRoof });
     render(<Index />);
-    expect((await screen.findByRole('alert')).textContent).toContain(warning);
+    expect(await screen.findByRole('alert')).toHaveTextContent(warning);
     screen.getByText('Parcela 2090/144, Podgorica');
     expect(inertiaModuleMock.router.visit).not.toHaveBeenCalled();
 });
 it('lists several roofs', async () => {
-    const second = { ...syncedRoofs.roofs[0], id: 9, label: 'Krov 2' };
-    mockApiGet({ '/api/roofs': { ...syncedRoofs, roofs: [syncedRoofs.roofs[0], second] } });
+    mockApiGet({ '/api/roofs': roofsFixture });   // krov 8 (svjež, bez povlačenja) i demo krov 9 (bez procjene)
     render(<Index />);
     await screen.findByText('Moji krovovi');
-    expect(screen.getByRole('link', { name: /Krov 2/ })).toHaveAttribute('href', '/moj-krov/9');
-    expect(screen.getAllByText('prognoza · osvježeno 4.12. u 10:45')).toHaveLength(2);
-    expect(screen.getAllByTestId('roof-facts').map((p) => badgeSources(p))).toEqual([['rules', 'user', 'user'], ['rules', 'user', 'user']]);
+    expect(screen.getByRole('link', { name: /Skupština Crne Gore, Podgorica/ })).toHaveAttribute('href', '/moj-krov/9');
+    screen.getByText('prognoza · čeka prvo povlačenje');
+    screen.getByText('prognoza · osvježeno 4.12. u 10:25');
+    expect(screen.getAllByTestId('roof-facts').map((p) => badgeSources(p)))
+        .toEqual([['rules', 'param:default_tilt_sloped', 'voltis'], ['voltis', 'voltis']]);   // ravan krov: bez strane
+    expect(inertiaModuleMock.router.visit).not.toHaveBeenCalled();
 });
 ```
 
@@ -909,11 +912,98 @@ it('clears the preview on cancel', async () => {
 
 ---
 
-### Task 10: Vizuelna provjera, završna provjera i javljanje
+### Task 10: Brisanje krova i naloga (Moj krov)
+
+Odluka orkestratora M16: zaglavlje Faze A ima meni korisnika (Moj krov, Odjava); brisanje krova i naloga je na ekranu Moj krov, uvijek sa potvrdom. SPEC §9 („Korisnik može obrisati nalog i sve krovove (kaskadno)"), §10 (DELETE rute). Server (tok `auth-roofs`) briše kaskadno, odbija krov sa naslovne strane (403 sa porukom) i odjavljuje poslije brisanja naloga.
+
+**Files:**
+- Create: `resources/js/features/monitoring/components/{delete-section,confirm-delete-dialog}.tsx`
+- Modify: `resources/js/features/monitoring/api.ts`, `resources/js/pages/monitoring/show.tsx`, `resources/js/pages/monitoring/index.tsx`
+- Test: `resources/js/features/monitoring/delete-section.test.tsx`; dopuna `show-page.test.tsx` i `index-page.test.tsx`
+
+**Interfaces:**
+- Consumes: `apiDelete`, `ApiError` (`@/lib/api`); `destroy` (`@/routes/api/roofs`), `destroy` (`@/routes/api/account`); `home`, `login` (`@/routes`); `index` (`@/routes/roofs`); shadcn `Dialog`, `DialogContent`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogTrigger`, `Button` (`@/components/ui`).
+- Produces:
+  - `api.ts`: `deleteRoof(roofId: number): Promise<void>` (`apiDelete(destroyRoof.url(roofId))`); `deleteAccount(): Promise<void>` (`apiDelete(destroyAccount.url())`).
+  - `<ConfirmDeleteDialog triggerLabel={string} title={string} description={string} confirmLabel={string} onConfirm={() => Promise<void>} />` — dugme-okidač otvara dijalog; „Odustani" ga zatvara bez zahtjeva; potvrda poziva `onConfirm` jednom (dugme `disabled` dok traje); `ApiError` 401 → `router.visit(login.url())`; drugi `ApiError` → njegova `message` u dijalogu (`role="alert"`), dijalog ostaje otvoren; ostale greške → „Brisanje trenutno nije uspjelo. Pokušaj ponovo.".
+  - `<DeleteSection roof?: { id: number; label: string } />` — sekcija „Brisanje podataka"; sa `roof` nudi i krov i nalog, bez `roof` samo nalog.
+
+- [ ] **Step 1: Napiši testove koji padaju**
+
+`delete-section.test.tsx` (mock-ovi `@inertiajs/react` i `@/lib/api` kao Task 6; `beforeEach`: `inertiaModuleMock.router.visit.mockReset()`, `vi.mocked(apiDelete).mockReset()`):
+
+```ts
+const roof = { id: 8, label: 'Parcela 2090/144, Podgorica' };
+
+it('deletes the roof only after confirmation, once', async () => {
+    vi.mocked(apiDelete).mockResolvedValue(undefined);
+    render(<DeleteSection roof={roof} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Obriši ovaj krov' }));
+    const dialog = await screen.findByRole('dialog');
+    within(dialog).getByText('Obrisati krov „Parcela 2090/144, Podgorica"?');
+    within(dialog).getByText('Brišu se krov i svi njegovi podaci: prognoza, satelitska mjerenja, tvoj unos proizvodnje i kalibracija. Ovo se ne može vratiti.');
+    expect(vi.mocked(apiDelete)).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole('button', { name: 'Da, obriši krov' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(inertiaModuleMock.router.visit).toHaveBeenCalledWith('/moj-krov', { replace: true }));
+    expect(vi.mocked(apiDelete)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(apiDelete)).toHaveBeenCalledWith('/api/roofs/8');
+});
+it('keeps everything on cancel', async () => {
+    render(<DeleteSection roof={roof} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Obriši nalog' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Odustani' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(vi.mocked(apiDelete)).not.toHaveBeenCalled();
+});
+it('deletes the account and goes home', async () => {
+    vi.mocked(apiDelete).mockResolvedValue(undefined);
+    render(<DeleteSection roof={roof} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Obriši nalog' }));
+    const dialog = await screen.findByRole('dialog');
+    within(dialog).getByText('Obrisati nalog?');
+    within(dialog).getByText('Brišu se tvoj nalog, svi sačuvani krovovi sa svim podacima i procjene na kojima su napravljeni. Poslije toga se odjavljuješ. Ovo se ne može vratiti.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Da, obriši nalog' }));
+    await waitFor(() => expect(inertiaModuleMock.router.visit).toHaveBeenCalledWith('/', { replace: true }));
+    expect(vi.mocked(apiDelete)).toHaveBeenCalledWith('/api/account');
+});
+it('explains why the showcase roof stays', async () => {
+    vi.mocked(apiDelete).mockRejectedValue(apiError(403, 'Krov sa naslovne strane se ne može obrisati.'));
+    render(<DeleteSection roof={roof} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Obriši ovaj krov' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Da, obriši krov' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Krov sa naslovne strane se ne može obrisati.');
+    screen.getByRole('dialog');
+    expect(inertiaModuleMock.router.visit).not.toHaveBeenCalled();
+});
+it('offers only the account without a roof', () => {
+    render(<DeleteSection />);
+    screen.getByRole('heading', { name: 'Brisanje podataka' });
+    screen.getByRole('button', { name: 'Obriši nalog' });
+    expect(screen.queryByRole('button', { name: 'Obriši ovaj krov' })).toBeNull();
+});
+```
+
+Dopune: `show-page.test.tsx` → `it('offers deleting the roof and the account')` (poslije učitavanja krova postoje dugmad „Obriši ovaj krov" i „Obriši nalog"); `index-page.test.tsx` → u `shows the empty state without roofs` i `lists several roofs` postoji „Obriši nalog", a ne postoji „Obriši ovaj krov"; u `goes straight to the only roof` sekcija se ne prikazuje (preusmjerenje).
+
+- [ ] **Step 2: Pokreni — FAIL** — `npm run test -- resources/js/features/monitoring/delete-section.test.tsx resources/js/features/monitoring/show-page.test.tsx resources/js/features/monitoring/index-page.test.tsx`
+- [ ] **Step 3: Implementiraj** (dizajn nema ovu sekciju: tokeni, shadcn `Dialog`/`Button`, isti razmaci kao kartice)
+  - `DeleteSection`: `<section aria-labelledby>` na dnu stranice, odvojen tankom linijom (`border-t pt-8 mt-12`); H2 „Brisanje podataka" (`font-display`, manji od naslova kartica), tekst „Podatke možeš obrisati u svakom trenutku. Brisanje se ne može vratiti." (`text-muted-foreground`); dugmad `variant="outline"` sa `text-destructive` jedno pored drugog (na telefonu jedno ispod drugog, puna širina): „Obriši ovaj krov" (samo sa `roof`), „Obriši nalog".
+  - Krov: naslov „Obrisati krov „{label}"?", opis „Brišu se krov i svi njegovi podaci: prognoza, satelitska mjerenja, tvoj unos proizvodnje i kalibracija. Ovo se ne može vratiti.", potvrda „Da, obriši krov" (`variant="destructive"`) → `deleteRoof(id)` → `router.visit(roofsIndex.url(), { replace: true })` (lista: 0 krovova → prazno stanje, 1 → taj krov).
+  - Nalog: naslov „Obrisati nalog?", opis „Brišu se tvoj nalog, svi sačuvani krovovi sa svim podacima i procjene na kojima su napravljeni. Poslije toga se odjavljuješ. Ovo se ne može vratiti.", potvrda „Da, obriši nalog" → `deleteAccount()` → `router.visit(home.url(), { replace: true })`.
+  - `ConfirmDeleteDialog`: „Odustani" (`variant="outline"`) i potvrda u `DialogFooter`; fokus pri otvaranju na „Odustani" (ne na brisanju); poruka greške iznad dugmadi (`text-destructive`, `role="alert"`); zatvaranje dijaloga briše poruku.
+  - `show.tsx`: `<DeleteSection roof={{ id, label: roof.label }} />` ispod kartica, samo kad je krov učitan (ne uz 404 poruku). `index.tsx`: `<DeleteSection />` ispod liste i ispod praznog stanja; ne dok traje preusmjerenje na jedini krov.
+- [ ] **Step 4: Pokreni — PASS**; `npm run types:check`
+- [ ] **Step 5: Commit** — `feat(monitoring-ui): delete roof and account with confirmation`
+
+---
+
+### Task 11: Vizuelna provjera, završna provjera i javljanje
 
 **Files:** – (izmjene samo ako provjera nađe grešku u fajlovima toka)
 
-- [ ] **Step 1: Vizuelna provjera (uslovno).** Ako `main` već ima tok `auth-roofs` (`git log main --oneline | grep -i "auth-roofs"`): `git merge main`, u `.env` worktree-ja `VITE_USE_FIXTURES=true` i `MAIL_MAILER=log`, `npm run dev`; na `https://voltis-monitoring-ui.test/prijava` traži link za `VOLTIS_DEMO_EMAIL`, otvori ga iz `storage/logs/laravel.log` (quoted-printable prelome sa `=` na kraju reda spoji). Uporedi sa slikama na 1440 i 390 px: `/moj-krov/8` ↔ `moj-krov-1440.png`, `moj-krov-390.png`; `/moj-krov/8/unos` ↔ `unos-proizvodnje-*`; `/moj-krov` (krovovi demo korisnika) ↔ lista iz Task 7. Provjeri i reduced motion (DevTools → Rendering → `prefers-reduced-motion: reduce`). Razlike u razmacima, bojama ili tekstu ispravi u fajlovima toka. Vrati `.env` (`VITE_USE_FIXTURES` ukloni). Ako `auth-roofs` nije u `main`-u: preskoči i navedi to u poruci iz Step 4.
+- [ ] **Step 1: Vizuelna provjera (uslovno).** Ako `main` već ima tok `auth-roofs` (`git log main --oneline | grep -i "auth-roofs"`): `git merge main`, u `.env` worktree-ja `VITE_USE_FIXTURES=true` i `MAIL_MAILER=log`, `npm run dev`; na `https://voltis-monitoring-ui.test/prijava` traži link za `VOLTIS_DEMO_EMAIL`, otvori ga iz `storage/logs/laravel.log` (quoted-printable prelome sa `=` na kraju reda spoji). Uporedi sa slikama na 1440 i 390 px: `/moj-krov/8` ↔ `moj-krov-1440.png`, `moj-krov-390.png`; `/moj-krov/8/unos` ↔ `unos-proizvodnje-*`; `/moj-krov` (krovovi demo korisnika) ↔ lista iz Task 7. `lib/api` Faze A prepoznaje i putanje sa parametrom (`/api/roofs/8/forecast`), pa sve tri stranice rade nad primjerima; čipovi krova 8 tada pokazuju „čeka prvo povlačenje" (`roof.json` ima `*_fetched_at: null`) — to nije greška, svježinu uporedi na krovu 9 iz liste. Pregled jednog dana i dijaloge brisanja samo otvori (pregled, pa „Odustani"; dijalog, pa „Odustani") — ništa ne upisuj i ne briši. Provjeri i reduced motion (DevTools → Rendering → `prefers-reduced-motion: reduce`) i tastaturu u dijalogu (fokus na „Odustani", `Esc` zatvara). Razlike u razmacima, bojama ili tekstu ispravi u fajlovima toka. Vrati `.env` (`VITE_USE_FIXTURES` ukloni). Ako `auth-roofs` nije u `main`-u: preskoči i navedi to u poruci iz Step 4.
 - [ ] **Step 2: Ugovorni testovi i dataset Faze A** — `grep -rn "tok: monitoring-ui" tests/` → bez rezultata (tok nema `skip` ni redova u `ContainerTest.php`; README pravilo 6 nema šta da skine).
 - [ ] **Step 3: Provjere**
 
@@ -928,4 +1018,4 @@ npm run check                               # greške u fajlovima toka ispravi; 
 git diff --name-only faza-a...HEAD | grep -vE '^resources/js/(pages|features)/monitoring/'   # prazno
 ```
 
-- [ ] **Step 4: Javi orkestratoru** — `hc send t151 "tok monitoring-ui: gotovo, stream/monitoring-ui, stranice /moj-krov, /moj-krov/{roof}, /moj-krov/{roof}/unos nad primjerima; vizuelna provjera: <urađena | čeka auth-roofs>"`.
+- [ ] **Step 4: Javi orkestratoru** — `hc send t151 "tok monitoring-ui: gotovo, stream/monitoring-ui, stranice /moj-krov, /moj-krov/{roof}, /moj-krov/{roof}/unos nad primjerima (unos dana i CSV sa pregledom, brisanje krova/naloga sa potvrdom); vizuelna provjera: <urađena | čeka auth-roofs>"`.
