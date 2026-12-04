@@ -10,9 +10,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-04-voltis-design.md` §1 (atribucija eMape), §6.1, §11, §12.2, §13; `docs/SPEC.md` §0, §6.1, §6.5, §8, §12.3, §15 (NFR-1, NFR-3, NFR-9), §18; `docs/design/MOTION.md` (cijeli §1, §2, §4–§9 — obavezno čitati uz svaki zadatak sa scenom); `docs/design/export/landing-*.png`, `docs/design/kadrovi/*`, `docs/design/prototypes/{landing-scene,montenegro}.html`, `docs/design/tokens.json`, `docs/design/data/real-data.json`, `docs/design/ASSETS.md`; plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` (Task 4–7, 9, 10).
 
-## Zahtjev za izmjenu ugovora
+## Zahtjev za izmjenu ugovora — riješeno
 
-Orkestrator odlučuje prije pokretanja toka. Zahtjev 1 blokira (bez njega landing mora izmisliti oblik odgovora); 2 i 3 ne blokiraju. Već usvojeno u Fazi A (commit `894b3e8`, `d08828d`) i ovdje se koristi: parametri `orientation_yield_{south,southeast,east,north}_30` (Task 6), kolona `roofs.label` i `RoofFactory::showcase()` sa `label = 'Podgorica, kod ugla Dositeja Obradovića i Aerodromske'`; showcase krov je uvijek `roofs.is_showcase` (ne `.env`).
+Sva tri zahtjeva ispod orkestrator je usvojio i upisao u Fazu A (commit `822f372`); tok ih ne mijenja, samo koristi. `resources/js/fixtures/showcase.json` i `ShowcaseResponse` iz Faze A su izvor istine; primjer ispod je ono što je usvojeno. Ranije usvojeno (commit `894b3e8`, `d08828d`): parametri `orientation_yield_{south,southeast,east,north}_30` (Task 6), kolona `roofs.label` i `RoofFactory::showcase()` sa `label = 'Podgorica, kod ugla Dositeja Obradovića i Aerodromske'`; showcase krov je uvijek `roofs.is_showcase` (ne `.env`).
 
 1. **Oblik `GET /api/public/showcase` i njegov ugovorni test (Faza A Task 9 Step 2–3, Task 10).** Faza A pravi `resources/js/fixtures/showcase.json` i `ShowcaseResponse` „iz `real-data.json`", ali oblik nije zapisan, a landing treba više od dnevnih zbirova: procente strana krova (pogl. 3), brojeve u oblačiću panela (pogl. 4), CO₂ i rok CEDIS-a (pogl. 6) — svaki sa izvorom. Minimalno: primjer i tip tačno ovako (vrijednosti iz `real-data.json`; `days` = posljednjih 7 lokalnih dana i sjutra, dizajn spec §12.2):
 
@@ -49,7 +49,7 @@ Orkestrator odlučuje prije pokretanja toka. Zahtjev 1 blokira (bez njega landin
        "simplified_max_kw":   { "value": 16,   "unit": "kW",       "src": "param:simplified_max_kw" },
        "cedis_decision_days": { "value": 30,   "unit": "days",     "src": "param:cedis_decision_days" }
      },
-     "sources": { "<svaki src iz odgovora, plus pvgis, overture, open-meteo-forecast, open-meteo-satellite, user, law:oie>": { "label": "…", "url": "…", "date": "…", "needs_source": false } }
+     "sources": { "<svaki src iz odgovora, plus pvgis, overture, open-meteo-forecast, open-meteo-satellite, user, law:oie, law:153-dev>": { "label": "…", "url": "…", "date": "…", "needs_source": false } }
    }
    ```
 
@@ -67,16 +67,16 @@ Orkestrator odlučuje prije pokretanja toka. Zahtjev 1 blokira (bez njega landin
    };
    ```
 
-   Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru: `travelTo('2026-12-04T10:00:00Z')`, `ParametersSeeder`, `Roof::factory()->showcase()`, jedan `assessments` red tog krova (`kwh_year 4994`), sati u `hourly_series` za tih 8 dana, i `Co2Calculator` zamijenjen fake-om koji vraća `Co2Result(4145.0, 1298.0, 1798.0)` (tok `economics` ne mora biti spojen). Inače `expectMatchesContract` pada čim tok skine `skip` (broj u primjeru, `null` u odgovoru), a tok ne smije mijenjati tuđi test.
+   Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru: `travelTo('2026-12-04T10:00:00Z')`, `ParametersSeeder`, `Roof::factory()->showcase()`, jedan `assessments` red tog krova (`kwh_year 4994`), sati u `hourly_series` za tih 8 dana, i `Co2Calculator` zamijenjen fake-om koji vraća `Co2Result(4145.0, 1298.0, 1798.0)` (tok `economics` ne mora biti spojen). Brojevi CO₂ u primjeru (4145, 0.83) važe uz `emission_factor_ifi = 0.83`; ako tim potvrdi 0,739, Faza A mijenja parametar i fixture, a landing ne mijenja ništa (CO₂ i faktor uvijek dolaze iz API-ja, nikad iz koda).
 
-2. **Izvor `law:oie` u `Sources::info` (Faza A Task 5; ne blokira).** Pogl. 4 tvrdi „Obračun je jednom godišnje, 1. aprila" (Zakon o OIE čl. 63, 68), a nijedan postojeći ključ izvora nije taj zakon kao cjelina. Minimalno: `Sources::info('law:oie')` → `{label: "Zakon o korišćenju energije iz obnovljivih izvora (Sl. list CG 82/24)", url: <SPEC §21>, date: "2024", needs_source: false}`. Ako se odbije: badge u pogl. 4 je `param:simplified_max_kw` (izvor mu je isti zakon), a `law:oie` se izbacuje iz `sources` i iz testa u Task 3.
+2. **Izvori zakona u `Sources::info` (Faza A Task 5).** Pogl. 4 tvrdi „Obračun je jednom godišnje, 1. aprila" (Zakon o OIE čl. 63, 68), a nijedan postojeći ključ izvora nije taj zakon kao cjelina. Minimalno: `Sources::info('law:oie')` → `{label: "Zakon o korišćenju energije iz obnovljivih izvora (Sl. list CG 82/24)", url: <SPEC §21>, date: "2024", needs_source: false}`. Usvojeno uz `law:153-dev` (CEDIS Procedura 153-DEV v1) i `law:izgradnja`; landing koristi `law:oie` (pogl. 4) i `law:153-dev` (kartica CEDIS-a u pogl. 6).
 
-3. **Procjena showcase krova u seed-u (Faza A Task 6; ne blokira).** Procjene showcase krova nema dok neko ne pokrene `pvgis-assess`, pa landing nema godišnju proizvodnju za CO₂ (4.145 kg, odluka tima §13). Minimalno: samo `DemoRoofsSeeder` (ne `RoofFactory::showcase()`, da testovi drugih tokova ne dobiju neočekivane redove) upiše jedan `assessments` red za showcase krov iz `real-data.json` (`kwh_year 4994`, `kwh_month`, `specific_yield 1280.4`, `kwp 3.9`, `tilt_deg 30`, `aspect_deg 54`, `fetched_at 2026-12-04T09:45:49Z`, `source_version "PVGIS 5.3"`, `inputs` = `assess.request.json`, `horizon` = `{terrain, buildings: null, combined}`, ostale jsonb kolone iz istog fajla). `RefreshAssessments` ga kasnije obnavlja. Ako se odbije: CO₂ kartica pokazuje samo faktor (0,83 kg po kWh) bez godišnjeg broja dok procjena ne postoji.
+3. **Procjena showcase krova u seed-u (Faza A Task 6).** Procjene showcase krova nema dok neko ne pokrene `pvgis-assess`, pa landing nema godišnju proizvodnju za CO₂ (odluka tima §13). Minimalno: samo `DemoRoofsSeeder` (ne `RoofFactory::showcase()`, da testovi drugih tokova ne dobiju neočekivane redove) upiše jedan `assessments` red za showcase krov iz `real-data.json` (`kwh_year 4994`, `kwh_month`, `specific_yield 1280.4`, `kwp 3.9`, `tilt_deg 30`, `aspect_deg 54`, `fetched_at 2026-12-04T09:45:49Z`, `source_version "pvgis-5.3 (seed)"`, `inputs` u obliku `AssessRequest`, `horizon`, `economics` sa CO₂ po parametru `emission_factor_ifi`, ostale jsonb kolone iz istog fajla). `RefreshAssessments` ga kasnije obnavlja. Usvojeno tako.
 
 ## Odluke ovog plana
 
 - **7 dana, ne 14.** Okvir Landing 5 piše „posljednjih 14 dana", a dizajn spec §12.2 kaže 7; važi spec. Podnaslov grafikona: „koliko struje dnevno, kWh · posljednjih 7 dana i sjutra".
-- **CO₂ po odluci tima (§13):** umjesto kartice „nepotvrđeno" iz okvira Landing 6 prikazuje se jedna vrijednost (4.145 kg godišnje za primjer krova) sa izvorom `param:emission_factor_ifi`; „nepotvrđeno" samo ako faktor ima `needs_source = true`.
+- **CO₂ po odluci tima (§13):** umjesto kartice „nepotvrđeno" iz okvira Landing 6 prikazuje se jedna vrijednost (`yearly.co2_kg_year`, danas 4.145 kg godišnje za primjer krova uz faktor 0,83) sa izvorom `param:emission_factor_ifi`; „nepotvrđeno" samo ako faktor ima `needs_source = true`. Faktor može postati 0,739 (čeka potvrdu tima): nijedan broj CO₂ ni faktora nije u kodu landinga, a testovi ga uzimaju iz parametra ili fixture-a.
 - **Sat → lokalni dan po sredini sata:** `ts` je kraj sata (Open-Meteo), pa red pripada lokalnom danu (`Europe/Podgorica`) trenutka `ts − 30 min`. Isto pravilo treba da koristi `monitoring-api` za `/daily`.
 - **„Osvježeno u HH:MM"** pokazuje stariji od dva sloja (`forecast`, `satellite`), da nikad ne precijeni svježinu; zastarjelo je kad je stariji sloj stariji od 120 min (posao radi svaki sat, NFR-1).
 - **Naziv krova** je `roofs.label` showcase krova (u primjeru „Podgorica, kod ugla Dositeja Obradovića i Aerodromske"), ne „Krov na parceli 2090/144" iz okvira Landing 5; bez naziva kartica piše „Primjer krova".
@@ -131,7 +131,7 @@ php artisan route:list --name=api.public.showcase
 php artisan wayfinder:generate && ls resources/js/routes/api/public/
 ```
 
-Expected: sve postoji; ruta `GET api/public/showcase` sa `throttle:showcase`; `psql -h 127.0.0.1 -d voltis_landing -Atc "select key, value from parameters where key in ('orientation_yield_south_30','orientation_yield_southeast_30','orientation_yield_east_30','orientation_yield_north_30') order by key"` → 4 reda (1123, 767, 1402, 1325); `psql -h 127.0.0.1 -d voltis_landing -Atc "select label from roofs where is_showcase"` → jedan red. Ako se `showcase.json`/`ShowcaseResponse` razlikuju od zahtjeva 1 → `hc send t151 "tok landing: ugovor <šta> se razlikuje od plana"` i čekaj odluku. Zapiši da li `Sources::info('law:oie')` postoji (zahtjev 2) i da li seed ima procjenu showcase krova (zahtjev 3).
+Expected: sve postoji; ruta `GET api/public/showcase` sa `throttle:showcase`; `psql -h 127.0.0.1 -d voltis_landing -Atc "select key, value from parameters where key in ('orientation_yield_south_30','orientation_yield_southeast_30','orientation_yield_east_30','orientation_yield_north_30') order by key"` → 4 reda (1123, 767, 1402, 1325); `psql -h 127.0.0.1 -d voltis_landing -Atc "select label from roofs where is_showcase"` → jedan red. Ako se `showcase.json`/`ShowcaseResponse` razlikuju od zahtjeva 1 → `hc send t151 "tok landing: ugovor <šta> se razlikuje od plana"` i čekaj odluku. `php artisan tinker --execute 'echo json_encode([App\Support\Sources::info("law:oie")["label"], App\Support\Sources::info("law:153-dev")["label"]]);'` → dva naziva (zahtjev 2); `psql -h 127.0.0.1 -d voltis_landing -Atc "select a.kwh_year from assessments a join roofs r on r.id = a.roof_id where r.is_showcase"` → `4994` (zahtjev 3). Ako nešto od toga fali → `hc send t151 "tok landing: Faza A nema <šta>"` i čekaj.
 - [ ] **Step 3: Kako stranica bira layout** — `grep -n "layout" resources/js/app.tsx resources/js/pages/landing/index.tsx`; zapiši mehanizam (Task 4 ga zadržava).
 - [ ] **Step 4: Testovi Faze A prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` → PASS ili SKIPPED; `npm run test && npm run types:check` → prolaze.
 - [ ] **Step 5: Alati i sajt** — `node -v` → `v24.*`; `which cwebp` → putanja; `ls "/Applications/Google Chrome.app"`; `curl -sk -o /dev/null -w '%{http_code}' https://voltis-landing.test/` → `200`.
@@ -256,7 +256,7 @@ it('answers 404 in Montenegrin without a showcase roof', function () {
 
 **Interfaces:**
 - Consumes: `App\Support\Parameters::get(string $key): ParameterValue` (`value`, `unit`, `needsSource`), `Sources::collect(array $srcKeys): array`, `App\Contracts\Co2Calculator::calculate(float $kwhYear): Co2Result` (`?float $ifi`), `App\Models\Assessment` (`roof_id`, `kwh_year`, `fetched_at`), `Database\Seeders\ParametersSeeder`, `expectMatchesContract(TestResponse $response, string $fixture): void`.
-- Produces: kompletan `ShowcaseResponse` (zahtjev 1): `orientation` (4 reda, redom `south, southeast, east, north`, ključevi `orientation_yield_{side}_30`), `yearly` (posljednja procjena showcase krova po `fetched_at`; `co2_kg_year = Co2Calculator::calculate($kwhYear)->ifi`), `facts` (6 ključeva iz zahtjeva 1, `unit` iz reda parametra), `sources` (`Sources::collect` nad svim `src` iz odgovora + `pvgis`, `overture`, `open-meteo-forecast`, `open-meteo-satellite`, `user`, `law:oie`).
+- Produces: kompletan `ShowcaseResponse` (zahtjev 1): `orientation` (4 reda, redom `south, southeast, east, north`, ključevi `orientation_yield_{side}_30`), `yearly` (posljednja procjena showcase krova po `fetched_at`; `co2_kg_year = Co2Calculator::calculate($kwhYear)->ifi`), `facts` (6 ključeva iz zahtjeva 1, `unit` iz reda parametra), `sources` (`Sources::collect` nad svim `src` iz odgovora + `pvgis`, `overture`, `open-meteo-forecast`, `open-meteo-satellite`, `user`, `law:oie`, `law:153-dev`).
 
 - [ ] **Step 1: Napiši testove koji padaju** (`beforeEach`: `travelTo('2026-12-04T10:00:00Z')`, `$this->seed(ParametersSeeder::class)`, `Roof::factory()->showcase()->create()`)
 
@@ -275,7 +275,7 @@ it('serves facts with their sources and flags unconfirmed ones', function () {
     expect($response->json('facts.system_loss'))->toEqual(['value' => 0.14, 'unit' => 'fraction', 'src' => 'param:system_loss'])
         ->and($response->json('facts.panel_wp_per_m2.value'))->toBeNull()
         ->and($response->json('sources')['param:panel_wp_per_m2']['needs_source'])->toBeTrue()
-        ->and($response->json('facts.emission_factor.value'))->toEqual(0.83)
+        ->and($response->json('facts.emission_factor'))->toEqual(['value' => app(Parameters::class)->value('emission_factor_ifi'), 'unit' => 'kg/kWh', 'src' => 'param:emission_factor_ifi'])
         ->and($response->json('facts.neighbor_radius.value'))->toEqual(150)
         ->and($response->json('facts.simplified_max_kw.value'))->toEqual(16)
         ->and($response->json('facts.cedis_decision_days.value'))->toEqual(30);
@@ -286,7 +286,7 @@ it('lists a source for every src in the response', function () {
     $srcs = collect(Arr::dot($json))->filter(fn ($v, $k) => str_ends_with($k, '.src'))->unique()->values();
 
     expect($srcs)->not->toBeEmpty()
-        ->and(array_keys($json['sources']))->toContain(...$srcs->all(), 'law:oie', 'open-meteo-forecast', 'open-meteo-satellite', 'overture');
+        ->and(array_keys($json['sources']))->toContain(...$srcs->all(), 'law:oie', 'law:153-dev', 'open-meteo-forecast', 'open-meteo-satellite', 'overture');
 });
 
 it('derives yearly production and CO2 from the latest assessment', function () {
@@ -342,7 +342,6 @@ it('matches the showcase contract', function () {
 });
 ```
 
-Ako je zahtjev 2 odbijen: iz trećeg testa izbaci `law:oie`.
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Landing/ShowcaseFactsTest.php`.
 - [ ] **Step 3: Implementiraj ostatak `ShowcaseData::build()`** — vrijednosti iz `Parameters::get()` (`MissingParameter` se ne hvata: nedostajući ključ je greška seed-a, dizajn spec §10); cijeli brojevi iz `parameters` (`decimal`) idu kao `float`; `Co2Calculator` se zove samo kad procjena postoji.
 - [ ] **Step 4: Pokreni — PASS** — `php artisan test --compact tests/Feature/Landing` → oba fajla prolaze.
@@ -550,7 +549,7 @@ expect(isHorizontalDrag(10, 3)).toBe(true); expect(isHorizontalDrag(5, 1)).toBe(
 - Test: `resources/js/features/landing/lib/panel-flight.test.ts`, `resources/js/features/landing/chapters/panels.test.tsx`
 
 **Interfaces:**
-- Consumes: `ShowcaseResponse.facts.{system_loss, panel_wp_per_m2}`, `sources` (`law:oie` ili rezerva iz zahtjeva 2), `easeOut`.
+- Consumes: `ShowcaseResponse.facts.{system_loss, panel_wp_per_m2}`, `sources['law:oie']`, `easeOut`.
 - Produces:
   - `panelFlight(i: number, t: number, home: { position: Vec3; rotation: Vec3 }): { position: Vec3; rotation: Vec3; scale: number }` — start `(x + 0,9·(i mod 5 − 2), 9 + 0,6i, z − 4)`, rotacija `(0,6, 0,4i, 0,3)`; `t_i = clamp((t − 0,04i) / 0,3)`, kriva `easeOut`; `scale = 1 + 0,04·sin(π t_i)` (MOTION §2.6).
   - `energyDrawn(t: number): number` — 0 do `t = 0,5`, 1 od `t = 0,85`, linearno između.
@@ -624,16 +623,19 @@ expect(drawWindow(0.1, 'expected')).toBe(0); expect(drawWindow(0.55, 'expected')
 - Test: `resources/js/features/landing/lib/green-agenda.test.ts`, `resources/js/features/landing/chapters/green-agenda.test.tsx`
 
 **Interfaces:**
-- Consumes: `ShowcaseResponse.{yearly, facts.emission_factor, facts.simplified_max_kw, facts.cedis_decision_days, roof.system_kw, sources}`.
+- Consumes: `ShowcaseResponse.{yearly, facts.emission_factor, facts.simplified_max_kw, facts.cedis_decision_days, roof.system_kw, sources}` (`sources['law:153-dev']` za karticu CEDIS-a), `formatNumber(value: number, decimals = 0): string`.
 - Produces:
   - `co2View(factor: Sourced<number | null>, yearly: ShowcaseResponse['yearly'], sources: Record<string, SourceInfo>): { kind: 'yearly'; kg: number; factor: number } | { kind: 'factor'; factor: number } | { kind: 'unconfirmed' }` — `unconfirmed` kad faktor nema vrijednost ili `needs_source`; `yearly` kad postoji i `co2_kg_year`.
+  - `factorText(factor: number): string` — faktor sa onoliko decimala koliko ih parametar ima, najviše 3 (`formatNumber`), da 0,83 i 0,739 oba stoje tačno.
   - `type PaperStatus = 'waiting' | 'filling' | 'filled'`; `paperworkState(t: number): { dev001: PaperStatus; dev002: { status: PaperStatus; progress: number }; annex1: { status: PaperStatus; progress: number } }` po tabeli MOTION §2.8.
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
 ```ts
-expect(co2View(fixture.facts.emission_factor, fixture.yearly, fixture.sources)).toEqual({ kind: 'yearly', kg: 4145, factor: 0.83 });
-expect(co2View(fixture.facts.emission_factor, { ...fixture.yearly, co2_kg_year: { ...fixture.yearly.co2_kg_year, value: null } }, fixture.sources)).toEqual({ kind: 'factor', factor: 0.83 });
+const { yearly, facts, sources } = fixture; // brojevi CO₂ samo iz fixture-a (faktor može postati 0,739)
+expect(co2View(facts.emission_factor, yearly, sources)).toEqual({ kind: 'yearly', kg: yearly.co2_kg_year.value, factor: facts.emission_factor.value });
+expect(co2View(facts.emission_factor, { ...yearly, co2_kg_year: { ...yearly.co2_kg_year, value: null } }, sources)).toEqual({ kind: 'factor', factor: facts.emission_factor.value });
+expect(factorText(0.83)).toBe('0,83'); expect(factorText(0.739)).toBe('0,739'); expect(factorText(1)).toBe('1');
 expect(co2View({ ...fixture.facts.emission_factor, value: null }, fixture.yearly, fixture.sources)).toEqual({ kind: 'unconfirmed' });
 expect(paperworkState(0.2).dev001).toBe('waiting'); expect(paperworkState(0.25).dev001).toBe('filled');
 expect(paperworkState(0.45).dev002.status).toBe('filling'); expect(paperworkState(0.45).dev002.progress).toBeCloseTo(0.5);
@@ -641,7 +643,7 @@ expect(paperworkState(0.6)).toMatchObject({ dev002: { status: 'filled', progress
 expect(paperworkState(0.7).annex1.progress).toBeCloseTo(0.5); expect(paperworkState(0.8).annex1.status).toBe('filled');
 ```
 
-`chapters/green-agenda.test.tsx`: `it('shows yearly CO2 for the example roof with its source')` — „4.145 kg" + „manje CO₂ godišnje" + „sistem od 3,9 kW" + `SourceBadge src="param:emission_factor_ifi"`; bez oznake „nepotvrđeno". `it('falls back to the factor and to unconfirmed')` — `factor` → „0,83 kg CO₂ manje za svaki kWh sa krova", bez godišnjeg broja; `unconfirmed` → „nepotvrđeno", bez broja. `it('reads limits from parameters')` — „Za sisteme do 16 kW" i „CEDIS odlučuje u roku od 30 dana" (badge `param:cedis_decision_days`); statusi „čeka" / „popunjava se…" / „popunjeno" prate `paperworkState`.
+`chapters/green-agenda.test.tsx`: `it('shows yearly CO2 for the example roof with its source')` — `` `${formatNumber(fixture.yearly.co2_kg_year.value!)} kg` `` + „manje CO₂ godišnje" + „sistem od 3,9 kW" + `SourceBadge src="param:emission_factor_ifi"`; bez oznake „nepotvrđeno". `it('falls back to the factor and to unconfirmed')` — `factor` → `` `${factorText(fixture.facts.emission_factor.value!)} kg CO₂ manje za svaki kWh sa krova` ``, bez godišnjeg broja; `unconfirmed` → „nepotvrđeno", bez broja. `it('reads limits from parameters')` — „Za sisteme do 16 kW" i „CEDIS odlučuje u roku od 30 dana" (badge `param:cedis_decision_days`), zaglavlje kartice „153-DEV v1" sa `SourceBadge src="law:153-dev"`; statusi „čeka" / „popunjava se…" / „popunjeno" prate `paperworkState`.
 - [ ] **Step 2: Pokreni — FAIL**.
 - [ ] **Step 3: Implementiraj** po MOTION §2.8 i okviru Landing 6 (+390), uz izmjenu CO₂ kartice iz „Odluka": kartice ulaze na `t = 0,10` (`opacity`, `y 16 → 0`, razmak 70 ms), kvačica `scale 0,6 → 1`, trake `scaleX`; brojač CO₂ (600 ms) samo za `kind: 'yearly'`, krajnja vrijednost odmah u vizuelno skrivenom tekstu; u sceni tlo i drveće prelaze u zeleno (`t` 0–0,4, drveće `scale 0,9 → 1`), hemisfera sa zelenim tlom, topao trem.
 - [ ] **Step 4: Pokreni — PASS**; snimak `?still=6` pored `kadar-6-zelena-agenda-*.jpg`; ispravi razlike.
@@ -709,9 +711,9 @@ expect(paperworkState(0.7).annex1.progress).toBeCloseTo(0.5); expect(paperworkSt
 **Files:**
 - Modify: ugovorni testovi iz Task 1 Step 6 (briše se samo `->skip('tok: landing')`)
 
-- [ ] **Step 1: Ugovorni testovi** — ukloni `->skip('tok: landing')` iz testova nađenih u Task 1 Step 6 (ništa drugo u tim fajlovima); `php artisan test --compact tests/Feature/Contract` → PASS. Ako pada zbog stanja baze u tuđem testu (zahtjev 1, zadnji pasus, nije usvojen) → `hc send t151 "tok landing: ugovorni test showcase pada: <poruka>"` i čekaj.
+- [ ] **Step 1: Ugovorni testovi** — ukloni `->skip('tok: landing')` iz testova nađenih u Task 1 Step 6 (ništa drugo u tim fajlovima); `php artisan test --compact tests/Feature/Contract` → PASS. Ako pada zbog stanja baze koje priprema ugovorni test (zahtjev 1, zadnji pasus) → `hc send t151 "tok landing: ugovorni test showcase pada: <poruka>"` i čekaj.
 - [ ] **Step 2: Sve provjere** — `php artisan test --compact` → PASS ili SKIPPED sa `tok: …`; `vendor/bin/pint --dirty --format agent` → bez preostalih izmjena; `vendor/bin/phpstan analyse` → `[OK] No errors`; `npm run types:check`, `npm run test`, `npm run build` → prolaze; `node resources/js/features/landing/scripts/check-budget.ts` → izlaz 0.
 - [ ] **Step 3: Stranica uživo** — https://voltis-landing.test sa `VITE_USE_FIXTURES=true` (`npm run build`): skrol kroz svih 7 poglavlja na 1440 × 900 i 390 × 844 (Chrome DevTools uređaj) — tekst se nikad ne preklapa, pogl. 3 se okreće prevlačenjem i strelicama, vertikalni skrol na telefonu radi preko platna, „Otvori mapu" vodi na `/mapa`, chat dugme otvara panel; uz „Emulate CSS prefers-reduced-motion: reduce" stranica je statična. Zatim bez `VITE_USE_FIXTURES`: `curl -sk https://voltis-landing.test/api/public/showcase | head -c 400` → JSON sa `days` (8) iz baze toka.
 - [ ] **Step 4: Vlasništvo** — `git diff --name-only faza-a...HEAD` → samo putanje pod `resources/js/pages/landing/`, `resources/js/features/landing/`, `public/landing/`, `app/Http/Controllers/Api/Landing/`, `routes/api/showcase.php`, `docs/design/ASSETS.md`, `tests/Feature/Landing/`, plus ugovorni testovi sa skinutim `skip`-om.
 - [ ] **Step 5: Commit** — `git commit -am "test(landing): enable showcase contract tests"`
-- [ ] **Step 6: Javi orkestratoru** — `hc send t151 "tok landing: gotovo, stream/landing, / sa 7 poglavlja + /api/public/showcase (7 dana + sjutra, keš 15 min); budžet initial <N> KB / 3D <M> KB gzip; teren <1280|640> px; razlike od kadrova: <kratko>; zahtjevi 1–3: <usvojeni/rezerva>"`
+- [ ] **Step 6: Javi orkestratoru** — `hc send t151 "tok landing: gotovo, stream/landing, / sa 7 poglavlja + /api/public/showcase (7 dana + sjutra, keš 15 min); budžet initial <N> KB / 3D <M> KB gzip; teren <1280|640> px; razlike od kadrova: <kratko>"`
