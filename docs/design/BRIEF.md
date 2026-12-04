@@ -85,3 +85,13 @@ Sajt se pravi po dizajnu. Zato dizajn ne smije imati ništa što sajt neće prik
 4. **Logo** završi (ne „privremen"): jednostavan znak + wordmark, kao SVG u `docs/design/logo/`.
 5. **MOTION.md** uskladi sa prototipom scene (iste pozicije kamere, iste vrijednosti po poglavljima).
 6. Javljanje kao ranije (`hc send t151`).
+
+## 8. Krug 4 — vizuelni kvalitet (nova sesija)
+
+Petru se trenutni izgled ne sviđa. Krugovi 1–3 su gotovi i u gitu (`voltis.pen`, `MOTION.md`, `prototypes/`, `data/`, `logo/`); sva pravila iz §5 i §7 i dalje važe (stvarni podaci, običan jezik na landingu, sve što ide na sajt mora biti u dizajnu i stvarno).
+
+1. Prvo pregledaj sve što postoji (canvas, prototipi na `http://localhost:8765/prototypes/…` — ako server ne radi, pokreni `python3 -m http.server 8765` iz `docs/design/`).
+2. Na canvasu napravi **2–3 različita vizuelna pravca** za landing hero i jedan ekran aplikacije (Procjena), jasno različita (paleta, tipografija, svjetlo i materijali 3D scene, gustina). Koristi i `frontend-design` skill. Petar bira.
+3. Javi `hc send t151 "dizajn-z: pravci spremni, <imena okvira>"` i sačekaj Petrov izbor (Petar ti može pisati i direktno u ovoj sesiji).
+4. Izabrani pravac primijeni na sve: tokeni, komponente, svi ekrani (1440 i 390), prototipi (scena, mapa, Crna Gora) i njihovi snimci, `MOTION.md`.
+5. Ne pokrećeš druge agente; mijenjaš samo `docs/design/`; nema commit-a. Kad završiš: `hc send t151 "<rezultat>"`.
