@@ -108,7 +108,7 @@ Ako bilo šta odstupa: **stani** i `hc send t151 "tok monitoring-ui: primjeri se
   - `aspectLabel(aspectDeg: number): string` — sektor `Math.floor((aspect + 22.5) / 45)` (mod 8) → `jug, jugozapad, zapad, sjeverozapad, sjever, sjeveroistok, istok, jugoistok`
   - `roofSubtitle(roof: RoofFacts): string`
 - Produces (`types.ts`): `ResourceState<T> = { data: T | null; error: Error | null; loading: boolean; reload: () => void }`; `DailyRangeDays = 14 | 30`; aliasi nad tipovima Faze A: `ForecastDay = ForecastResponse['days'][number]`, `DailyDay = DailyResponse['days'][number]`, `DailyCalibration = DailyResponse['calibration']`, `PreviewRow = ProductionPreviewResponse['rows'][number]`, `RoofSummary = RoofsResponse['roofs'][number]`, `RoofFacts = Pick<RoofSummary, 'kwp' | 'roof_type' | 'tilt_deg' | 'aspect_deg'>`.
-- Produces (`test-utils.tsx`): `NOW = new Date('2026-12-04T09:45:49Z')`; `fixNow(at?: Date): void` (`vi.useFakeTimers({ toFake: ['Date'] })` + `vi.setSystemTime`); `stubBrowserApis(): void` (`ResizeObserver` i `window.matchMedia` stubovi za jsdom); `inertiaModuleMock` (`Link` → `<a href>`, `Head` → `null`, `router: { visit: vi.fn() }`, `usePage: vi.fn(() => ({ url: '/moj-krov', props: {}, flash: {} }))`); `mockApiGet(byPath: Record<string, unknown>): void` (vrijednost tipa `Error` se baca); tipizovani primjeri `roofFixture: RoofResponse`, `roofsFixture: RoofsResponse`, `forecastFixture: ForecastResponse`, `dailyFixture: DailyResponse`, `previewFixture: ProductionPreviewResponse` (uvoz iz `@/fixtures/*.json` sa `as`); `dailyWithActual(): DailyResponse` — kopija `dailyFixture` sa `actual_kwh` 22.11. 3,6; 23.11. 3,0; 24.11. 10,9; 25.11. 2,7; 26.11. 1,4; 28.11. 1,8; 29.11. 6,1; 30.11. 10,8; 1.12. 11,1; 2.12. 11,0; 3.12. 10,9 (varijanta dizajna; 27.11. bez unosa).
+- Produces (`test-utils.tsx`): `NOW = new Date('2026-12-04T09:45:49Z')`; `fixNow(at?: Date): void` (`vi.useFakeTimers({ toFake: ['Date'] })` + `vi.setSystemTime`); `stubBrowserApis(): void` (`ResizeObserver` i `window.matchMedia` stubovi za jsdom); `inertiaModuleMock` (`Link` → `<a href>`, `Head` → `null`, `router: { visit: vi.fn() }`, `usePage: vi.fn(() => ({ url: '/moj-krov', props: {}, flash: {} }))`); `mockApiGet(byPath: Record<string, unknown>): void` (vrijednost tipa `Error` se baca); `apiError(status: number, message: string): ApiError` — pravi grešku konstruktorom iz `@/lib/api` (Faza A: `{ status, message, errors }`, `errors` za ne-422 `{}`; potpis konstruktora pročitaj u `lib/api.ts`); tipizovani primjeri `roofFixture: RoofResponse`, `roofsFixture: RoofsResponse`, `forecastFixture: ForecastResponse`, `dailyFixture: DailyResponse`, `previewFixture: ProductionPreviewResponse` (uvoz iz `@/fixtures/*.json` sa `as`); `dailyWithActual(): DailyResponse` — kopija `dailyFixture` sa `actual_kwh` 22.11. 3,6; 23.11. 3,0; 24.11. 10,9; 25.11. 2,7; 26.11. 1,4; 28.11. 1,8; 29.11. 6,1; 30.11. 10,8; 1.12. 11,1; 2.12. 11,0; 3.12. 10,9 (varijanta dizajna; 27.11. bez unosa).
 
 - [ ] **Step 1: Napiši test koji pada** (`format.test.ts`)
 
@@ -475,7 +475,7 @@ it('explains a ready factor', () => {
 `use-api-resource.test.tsx` (`renderHook`, `waitFor`):
 - `it('loads and reloads')` — `load` vraća 1 pa 2; poslije `reload()` `data === 2`.
 - `it('keeps old data when a reload fails')` — drugi poziv baca `new Error('x')`; `data === 1`, `error` postavljen.
-- `it('sends an expired session to login')` — `load` baca `new ApiError(401, 'Unauthenticated')` (konstruktor iz `@/lib/api`); `router.visit` pozvan sa `'/prijava'`.
+- `it('sends an expired session to login')` — `load` baca `apiError(401, 'Unauthenticated')`; `router.visit` pozvan sa `'/prijava'`.
 - `it('refreshes only while visible')` — `vi.useFakeTimers()`, `refreshMs: 600000`; `advanceTimersByTime(600000)` → 2 poziva; `document.visibilityState` = `'hidden'` (`Object.defineProperty`) → poslije još 600000 i dalje 2.
 
 `show-page.test.tsx` (`fixNow()`, `stubBrowserApis()`, `vi.mock('@/lib/api', async (orig) => ({ ...(await orig()), apiGet: vi.fn(), apiPost: vi.fn() }))`, mock `@inertiajs/react`):
@@ -526,7 +526,7 @@ it('waits for the first fetch of a new roof', async () => {
     expect(document.body.textContent).not.toContain('NaN');
 });
 it('says when the roof is not yours', async () => {
-    const missing = new ApiError(404, 'Not Found');
+    const missing = apiError(404, 'Not Found');
     api(missing, missing, missing);
     render(<Show roof={8} />);
     await screen.findByText('Ovaj krov ne postoji ili nije tvoj.');
@@ -697,7 +697,8 @@ it('explains bad input without sending', () => {
     expect(vi.mocked(apiPost)).not.toHaveBeenCalled();
 });
 it('shows the server verdict on a refused day', async () => {
-    vi.mocked(apiPost).mockResolvedValue(manualRow({ kwh: 94, status: 'error', error: 'exceeds_capacity' }) && { ...manualRow({ kwh: 94, status: 'error', error: 'exceeds_capacity' }), written: 0 });
+    vi.mocked(apiPost).mockResolvedValue({ ...manualRow({ kwh: 94, status: 'error', error: 'exceeds_capacity' }),
+        written: 0, summary: { new: 0, replace: 0, unchanged: 0, error: 1 } });
     const onWritten = vi.fn();
     render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={onWritten} />);
     fireEvent.change(screen.getByLabelText('Proizvodnja tog dana'), { target: { value: '94' } });
@@ -801,7 +802,7 @@ it('cannot write when nothing is writable', async () => {
     expect(((await screen.findByRole('button', { name: 'Upiši 0 dana' })) as HTMLButtonElement).disabled).toBe(true);
 });
 it('shows why the server refused the file', async () => {
-    vi.mocked(apiPost).mockRejectedValueOnce(new ApiError(422, 'Polje CSV fajl ne smije imati više od 65536 karaktera.'));
+    vi.mocked(apiPost).mockRejectedValueOnce(apiError(422, 'Polje CSV fajl ne smije imati više od 65536 karaktera.'));
     render(<CsvImportCard roofId={8} onWritten={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('CSV fajl'), { target: { files: [csvFile] } });
     await screen.findByText('Polje CSV fajl ne smije imati više od 65536 karaktera.');
