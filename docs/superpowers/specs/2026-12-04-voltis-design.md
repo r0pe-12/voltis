@@ -11,7 +11,7 @@ Dogovor tima je `docs/SPEC.md`. Ovaj dokument **ne ponavlja** SPEC, nego dodaje 
 - **Bez Dockera.** Petar sam radi deploy na VPS. Lokalno radimo kroz Herd.
 - **Bez Google servisa** (SPEC §0.2).
 - **Novi izvor:** uz pisanu dozvolu TELETEH DOO (`docs/permissions/emapa-2026-12-04.md`) koristimo eMapu kao dodatni izvor — bez vlasnika i tereta — sa atribucijom „© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore". Ovo je dokumentovani izuzetak od pravila „samo javni, otvoreni izvori" (SPEC §0.2).
-- **eMapa podatke preuzima Petar, van aplikacije i van agenata.** Voltis ih uvozi iz lokalnih fajlova (GeoJSON) u `storage/app/emapa/`. Nijedan dio Voltisa ni agent ne zove eMapa sajt.
+- **eMapa podatke preuzima automatski** skripta `scripts/emapa_fetch.py`, uz User-Agent i kolačić iz `.env`, koje vlasnik portala izričito dopušta (vidi zapis dozvole). Preuzimanje je jednokratno, do 1 zahtjeva u sekundi, obilazi bbox okvir CG; sirovi `.geojson` ide u `storage/app/emapa/<sloj>/<bbox>.geojson`. Vlasnike i terete ne uzimamo. Komanda `php artisan voltis:import-emapa` ih uvozi u `buildings_emapa`, `addresses`, `parcels`.
 - **Jezik UI-ja:** crnogorski, latinica, ijekavica. Kod je na engleskom.
 
 ## 2. Tehnologija (usvojeno)
@@ -214,7 +214,7 @@ database/
 pv-engine/                 tok pv-engine (A: Pydantic šeme + primjer JSON)
 scripts/
 ├─ overture_import.sql     tok buildings-import
-├─ emapa_import.sh         tok emapa-import (uvoz iz lokalnih GeoJSON fajlova)
+├─ emapa_fetch.py          tok emapa-import (uv projekat; UA + kolačić iz .env)
 ├─ load_buildings.sh       tok buildings-import
 ├─ build_pmtiles.sh        tok buildings-import
 tests/
@@ -258,7 +258,7 @@ resources/js/
 | `rules` | `stream/rules` | – | 6.12. |
 | `economics` | `stream/economics` | – | 6.12. |
 | `buildings-import` | `stream/buildings-import` | – | 6.12. |
-| `emapa-import` | `stream/emapa-import` | GeoJSON fajlovi od Petra u `storage/app/emapa/` (dok ih nema, tok radi nad malim test fajlom iz `tests/Fixtures/emapa/`) | 6.12. |
+| `emapa-import` | `stream/emapa-import` | – (samostalno preuzima; Petar jednom popuni `.env` sa UA i kolačićem) | 6.12. |
 | `map` | `stream/map` | `buildings-import` (pmtiles) | 7.12. |
 | `auth-roofs` | `stream/auth-roofs` | `series` (prvo povlačenje) | 7.12. |
 
