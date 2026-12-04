@@ -10,14 +10,14 @@
 
 **Spec:** `docs/SPEC.md` §6.1 (krov, nagib, iskoristiva površina), §7 (pravila), §8 (isplativost), §12.1 (ekrani 2 i 3), §13 (kad se nudi paket); `docs/superpowers/specs/2026-12-04-voltis-design.md` §6.1–6.2 (`Sourced`, `POST /api/assess`), §10 (`stale`, 503), §12.2 (brojevi i izvori), §13 (CO₂ jedna vrijednost, ušteda sa PDV-om); plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 9 (rute, stranice, primjeri) i Task 10 (tipovi, `lib/api`, `lib/format`, `SourceBadge`, store-ovi, layout); dizajn `docs/design/export/{detalji-krova,procjena,stanje-ucitavanje,stanje-izvor-nedostupan}-{1440,390}.png`, `docs/design/MOTION.md` §3.3, §4, §5, `docs/design/tokens.json`, `docs/design/data/real-data.json`; tekstovi pravila iz `docs/superpowers/plans/2026-12-04-tok-rules.md`.
 
-## Zahtjev za izmjenu ugovora
+## Zahtjev za izmjenu ugovora — prihvaćeno
 
-Orkestrator odlučuje prije pokretanja toka. Plan pretpostavlja da su oba prihvaćena; uz svaki stoji šta tok radi ako se odbije.
+Oba zahtjeva ovog toka orkestrator je prihvatio i upisao u Fazu A; Task 1 provjerava da su primijenjeni.
 
-1. **`AssessResponse.inputs: AssessRequest` (vlasnik: Faza A tip i `assess.json`, implementira `pvgis-assess`).** Ekran Procjena prikazuje tekst sa korisnikovim brojevima („…koliko potrošiš (5.000 kWh) i manji je od tvoje priključne snage (11 kW)") i dugme „Izmijeni podatke". Procjena otvorena linkom ili poslije osvježavanja dolazi iz `GET /api/assessments/{id}`, a odgovor nema unos. Kolona `assessments.inputs` već postoji (normalizovan oblik `AssessInputMapper::toArray` iz plana `pvgis-assess`). Minimalno: ključ `inputs` na vrhu odgovora (= `assessments.inputs`), u `assess.json` = `assess.request.json`. **Ako se odbije:** mijenja se samo `assessmentMeta()` (Task 4): `inputs = null`; tekst preporuke ide bez brojeva u zagradama, a „Izmijeni podatke" vraća samo nacrt iz `useAssessmentStore.draft`.
-2. **`ApiError.errors: Record<string, string[]>` (vlasnik: Faza A `lib/api.ts`).** Za 422 Laravel vraća `{ message, errors }`, a `ApiError` nosi samo `status` i `message`. Kad je potrošnja zadata iznosom računa, a tarife nijesu potvrđene, `POST /api/assess` vraća 422 na `consumption.value` (T1 iz plana `pvgis-assess`). UI tu poruku prikazuje ispod polja potrošnje i nudi unos u kWh, pa mora znati polje. Minimalno: `ApiError.errors` = `errors` iz tijela odgovora 422, inače `{}`. **Ako se odbije:** `submitAssessment` (Task 4) za 422 vraća `fieldErrors: {}`, a stranica (Task 6) poruku servera vezuje za potrošnju samo kad je poslat račun (`consumption.kind === 'bill_monthly_eur'`); inače ide u gornju poruku.
+1. **`AssessResponse.inputs: AssessRequest`** (= `assessments.inputs`; u `assess.json` = `assess.request.json`). Služi za tekst preporuke sa korisnikovim brojevima („…koliko potrošiš (5.000 kWh) i manji je od tvoje priključne snage (11 kW)") i za „Izmijeni podatke", i kad procjena stiže iz `GET /api/assessments/{id}`.
+2. **`ApiError.errors: Record<string, string[]>`** u `lib/api.ts` (= `errors` iz tijela odgovora 422, inače `{}`). UI po njemu zna da je 422 na `consumption.value` i poruku prikazuje ispod polja potrošnje.
 
-**Već u ugovoru (pinovi t151), plan ih samo koristi:**
+**Ostalo iz ugovora (pinovi t151), plan ih samo koristi:**
 - `AssessResponse.stale` i `AssessResponse.fetched_at` (ZIU-2 iz plana `pvgis-assess`); zastarjeli rezultat se prikazuje kao posljednji podatak sa datumom.
 - `GET /api/assessments/{assessment}` → `AssessResponse` (`api.assessments.show`, ZIU-5) za `/procjena/{id}` poslije osvježavanja.
 - `AssessRequest.emapa_building_id?: number | null` (ZIU-1, dizajn spec §6.2): mapa ga upisuje u `useAssessmentStore.draft` za eMapa zgradu; ovaj tok ga šalje u `POST /api/assess` (`RoofTarget.emapaId`).
@@ -47,10 +47,10 @@ Orkestrator odlučuje prije pokretanja toka. Plan pretpostavlja da su oba prihva
 | Tip / store | Polja koja plan koristi |
 |---|---|
 | `AssessRequest` | `building_id`, `emapa_building_id`, `polygon`, `roof_type`, `tilt_deg`, `aspect_deg`, `consumption {kind, value, values}`, `connection_kw`, `phases`, `has_discount`, `building_type`, `overrides {kwp, price_per_kwp, usable_factor, panel_wp_per_m2}` |
-| `AssessResponse` | `id`; `roof.{area_m2, usable_area_m2, max_kwp, aspect_deg, tilt_deg}` (`Sourced`), `roof.centroid`, `roof.in_montenegro`; `production.{kwp, kwh_year, kwh_month, specific_yield}`; `recommendation.{kwp, regime, pack_eligible, rules[{id, fired, title, explanation, basis}], warnings: string[]}`; `economics.{investment, savings_year, payback_years, co2_kg_year}`; `sources`; `fetched_at`, `stale`; uz Zahtjev 1 `inputs` |
+| `AssessResponse` | `id`; `roof.{area_m2, usable_area_m2, max_kwp, aspect_deg, tilt_deg}` (`Sourced`), `roof.centroid`, `roof.in_montenegro`; `production.{kwp, kwh_year, kwh_month, specific_yield}`; `recommendation.{kwp, regime, pack_eligible, rules[{id, fired, title, explanation, basis}], warnings: string[]}`; `economics.{investment, savings_year, payback_years, co2_kg_year}`; `sources`; `fetched_at`, `stale`, `inputs: AssessRequest` |
 | `BuildingAtResponse` | `source`, `geometry` (uvijek `Polygon`), `area_m2`, `height_m`, `num_floors`, `roof_shape`, `roof_code`, `parcel {parcel_no, cadastral_municipality, municipality}` (Overture: `null`), `building_id`, `emapa_id`, `sources` |
 | `ParametersResponse` | `parameters: ParameterItem[]`, `ParameterItem = { key, value: number \| null, unit, valid_from, valid_to, source: SourceInfo }` |
-| `ApiError` | `status`, `message`; uz Zahtjev 2 `errors: Record<string, string[]>` |
+| `ApiError` | `status`, `message`, `errors: Record<string, string[]>` |
 | `useMapStore` | `selection` (`{kind:'building', building}` \| `{kind:'drawn', polygon}` \| `null`), `aspectDeg` |
 | `useAssessmentStore` | `draft: Partial<AssessRequest>` (mapa upisuje `building_id`, `emapa_building_id`, `polygon`, `roof_type`, `aspect_deg`), `result: AssessResponse \| null`, `setDraft`, `setResult`, `reset` |
 
@@ -74,9 +74,9 @@ Orkestrator odlučuje prije pokretanja toka. Plan pretpostavlja da su oba prihva
 | `empty` | `Prvo izaberi krov` / `Klikni svoju zgradu na mapi ili nacrtaj krov, pa se vrati ovdje.` / dugme `Otvori mapu` |
 | `calculating` | `Računam procjenu…`; koraci `Površina i strana krova`, `Horizont terena (PVGIS)`, `Proizvodnja po mjesecima (PVGIS)`, `Pravila i isplativost`; ispod `Obično traje manje od 5 s.` |
 | `failure` | `unavailable`: `Procjena trenutno nije moguća` / `PVGIS ne odgovara, a za ovaj krov još nema sačuvanog rezultata. Ništa ne izmišljamo — pokušaj ponovo za nekoliko minuta.`; `throttled`: `Previše procjena za kratko vrijeme` / `Sačekaj minut pa pokušaj ponovo.`; `invalid`: `Provjeri unesene podatke` / poruka servera; `failed`: `Procjena nije stigla` / `Provjeri vezu sa internetom i pokušaj ponovo.`; dugme `Pokušaj ponovo` |
-| `result.header` | nadnaslov `Procjena · {datum} u {vrijeme}` (CSS `uppercase`); naslov `Procjena za tvoj krov`; podnaslov `Parcela {broj}, K.O. {ko} · ` (ako je poznata) + `{tip} krov, nagib {n}°, gleda na {strana}` (`ravan`/`jednovodni`/`dvovodni`; bez unosa `Nagib {n}°, gleda na {strana}`); dugme `Izmijeni podatke` |
+| `result.header` | nadnaslov `Procjena · {datum} u {vrijeme}` (CSS `uppercase`); naslov `Procjena za tvoj krov`; podnaslov `Parcela {broj}, K.O. {ko} · ` (ako je poznata) + `{tip} krov, nagib {n}°, gleda na {strana}` (`ravan`/`jednovodni`/`dvovodni`); dugme `Izmijeni podatke` |
 | `result.hero` | `Preporučena snaga sistema`; jedinica `kWp`; ispod `kWp je snaga panela na punom suncu.`; čipovi `net_metering` → `neto mjerenje`, `pojednostavljeni postupak`; `net_billing` → `neto obračun`, `redovni postupak`; `out_of_scope` → `van obima Voltisa` |
-| `result.heroText` | ograničenje: bez ograničenja `Ovoliki sistem godišnje proizvede otprilike koliko potrošiš{ (X kWh)}` + (R3 `false`) ` i manji je od tvoje priključne snage{ (Y kW)}` + `.`; R2 `true` → `Snaga je ograničena veličinom krova.`; R3 `true` → `Snaga je ograničena tvojom priključnom snagom{ (Y kW)}.`; `overrides.kwp` → `Ovo je snaga koju si sam izabrao.`; režim: `net_metering` → `Važi neto mjerenje: višak ide u mrežu i računa ti se, a obračun je jednom godišnje.`; `net_billing` → `explanation` pravila R5; `out_of_scope` → prvo upozorenje ili `Ovaj sistem je van obima Voltisa.` |
+| `result.heroText` | ograničenje: bez ograničenja `Ovoliki sistem godišnje proizvede otprilike koliko potrošiš{ (X kWh)}` + (R3 `false`) ` i manji je od tvoje priključne snage (Y kW)` + `.`; R2 `true` → `Snaga je ograničena veličinom krova.`; R3 `true` → `Snaga je ograničena tvojom priključnom snagom (Y kW).`; `overrides.kwp` → `Ovo je snaga koju si sam izabrao.`; režim: `net_metering` → `Važi neto mjerenje: višak ide u mrežu i računa ti se, a obračun je jednom godišnje.`; `net_billing` → `explanation` pravila R5; `out_of_scope` → prvo upozorenje ili `Ovaj sistem je van obima Voltisa.` |
 | `result.tiles` | `Godišnja proizvodnja` kWh / `{x} kWh po kWp panela`; `Investicija` € / `oko {x} €/kWp` (bez vrijednosti `čeka cijenu`); `Godišnja ušteda` € / `sa PDV-om` (bez vrijednosti `čeka potvrdu tarife`); `Rok povrata` `god.` / `investicija ÷ ušteda` (bez vrijednosti `zavisi od uštede`); `Ušteda CO₂` `kg/god.` / `faktor {x} kg po kWh` |
 | `result.chart` | `Proizvodnja po mjesecima` / `kWh · klimatski prosjek 2005–2023`; mjeseci `jan feb mar apr maj jun jul avg sep okt nov dec` (telefon `j f m a m j j a s o n d`); ispod, samo uz paket: `Ovih 12 vrijednosti ide i u CEDIS obrazac 153-DEV-001.` |
 | `result.rules` | `Zašto {kWp} kWp?` / `Aktivirana pravila ekspertnog sistema`; statusi `aktivirano`, `nije aktivirano`, `čeka parametar`; red osnova `Osnov · {basis}` (+ ` · čeka parametar` za `fired: null`); dugme `Prikaži svih {n} pravila` / `Prikaži manje`; upozorenja naslov `Upozorenja` |
@@ -102,7 +102,7 @@ Dodatno pokriveno u zadacima: ravan krov ne šalje azimut sa mape (Task 3), izbo
 
 - [ ] **Step 1:** `git merge-base --is-ancestor faza-a HEAD && git branch --show-current` → `stream/assess-ui`.
 - [ ] **Step 2:** `php artisan test --compact` → sve PASS ili SKIPPED; `npm run types:check && npm run test && npm run build` → prolaze.
-- [ ] **Step 3:** `sed -n '1,400p' resources/js/types/contracts.ts` — zapiši tačna imena polja tipova iz tabele „Pretpostavljena polja ugovora". `AssessResponse` ima `fetched_at` i `stale` (uz Zahtjev 1 i `inputs`); `AssessRequest` ima `emapa_building_id`; postoji `RoofStoreRequest` sa `assessment_id`; `ParametersResponse` je `{ parameters: ParameterItem[] }`; uz Zahtjev 2 `ApiError` ima `errors`. Svako odstupanje upiši na vrh svog radnog dnevnika i koristi imena iz `contracts.ts`.
+- [ ] **Step 3:** `sed -n '1,400p' resources/js/types/contracts.ts` — zapiši tačna imena polja tipova iz tabele „Pretpostavljena polja ugovora". `AssessResponse` ima `fetched_at`, `stale` i `inputs`; `AssessRequest` ima `emapa_building_id`; postoji `RoofStoreRequest` sa `assessment_id`; `ParametersResponse` je `{ parameters: ParameterItem[] }`; `ApiError` ima `errors`. Ako nešto od ovoga fali, idi na Step 8 (javi i stani). Svako odstupanje upiši na vrh svog radnog dnevnika i koristi imena iz `contracts.ts`.
 - [ ] **Step 4:** `ls resources/js/fixtures/ && grep -c '' resources/js/fixtures/{assess,assess.request,buildings-at.emapa,buildings-at.overture,parameters}.json` → svih pet postoji. `assess.json` sadrži `4994`, `1280.4`, `3900`, `4145` i 12 mjesečnih vrijednosti (`246` … `219`); `parameters.json` sadrži ključeve `price_per_kwp`, `default_tilt_sloped`, `usable_factor`, `panel_wp_per_m2`, `discount_rate_a`, `energy_price_vt` (ako fali neki, Task 4 test gradi `ParametersResponse` sam).
 - [ ] **Step 5:** `sed -n '1,200p' resources/js/stores/{map,assessment}.ts resources/js/lib/{api,format}.ts resources/js/components/source-badge.tsx` → postoje `useMapStore`, `useAssessmentStore`, `apiGet`, `apiPost`, `ApiError`, `formatNumber`, `formatDate`, `SourceBadge` sa potpisima iz Faze A Task 10. Zapiši kako `lib/api.ts` bira primjer u režimu `VITE_USE_FIXTURES`.
 - [ ] **Step 6:** `cat resources/js/pages/assess/{details,result}.tsx resources/js/app.tsx routes/web/pages.php` → ljušture postoje; zapiši kako stranica dobija layout i props (`result` dobija `assessment: string`) i da li `/procjena/{assessment}` koristi vezivanje modela. `ls resources/js/routes resources/js/routes/api` → postoje `map`, `assess.details`, `assess.result`, `pack`, `login`, `roofs.show`, `api.assess`, `api.parameters`, `api.roofs.store`, `api.assessments.show`.
@@ -219,7 +219,7 @@ it('draws a metric square as a square', () => {
   - `toAssessRequest(form: DetailsForm, target: RoofTarget): AssessRequest` — samo za formu bez grešaka; `emapa_building_id = target.emapaId`
   - `toDraft(form: DetailsForm, target: RoofTarget | null): Partial<AssessRequest>` — samo polja koja se mogu pročitati, uz `building_id`, `emapa_building_id`, `polygon`, `aspect_deg` krova
   - `session.ts`: `saveDetailsSession(state: { target: RoofTarget; form: DetailsForm | null }): void`, `loadDetailsSession(): { target: RoofTarget; form: DetailsForm | null } | null` (ključ `voltis-assess`, oblik `{ v: 1, target, form }`), `rememberAssessment(result: AssessResponse): void`, `recallAssessment(id: string): AssessResponse | null` (ključ `voltis-assess-result`, samo posljednja). Svako čitanje i pisanje u `try/catch`; neispravan JSON ili drugi `v` → `null`.
-  - `test-support/showcase.ts`: `showcaseTarget(): RoofTarget` (= `roofTargetFromMap` nad `@/fixtures/buildings-at.emapa.json`, azimut 54), `SHOWCASE_REQUEST: AssessRequest` (= `@/fixtures/assess.request.json` sa `emapa_building_id: 173393`, jer je showcase krov eMapa zgrada 173393; jednak zahtjevu iz Step 1), `SHOWCASE_RULES` (12 pravila: `fired` redom `[true, null, false, true, false, false, false, false, true, true, false, false]`; naslovi i objašnjenja R1–R4 i R10 sa ekrana `procjena-1440.png`, ostala `Pravilo Rn`), `showcaseAssessment(overrides?: DeepPartial<AssessResponse>): AssessResponse` (= `@/fixtures/assess.json` + `SHOWCASE_RULES` + `fetched_at: '2026-12-04T09:45:49Z'`, `stale: false`, `inputs: SHOWCASE_REQUEST`; `overrides` se spajaju rekurzivno, a nizovi se zamjenjuju; `DeepPartial<T>` je definisan u istom fajlu), `showcaseParameterIndex(): ParameterIndex` (izvori `param:price_per_kwp`, `param:usable_factor`, `param:panel_wp_per_m2`, `param:discount_rate_a` sa `needs_source: true`, `param:default_tilt_sloped`, `emapa`, `voltis`, `pvgis`, `rules` sa `false`; vrijednosti `default_tilt_sloped: 30`, `price_per_kwp: 1000`, `usable_factor`, `panel_wp_per_m2`, `energy_price_vt`, `energy_price_nt` = `null`). Tip `ParameterIndex` uvozi iz `lib/parameters.ts` (Task 4) — do tada ga definiši tamo kao tip bez funkcija.
+  - `test-support/showcase.ts`: `showcaseTarget(): RoofTarget` (= `roofTargetFromMap` nad `@/fixtures/buildings-at.emapa.json`, azimut 54), `SHOWCASE_REQUEST: AssessRequest` (= `@/fixtures/assess.request.json` sa `emapa_building_id: 173393`, jer je showcase krov eMapa zgrada 173393; jednak zahtjevu iz Step 1), `SHOWCASE_RULES` (12 pravila: `fired` redom `[true, null, false, true, false, false, false, false, true, true, false, false]`; naslovi i objašnjenja R1–R4 i R10 sa ekrana `procjena-1440.png`, ostala `Pravilo Rn`), `showcaseAssessment(overrides?: DeepPartial<AssessResponse>): AssessResponse` (= `@/fixtures/assess.json` (već nosi `fetched_at: '2026-12-04T09:45:49Z'`, `stale: false`, `inputs`) + `SHOWCASE_RULES` + `inputs: SHOWCASE_REQUEST`; `overrides` se spajaju rekurzivno, a nizovi se zamjenjuju; `DeepPartial<T>` je definisan u istom fajlu), `showcaseParameterIndex(): ParameterIndex` (izvori `param:price_per_kwp`, `param:usable_factor`, `param:panel_wp_per_m2`, `param:discount_rate_a` sa `needs_source: true`, `param:default_tilt_sloped`, `emapa`, `voltis`, `pvgis`, `rules` sa `false`; vrijednosti `default_tilt_sloped: 30`, `price_per_kwp: 1000`, `usable_factor`, `panel_wp_per_m2`, `energy_price_vt`, `energy_price_nt` = `null`). Tip `ParameterIndex` uvozi iz `lib/parameters.ts` (Task 4) — do tada ga definiši tamo kao tip bez funkcija.
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
@@ -365,9 +365,8 @@ it('survives blocked or corrupt storage', () => {
   - `type ParameterIndex = { sources: Record<string, SourceInfo>; values: Record<string, number | null> }`
   - `indexParameters(response: ParametersResponse): ParameterIndex` — za svaki `response.parameters[i]`: `sources['param:<key>'] = item.source`, `values[key] = item.value`
   - `useParameters(): { index: ParameterIndex; status: 'loading' | 'ready' | 'failed' }` — jedan `apiGet` po učitavanju stranice (promise keširan na nivou modula, `resetParametersCache()` za testove); greška → prazan indeks i `failed`
-  - `class AssessFailure extends Error { constructor(public kind: 'invalid' | 'throttled' | 'unavailable' | 'failed', message: string, public fieldErrors: Record<string, string> = {}) }` — `fieldErrors` = prva poruka po ključu iz `ApiError.errors` (Zahtjev 2)
+  - `class AssessFailure extends Error { constructor(public kind: 'invalid' | 'throttled' | 'unavailable' | 'failed', message: string, public fieldErrors: Record<string, string> = {}) }` — `fieldErrors` = prva poruka po ključu iz `ApiError.errors`
   - `submitAssessment(request: AssessRequest): Promise<AssessResponse>` — `apiPost`; uspjeh → `useAssessmentStore.getState().setResult(result)` i `rememberAssessment(result)`; `ApiError` 422 → `invalid` sa porukom servera i `fieldErrors`, 429 → `throttled`, 503 → `unavailable`, ostalo i greška mreže → `failed`
-  - `assessmentMeta(result: AssessResponse): { fetchedAt: string | null; stale: boolean; inputs: AssessRequest | null }`
   - `loadAssessment(id: string): Promise<AssessResponse | null>` — redom: `useAssessmentStore.result` sa istim `id`, `recallAssessment(id)`, `apiGet` na `api.assessments.show`; 404 → `null`; ostale greške → `AssessFailure('failed')`. Rezultat iz API-ja ide u store i sesiju.
   - `useAssessment(id: string): { status: 'loading' | 'ready' | 'not_found' | 'error'; assessment: AssessResponse | null; retry: () => void }`
 
@@ -418,9 +417,6 @@ it('keeps the field of a 422', async () => {
 });
 
 // assessment.test.ts
-it('reads meta from the response', () => {
-  expect(assessmentMeta(showcaseAssessment())).toEqual({ fetchedAt: '2026-12-04T09:45:49Z', stale: false, inputs: SHOWCASE_REQUEST });
-});
 it('loads from memory, then session, then the API', async () => {
   const a = showcaseAssessment();
   useAssessmentStore.getState().setResult(a);
@@ -565,7 +561,7 @@ Ponašanje stranice:
 1. Krov: `roofTargetFromMap(useMapStore selection, aspectDeg)`, inače `loadDetailsSession()?.target`, inače `roofTargetFromRequest(draft)` (povratak sa „Izmijeni podatke" bez mape i sesije). Nema krova → kartica `empty` sa dugmetom `Otvori mapu` (`map.url()`).
 2. Forma: `useReducer(detailsFormReducer, …)`; početno stanje: sačuvana forma iz sesije za isti krov (`sameRoof`) ili bez sesije `emptyDetailsForm(target, …)`, pa preko nje `formFromRequest(draft, …)` — `roof_type` koji je mapa upisala u nacrt ima prednost nad `suggestRoofType`. Sačuvana forma za drugi krov → `retarget` sa `roofType: draft.roof_type ?? null` (podaci domaćinstva ostaju, ostala polja nacrta se ne primjenjuju). Kad stignu parametri, `defaults` sa `index.values.default_tilt_sloped`.
 3. Svaka promjena: `setDraft(toDraft(form, target))` i `saveDetailsSession({ target, form })`.
-4. „Izračunaj procjenu": `validateDetailsForm`; ima grešaka → poruke ispod polja i fokus na prvo neispravno polje, bez zahtjeva. Inače `submitAssessment(toAssessRequest(form, target))`; dugme je onemogućeno dok zahtjev traje (dupli klik = jedan zahtjev); umjesto forme `CalculatingView`. Uspjeh → svi koraci završeni, pa `router.visit(assess.result.url(result.id))`. Greška → forma se vraća sa istim vrijednostima i `AssessAlert tone="error"` iznad forme sa tekstom iz `failure.<kind>` i dugmetom `Pokušaj ponovo` (isti zahtjev). Izuzetak je 422 sa `fieldErrors['consumption.value']` (račun bez potvrđenih tarifa, premala potrošnja, nula): poruka servera doslovno ide kao greška polja potrošnje (`errors.consumption`), fokus na to polje, bez gornje poruke; u režimu računa uz nju stoji `Unesi u kWh`. Greška servera nestaje pri prvoj izmjeni potrošnje (vrsta, iznos ili mjesec). Bez Zahtjeva 2 (`fieldErrors` prazan) poruka 422 ide u gornju poruku `failure.invalid`.
+4. „Izračunaj procjenu": `validateDetailsForm`; ima grešaka → poruke ispod polja i fokus na prvo neispravno polje, bez zahtjeva. Inače `submitAssessment(toAssessRequest(form, target))`; dugme je onemogućeno dok zahtjev traje (dupli klik = jedan zahtjev); umjesto forme `CalculatingView`. Uspjeh → svi koraci završeni, pa `router.visit(assess.result.url(result.id))`. Greška → forma se vraća sa istim vrijednostima i `AssessAlert tone="error"` iznad forme sa tekstom iz `failure.<kind>` i dugmetom `Pokušaj ponovo` (isti zahtjev). Izuzetak je 422 sa `fieldErrors['consumption.value']` (račun bez potvrđenih tarifa, premala potrošnja, nula): poruka servera doslovno ide kao greška polja potrošnje (`errors.consumption`), fokus na to polje, bez gornje poruke; u režimu računa uz nju stoji `Unesi u kWh`. Greška servera nestaje pri prvoj izmjeni potrošnje (vrsta, iznos ili mjesec). Ostali 422 idu u gornju poruku `failure.invalid` sa porukom servera.
 5. `tariffsPending = index.values.energy_price_vt == null || index.values.energy_price_nt == null`.
 6. Podnaslov stranice po `details.subtitle`; `CalculatingView` dobija `Parcela {broj}, {opština}` ili isti podnaslov. `<Head title="Detalji krova" />`.
 7. Raspored: desktop dvije kolone (forma 708 px; desno ljepljiva kolona 380 px: `RoofSummary`, dugme `Izračunaj procjenu` `bg-sun-500` puna širina, napomena); telefon jedna kolona, `RoofSummary` i dugme ispod forme (`detalji-krova-390.png`).
@@ -693,15 +689,15 @@ it('advances the calculating steps over time', () => {
   - `ruleStatus(rule: RuleRow): 'fired' | 'not_fired' | 'pending'` (`true` / `false` / `null`)
   - `rulesForDisplay(rules: RuleRow[], expanded: boolean): RuleRow[]` — prošireno: sva, redom; skraćeno: R1, R2, R3 uvijek, ostala sa `fired !== false`, osim R9 koje se prikazuje samo kad je `false` (tada blokira paket; kad je `true`, isto kaže R10); redosljed kao u ulazu
   - `regimeChips(regime: AssessResponse['recommendation']['regime']): string[]`
-  - `heroSummary(result: AssessResponse, inputs: AssessRequest | null): string` — po `result.heroText`; `(X kWh)` samo kad je `inputs.consumption.kind === 'kwh_year'`, `(Y kW)` kad postoji `inputs`
+  - `heroSummary(result: AssessResponse): string` — po `result.heroText`, brojevi iz `result.inputs`; `(X kWh)` samo kad je `inputs.consumption.kind === 'kwh_year'`
   - `type StatTile = { key: 'production' | 'investment' | 'savings' | 'payback' | 'co2'; label: string; value: number | null; decimals: number; unit: string; caption: string; src: string; pending: boolean }`
   - `buildStatTiles(result: AssessResponse): StatTile[]` — 5 pločica redom iz `result.tiles`; `pending = value === null`; cijena po kWp = `investment / production.kwp`; faktor CO₂ = `co2 / kwh_year` (2 decimale)
   - `monthlyBars(kwhMonth: number[]): { month: string; short: string; kwh: number }[]`
   - `packAction(result: AssessResponse): 'offer' | 'shared' | 'none'` — `pack_eligible && in_montenegro` → `offer`; inače R12 `fired === true` → `shared`; inače `none`
-  - `describeRoof(result: AssessResponse, inputs: AssessRequest | null, target: RoofTarget | null): string` — podnaslov `result.header`
+  - `describeRoof(result: AssessResponse, target: RoofTarget | null): string` — podnaslov `result.header`; tip krova iz `result.inputs.roof_type`; bez parcele prvo slovo veliko
   - `useReducedMotionPreference(): boolean` (`lib/motion.ts`) — `useReducedMotion() ?? false` iz `motion`; sve komponente toka pitaju samo ovaj hook (testovi ga mockuju)
   - `CountUp({ value, decimals, durationMs }: { value: number; decimals: number; durationMs: number })` — vizuelno skriven konačan tekst (`formatNumber`) + `aria-hidden` animirani prikaz (`animate` iz `motion`, `--ease-out`); uz reduced motion odmah konačan
-  - `RecommendationHero({ result, inputs })`, `StatTiles({ result })`, `MonthlyChart({ result })`, `RulesList({ result })`, `WarningsList({ warnings }: { warnings: string[] })`
+  - `RecommendationHero({ result })`, `StatTiles({ result })`, `MonthlyChart({ result })`, `RulesList({ result })`, `WarningsList({ warnings }: { warnings: string[] })`
 
 Izgled po `procjena-1440.png` / `-390.png`, kretanje po `MOTION.md` §3.3:
 - **Hero:** tamna kartica `bg-ink-950`, `rounded-xl`; lijevo nadnaslov (`font-mono`, uppercase), broj `CountUp` 800 ms (`font-display`, 72 px desktop / 56 px telefon), `kWp` u `sun-400`, `SourceMark` za `production.kwp.src`, napomena; desno čipovi (prvi `bg-sun-500 text-ink-950`, ostali `bg-ink-800 text-white`) i `heroSummary`. Stanja „bez preporučene snage" nema: premala potrošnja dolazi kao 422 na `consumption.value` (Task 6).
@@ -732,12 +728,13 @@ it('shows the design rules collapsed and all twelve expanded', () => {
   expect([true, false, null].map((fired) => ruleStatus({ ...SHOWCASE_RULES[0], fired }))).toEqual(['fired', 'not_fired', 'pending']);
 });
 it('writes the hero text like the design', () => {
-  expect(heroSummary(a, SHOWCASE_REQUEST)).toBe('Ovoliki sistem godišnje proizvede otprilike koliko potrošiš (5.000 kWh) i manji je od tvoje priključne snage (11 kW). Važi neto mjerenje: višak ide u mrežu i računa ti se, a obračun je jednom godišnje.');
-  expect(heroSummary(a, null)).toBe('Ovoliki sistem godišnje proizvede otprilike koliko potrošiš i manji je od tvoje priključne snage. Važi neto mjerenje: višak ide u mrežu i računa ti se, a obračun je jednom godišnje.');
+  expect(heroSummary(a)).toBe('Ovoliki sistem godišnje proizvede otprilike koliko potrošiš (5.000 kWh) i manji je od tvoje priključne snage (11 kW). Važi neto mjerenje: višak ide u mrežu i računa ti se, a obračun je jednom godišnje.');
+  const bill = showcaseAssessment({ inputs: { consumption: { kind: 'bill_monthly_eur', value: 50, values: null } } });
+  expect(heroSummary(bill)).toBe('Ovoliki sistem godišnje proizvede otprilike koliko potrošiš i manji je od tvoje priključne snage (11 kW). Važi neto mjerenje: višak ide u mrežu i računa ti se, a obračun je jednom godišnje.');
   const limited = showcaseAssessment({ recommendation: { rules: SHOWCASE_RULES.map((r) => (r.id === 'R3' ? { ...r, fired: true } : r)) } });
-  expect(heroSummary(limited, SHOWCASE_REQUEST)).toMatch(/^Snaga je ograničena tvojom priključnom snagom \(11 kW\)\. /);
+  expect(heroSummary(limited)).toMatch(/^Snaga je ograničena tvojom priključnom snagom \(11 kW\)\. /);
   const billing = showcaseAssessment({ recommendation: { regime: 'net_billing', rules: SHOWCASE_RULES.map((r) => (r.id === 'R5' ? { ...r, fired: true, explanation: 'Višak struje se obračunava po cijeni umanjenoj za 5 %; ide redovni postupak kod CEDIS-a.' } : r)) } });
-  expect(heroSummary(billing, SHOWCASE_REQUEST)).toMatch(/Višak struje se obračunava po cijeni umanjenoj za 5 %; ide redovni postupak kod CEDIS-a\.$/);
+  expect(heroSummary(billing)).toMatch(/Višak struje se obračunava po cijeni umanjenoj za 5 %; ide redovni postupak kod CEDIS-a\.$/);
 });
 it('maps regime chips, months and the pack action', () => {
   expect(regimeChips('net_metering')).toEqual(['neto mjerenje', 'pojednostavljeni postupak']);
@@ -749,8 +746,8 @@ it('maps regime chips, months and the pack action', () => {
   expect(packAction(shared)).toBe('shared');
 });
 it('describes the roof with parcel when the target matches', () => {
-  expect(describeRoof(a, SHOWCASE_REQUEST, showcaseTarget())).toBe(`Parcela 2090/144, K.O. ${showcaseTarget().parcel!.cadastralMunicipality} · dvovodni krov, nagib 30°, gleda na jugozapad`);
-  expect(describeRoof(a, null, null)).toBe('Nagib 30°, gleda na jugozapad');
+  expect(describeRoof(a, showcaseTarget())).toBe(`Parcela 2090/144, K.O. ${showcaseTarget().parcel!.cadastralMunicipality} · dvovodni krov, nagib 30°, gleda na jugozapad`);
+  expect(describeRoof(a, null)).toBe('Dvovodni krov, nagib 30°, gleda na jugozapad');
 });
 ```
 
@@ -805,19 +802,19 @@ Pločica je `<article>`, red pravila `<li>`, status pravila ima atribut `data-st
 - Test: `resources/js/pages/assess/result.test.tsx`
 
 **Interfaces:**
-- Consumes: Task 4 (`useAssessment`, `assessmentMeta`, `submitAssessment`, `AssessFailure`), Task 3 (`loadDetailsSession`, `sameRoof`, `roofTargetFromRequest`), Task 2 (`formatDateTime`), Task 7 (sve sekcije, `describeRoof`, `packAction`); `usePage().props.auth.user`; `apiPost`; `useAssessmentStore.setDraft`; Wayfinder `assess.details`, `assess.result`, `pack`, `login`, `roofs.show`, `map`, `api.roofs.store`.
+- Consumes: Task 4 (`useAssessment`, `submitAssessment`, `AssessFailure`), Task 3 (`loadDetailsSession`, `sameRoof`, `roofTargetFromRequest`), Task 2 (`formatDateTime`), Task 7 (sve sekcije, `describeRoof`, `packAction`); `usePage().props.auth.user`; `apiPost`; `useAssessmentStore.setDraft`; Wayfinder `assess.details`, `assess.result`, `pack`, `login`, `roofs.show`, `map`, `api.roofs.store`.
 - Produces:
-  - `AssessmentHeader({ result, meta, target, onEdit }: { result: AssessResponse; meta: ReturnType<typeof assessmentMeta>; target: RoofTarget | null; onEdit(): void })` — sličica `roof-thumb.jpg` (120 × 92, `rounded-lg`, `alt=""`), nadnaslov sa `formatDateTime(meta.fetchedAt)` (bez vremena → samo `Procjena`), naslov, `describeRoof`, dugme `Izmijeni podatke`
-  - `StaleBanner({ fetchedAt, onRetry }: { fetchedAt: string | null; onRetry: (() => void) | null })` — `AssessAlert tone="warning"`, tekst `result.stale`
+  - `AssessmentHeader({ result, target, onEdit }: { result: AssessResponse; target: RoofTarget | null; onEdit(): void })` — sličica `roof-thumb.jpg` (120 × 92, `rounded-lg`, `alt=""`), nadnaslov sa `formatDateTime(result.fetched_at)`, naslov, `describeRoof`, dugme `Izmijeni podatke`
+  - `StaleBanner({ fetchedAt, onRetry }: { fetchedAt: string; onRetry: () => void })` — `AssessAlert tone="warning"`, tekst `result.stale`
   - `NextSteps({ result, isLoggedIn }: { result: AssessResponse; isLoggedIn: boolean })` — kartica „Sačuvaj i prati": gost → `Link` na `login.url({ query: { assessment: result.id } })` (dalje — email, potvrda prijave, čuvanje krova i `/moj-krov` — vodi `auth-roofs`); prijavljen → `apiPost(api.roofs.store.url(), { assessment_id: result.id })` pa `router.visit(roofs.show.url(roof.id))` (dugme `Čuvam…` dok traje; greška → tekst `result.next.saveError`); kartica dokumentacije po `packAction`: `offer` → `Link` na `pack.url(result.id)`, `shared` → objašnjenje R12 bez dugmeta, `none` → nema kartice
   - stranica `assess/result` (default export)
   - `features/assess/index.ts` — javni API za tok `chat`: `submitAssessment`, `AssessFailure`, `roofTargetFromMap`, `toAssessRequest`, `emptyDetailsForm`, `parseLocaleNumber`, `rulesForDisplay`, `ruleStatus`, `buildStatTiles`, `RulesList`, `StatTiles`, `RecommendationHero`, `MonthlyChart` i tipovi `RoofTarget`, `DetailsForm`
 
 Ponašanje stranice:
 1. `useAssessment(props.assessment)`: `loading` → skelet kao u `CalculatingView` bez liste koraka; `not_found` → kartica `result.notFound` sa dugmetom `Nova procjena` (`map.url()`); `error` → `AssessAlert tone="error"` (`failure.failed`) sa `Pokušaj ponovo` = `retry`.
-2. `ready`: `AssessStepper current={3}`, `StaleBanner` kad `meta.stale` (retry = `submitAssessment(meta.inputs)` pa `router.visit(assess.result.url(novi.id))`; bez `inputs` → `onRetry = null`), `AssessmentHeader`, `RecommendationHero`, `WarningsList`, `StatTiles`, red sa `MonthlyChart` (7/12) i `RulesList` (5/12), `NextSteps`. Telefon: jedna kolona redom kao na `procjena-390.png`.
-3. Krov za podnaslov: `loadDetailsSession()?.target` kad odgovara `meta.inputs` (`sameRoof` sa `roofTargetFromRequest(meta.inputs)`), inače `null`.
-4. `Izmijeni podatke`: `setDraft(meta.inputs ?? useAssessmentStore.getState().draft)`, pa `router.visit(assess.details.url())`.
+2. `ready`: `AssessStepper current={3}`, `StaleBanner` kad `result.stale` (`fetchedAt = result.fetched_at`; retry = `submitAssessment(result.inputs)` pa `router.visit(assess.result.url(novi.id))`), `AssessmentHeader`, `RecommendationHero`, `WarningsList`, `StatTiles`, red sa `MonthlyChart` (7/12) i `RulesList` (5/12), `NextSteps`. Telefon: jedna kolona redom kao na `procjena-390.png`.
+3. Krov za podnaslov: `loadDetailsSession()?.target` kad odgovara `result.inputs` (`sameRoof` sa `roofTargetFromRequest(result.inputs)`), inače `null`.
+4. `Izmijeni podatke`: `setDraft(result.inputs)`, pa `router.visit(assess.details.url())`.
 5. `<Head title="Procjena za tvoj krov" />`.
 6. `roof-thumb.jpg`: isječak `docs/design/kadrovi/kadar-6-zelena-agenda-390.jpg` (kuća sa panelima, naš kadar), 240 × 184 px, JPEG ≤ 30 KB: `sips -c <visina> <širina> --cropOffset <y> <x> … && sips -Z 240 …`; uvoz kroz Vite (`import thumb from '../assets/roof-thumb.jpg'`).
 
@@ -899,4 +896,4 @@ it('goes back to the details with the inputs', () => {
 - [ ] **Step 5:** `npm run types:check`, `npm run test`, `npm run build` → prolaze; ako postoji skripta `check`, `npm run check` → bez nalaza u fajlovima toka.
 - [ ] **Step 6:** `git diff --name-only faza-a...HEAD` → samo `resources/js/pages/assess/**`, `resources/js/features/assess/**` i eventualni redovi iz Step 1.
 - [ ] **Step 7: Commit** (samo ako je Step 1 nešto promijenio) — `git commit -am "test(assess-ui): enable stream contract checks"`
-- [ ] **Step 8:** `hc send t151 "tok assess-ui: gotovo, stream/assess-ui, /procjena i /procjena/{id} po dizajnu (forma, učitavanje, 503/429, zastarjelo, pravila, grafikon, sljedeći koraci); javni API za chat u features/assess/index.ts; zahtjevi ugovora 1–2 (inputs, ApiError.errors): <primijenjeni/odbijeni>; vizuelna provjera: <urađena/Faza C>"`
+- [ ] **Step 8:** `hc send t151 "tok assess-ui: gotovo, stream/assess-ui, /procjena i /procjena/{id} po dizajnu (forma, učitavanje, 503/429, zastarjelo, pravila, grafikon, sljedeći koraci); javni API za chat u features/assess/index.ts; vizuelna provjera: <urađena/Faza C>"`
