@@ -45,7 +45,7 @@ Scena je zakačena preko cijelog ekrana; skrol pokreće priču. Kuća, krov i pa
 |---|---|---|
 | 1 | zora iznad Podgorice, kuća u polumraku, naslov „Koliko struje može dati tvoj krov?", dugmad „Procijeni krov na mapi" i „Pitaj Voltis asistenta" | kamera prati miš |
 | 2 | sunce izlazi i prelazi nebo, sjenke se kreću preko krova | – |
-| 3 | „Azimut je važniji od nagiba" | korisnik okreće krov i mijenja nagib; broj kWh/kWp prati PVGIS tabelu iz SPEC §6.1 (jug 30° 1.402, jugoistok 1.325, istok 1.123, sjever 767 kWh/kWp) |
+| 3 | „Na koju stranu gleda tvoj krov?" | korisnik okreće kuću; prikaz „koliko struje" se mijenja (jug najviše, sjever skoro upola manje), po PVGIS tabeli iz SPEC §6.1 |
 | 4 | paneli dolete na krov, energija teče u kuću i višak u mrežu (neto mjerenje) | hover na panel |
 | 5 | „Realno vrijeme": tri linije očekivano/izmjereno/stvarno se crtaju | stvarni podaci demo krova |
 | 6 | zelena agenda, CO₂, CEDIS papiri koji se „sami popune" | – |
@@ -55,6 +55,7 @@ Plutajuće dugme za chat je uvijek vidljivo. Bot je **vođen razgovor sa dugmić
 
 ## 5. Pravila koja se ne krše
 
+- **Jezik za obične ljude.** Na landingu nema stručnih izraza (azimut, nagib, kWh/kWp, neto mjerenje, kalibracija); u aplikaciji stručni pojam ostaje samo uz kratko objašnjenje običnim riječima.
 - **Jezik UI-ja:** crnogorski, latinica, ijekavica („sjutra", „mjesec", „cijena", „procjena"). Pravi tekst iz SPEC-a, bez lorem ipsum-a.
 - **Nema izmišljenih brojeva.** Koristi samo brojeve iz SPEC-a (npr. tabela §6.1) ili vidljivo označene primjere („primjer"). Na landingu nema uštede u eurima.
 - **Svaki broj ima izvor** (`SourceBadge`).

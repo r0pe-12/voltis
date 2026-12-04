@@ -369,13 +369,14 @@ Mapa se seli na `/mapa`. Landing je 3D priča na skrol: scena je zakačena preko
 |---|---|---|
 | 1 | zora iznad Podgorice, kuća, naslov „Koliko struje može dati tvoj krov?" | kamera prati miš; dugme za chat |
 | 2 | sunce prelazi nebo, sjenke se kreću preko krova | – |
-| 3 | „Azimut je važniji od nagiba" | korisnik okreće krov i mijenja nagib; broj kWh/kWp se mijenja po PVGIS tabeli iz SPEC §6.1 |
+| 3 | „Na koju stranu gleda tvoj krov?" | korisnik okreće kuću; prikaz „koliko struje" se mijenja (jug najviše, sjever skoro upola manje), po PVGIS tabeli iz SPEC §6.1 |
 | 4 | paneli dolete na krov, energija teče u kuću i višak u mrežu | hover na panel |
 | 5 | „Realno vrijeme": očekivano, izmjereno, stvarno | stvarni podaci demo krova (`GET /api/public/showcase`) |
 | 6 | zelena agenda, CO₂, CEDIS papiri | – |
 | 7 | kamera odleti iznad 3D Crne Gore, „Pronađi svoj krov" | vodi na `/mapa` |
 
 - **Chat:** plutajuće dugme je uvijek vidljivo i otvara `<ChatPanel variant="hero">`. Kad bot dođe do izbora zgrade, prelazi na `/mapa` i razgovor se nastavlja u `sidebar` panelu (isti `useChatStore`). Bot je vođen razgovor iz FR-22, ne slobodni AI chat.
+- **Jezik za obične ljude:** na landingu nema stručnih izraza (azimut, nagib, kWh/kWp, neto mjerenje, kalibracija). Piše se „strana krova", „koliko struje godišnje", „višak ide u mrežu i računa ti se". U aplikaciji gdje stručni pojam mora ostati (npr. izbor nagiba), uz njega stoji kratko objašnjenje običnim riječima.
 - **Brojevi:** svaki broj ima izvor (`<SourceBadge>`). Ušteda u eurima se ne prikazuje dok tarife imaju `needs_source=true`.
 - **`GET /api/public/showcase`** (tok `landing`): dnevni zbirovi očekivano/izmjereno za posljednjih 7 dana jednog demo krova (`VOLTIS_SHOWCASE_ROOF_ID` iz `.env`), bez ličnih podataka, keš 15 min, throttle. Dok `series` nije spojen, radi nad fixture-om.
 - **Performanse i pristupačnost:** 3D kod se učitava lijeno; `prefers-reduced-motion` daje statične kadrove; bez WebGL-a ili na slabom uređaju prikazuje se slika; tekst i dugmad rade bez 3D-a.
