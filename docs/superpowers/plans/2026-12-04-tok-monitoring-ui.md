@@ -44,6 +44,11 @@ Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 1
 - **Sažet CSV pregled:** prikazuju se svi redovi sa greškom ili izmjenom i prvi ostali redovi do ukupno 5, redom iz fajla; „… još N redova" otvara sve. Veličinu fajla provjerava server (422 sa porukom), UI je samo prikaže.
 - **Formatiranje datuma je lokalno u toku** (`features/monitoring/format.ts`): dizajn traži „4.12." i „3.12.2026." bez razmaka, a `lib/format.formatDate` Faze A daje `d. M. yyyy.`.
 
+## Dopuna orkestratora (4.12., poslije ispravki monitoring-api)
+
+- `daily.json` je odgovor za 2026-11-19 … 2026-12-05: 17 dana, `days[15]` je danas (Task 1 provjera očekuje `d.days.length` 17).
+- `forecast.json` ima i treći dan sa `null` poljima (primjer za ugovorni helper); API i dalje vraća 2 dana — prikaz koristi samo `days[0]` i `days[1]`.
+
 ## Global Constraints
 
 - Tok mijenja **samo** `resources/js/pages/monitoring/` i `resources/js/features/monitoring/`. Imena stranica `monitoring/index`, `monitoring/show`, `monitoring/production` se ne mijenjaju (kontrolni test Faze A ih traži). Testovi stoje u `resources/js/features/monitoring/` (nikad u `pages/`, da ih Inertia ne pokupi kao stranice).
@@ -94,7 +99,7 @@ grep -E "constructor\(" resources/js/lib/api.ts   # (status: number, message: st
 node -e '
 const j=(f)=>require("./resources/js/fixtures/"+f+".json");
 const f=j("forecast"),d=j("daily"),p=j("production-preview"),r=j("roof"),rs=j("roofs");
-console.log(f.days[0].day,f.days[0].hours.length,f.days[0].best_hours.start,d.days.length,d.days[12].measured_until,d.calibration.min_days.value,d.layers.actual.src,p.rows.length,p.summary.new,r.id,r.kwp.src,r.tilt_deg.src,r.aspect_deg.src,r.forecast_fetched_at,r.assessment.id,rs.roofs.length,rs.roofs[1].id,rs.roofs[1].kwh_year,rs.roofs[1].forecast_fetched_at)'
+console.log(f.days[0].day,f.days[0].hours.length,f.days[0].best_hours.start,d.days.length,d.days[15].measured_until,d.calibration.min_days.value,d.layers.actual.src,p.rows.length,p.summary.new,r.id,r.kwp.src,r.tilt_deg.src,r.aspect_deg.src,r.forecast_fetched_at,r.assessment.id,rs.roofs.length,rs.roofs[1].id,rs.roofs[1].kwh_year,rs.roofs[1].forecast_fetched_at)'
 # 2026-12-04 24 2026-12-04T10:00:00Z 14 2026-12-04T09:00:00Z 14 user 13 11 8 rules param:default_tilt_sloped voltis null 0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61 2 9 null 2026-12-04T09:25:00Z
 ```
 

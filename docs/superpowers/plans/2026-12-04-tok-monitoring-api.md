@@ -22,6 +22,11 @@ Pravila oblika: dani su lokalni `Y-m-d`; svaki trenutak je ISO-8601 u UTC (`toIs
 
 Vrijednosti primjera su stvarni ishod za showcase krov 4.12.2026. u 09:45:49Z (B5): nema stvarne proizvodnje ni kalibracije → `null`. Svaka vrijednost u `sources` je pun `SourceInfo` — tačno `Sources::info(<ključ>)` Faze A (`…` u primjerima ispod Faza A zamjenjuje stvarnim tekstom; `url`/`date` su `null` gdje ih `Sources` nema). `best_hours` je objekat stalnog oblika `{start, end, kwh}` ili `null` (po danu), **ne** rječnik sa dinamičkim ključevima.
 
+Pravilo helpera (odluka orkestratora 4.12.): **svaki element niza u odgovoru mora odgovarati obliku bar jednog elementa niza u primjeru**, a `null` u odgovoru prolazi samo gdje je u tom elementu `null`. Zato svaki niz čiji elementi mogu imati `null` polja ima i element sa tim poljima `null` (`null` u primjeru prima bilo šta):
+- `forecast.json` `days`: treći element je dan bez podataka (krov prije prvog preuzimanja, rupa u prognozi: `total_kwh.value`, `best_hours` i `hours[].kwh` su `null`). `ForecastReport` uvijek vraća samo danas i sjutra; treći element postoji samo zbog ovog pravila, a UI čita `days[0]` i `days[1]`.
+- `daily.json` `days`: primjer je odgovor na `?from=2026-11-19&to=2026-12-05` (17 dana), jer 2026-11-19 nema serija (`real-data.json` počinje 2026-11-20) pa je taj dan sav `null` — stvarni ishod, a pokriva i dane prije praćenja krova i rupe u oba sloja. Podrazumijevani raspon (14 dana) je podskup.
+- `production-preview.json` `rows`: vidi otvoreno pitanje ispod primjera.
+
 `forecast.json`:
 
 ```json
@@ -40,19 +45,25 @@ Vrijednosti primjera su stvarni ishod za showcase krov 4.12.2026. u 09:45:49Z (B
       "total_kwh": { "value": 10.72, "unit": "kWh", "src": "open-meteo-forecast" },
       "best_hours": { "start": "2026-12-05T10:00:00Z", "end": "2026-12-05T13:00:00Z", "kwh": 5.592 },
       "hours": [{ "start": "2026-12-04T23:00:00Z", "kwh": 0 }]
+    },
+    {
+      "day": "2026-12-06",
+      "total_kwh": { "value": null, "unit": "kWh", "src": "open-meteo-forecast" },
+      "best_hours": null,
+      "hours": [{ "start": "2026-12-05T23:00:00Z", "kwh": null }]
     }
   ],
   "sources": { "open-meteo-forecast": { "label": "…", "url": "…", "date": "…", "needs_source": false }, "voltis": { "label": "…", "url": null, "date": null, "needs_source": false } }
 }
 ```
 
-`hours` ima po 24 stavke: za 2026-12-04 stavke `hourly_today_tomorrow` sa `ts_local` od `2026-12-04 01:00` do `2026-12-05 00:00` (`start = ts_local − 1 h`, u UTC), za 2026-12-05 od `2026-12-05 01:00` do `2026-12-05 23:00` plus sat sa `start` `2026-12-05T22:00:00Z` (23–24 h lokalno) i `kwh 0` (noć; `real-data.json` ga nema).
+`hours` ima po 24 stavke: za 2026-12-04 stavke `hourly_today_tomorrow` sa `ts_local` od `2026-12-04 01:00` do `2026-12-05 00:00` (`start = ts_local − 1 h`, u UTC), za 2026-12-05 od `2026-12-05 01:00` do `2026-12-05 23:00` plus sat sa `start` `2026-12-05T22:00:00Z` (23–24 h lokalno) i `kwh 0` (noć; `real-data.json` ga nema). Treći dan (`2026-12-06`) ima tačno jednu stavku `hours`, kao gore.
 
-`daily.json` (14 dana, 2026-11-22 … 2026-12-05, iz `monitoring.daily`):
+`daily.json` (17 dana, 2026-11-19 … 2026-12-05: 2026-11-19 sav `null`, ostali iz `monitoring.daily`; `days[15]` je današnji dan u toku):
 
 ```json
 {
-  "from": "2026-11-22",
+  "from": "2026-11-19",
   "to": "2026-12-05",
   "refreshed_at": { "forecast": "2026-12-04T09:45:49Z", "satellite": "2026-12-04T09:45:49Z" },
   "layers": {
@@ -61,6 +72,8 @@ Vrijednosti primjera su stvarni ishod za showcase krov 4.12.2026. u 09:45:49Z (B
     "actual": { "unit": "kWh", "src": "user" }
   },
   "days": [
+    { "day": "2026-11-19", "expected_kwh": null, "measured_kwh": null, "actual_kwh": null, "in_progress": false, "measured_until": null },
+    { "day": "2026-11-20", "expected_kwh": 6.3, "measured_kwh": 11.52, "actual_kwh": null, "in_progress": false, "measured_until": null },
     { "day": "2026-11-22", "expected_kwh": 2.56, "measured_kwh": 3.94, "actual_kwh": null, "in_progress": false, "measured_until": null },
     { "day": "2026-12-04", "expected_kwh": 9.95, "measured_kwh": 1.69, "actual_kwh": null, "in_progress": true, "measured_until": "2026-12-04T09:00:00Z" },
     { "day": "2026-12-05", "expected_kwh": 10.72, "measured_kwh": null, "actual_kwh": null, "in_progress": false, "measured_until": null }
@@ -108,6 +121,8 @@ Vrijednosti primjera su stvarni ishod za showcase krov 4.12.2026. u 09:45:49Z (B
 }
 ```
 
+Otvoreno (pitanje orkestratoru 4.12.): redovi sa `line`/`input` `null` (ručni unos jednog dana) i `day` `null` (`invalid_date`) nemaju odgovarajući element u ovom primjeru. Dodatni red bi promijenio `summary` i testove toka `monitoring-ui` (`'11 novih · 1 izmjena · 1 greška'`, `visiblePreviewRows`, 13 redova), pa primjer ostaje 13 redova sa ekrana dok orkestrator ne odluči. Do tada se `expectMatchesContract(…, 'production-preview.json')` zove samo za CSV odgovore.
+
 Puni CSV primjera je tekst iz Task 6 (13 redova podataka i zaglavlje `date,kWh`, redovi spojeni sa `\n`). Faza A ga čuva kao `resources/js/fixtures/production.request.json` = `{"csv": "<taj tekst>"}` (bez `dry_run`, dakle pregled); i ugovorni test i `PreviewFixtures::designCsv()` (Task 6) čitaju ga odatle.
 
 TS tipovi u `resources/js/types/contracts.ts`:
@@ -148,8 +163,8 @@ type ProductionPreviewResponse = {
 
 - `tests/Feature/Foundation/ContainerTest.php`: provjera `NotImplemented` je dataset sa po jednim redom po interfejsu i komentarom `// tok: <ime>`; ovaj tok u Task 8 briše svoj red (`Calibrator`) — jedina dozvoljena izmjena tog fajla (README pravilo 6), uz skidanje `->skip('tok: monitoring-api')` sa ugovornih testova.
 - Iz plana `series`: `hourly_series.ts` je **kraj** sata u UTC; `kwh_expected` prošlog sata je posljednja prognoza data prije tog sata; sat bez kWh (pv-engine pao) ima vrijeme upisano, a `kwh_*` `null`.
-- **B6 (pregled 4.12.):** pripremu stanja za ugovorne testove `api.roofs.forecast|daily|production` piše Faza A Task 9 Step 3 (`travelTo('2026-12-04T09:45:49Z')`, `ParametersSeeder`, showcase krov vlasnika, `actingAs`, satni redovi preko `Tests\Support\ShowcaseSeries::seed`, tijelo POST-a iz `production.request.json`). Ovaj tok ugovorne testove ne mijenja — samo skida `skip` (Task 8). Da bi odgovor prošao primjer, priprema mora dati: krov sa `forecast_fetched_at` i `satellite_fetched_at` (u primjerima su stringovi); potpun lokalni dan 2026-12-04 u `kwh_expected` (24 sata, bar jedan > 0 → `days.0.total_kwh.value` i `days.0.best_hours` nijesu `null`); potpun lokalni dan 2026-11-22 u `kwh_expected` i `kwh_measured` (`days.0` dnevnog pregleda ima brojeve); CSV čiji je prvi red ispravan (`rows.0.line` je broj). Task 1 Step 6 to provjerava.
-- **B5:** `expectMatchesContract` — `null` u primjeru dozvoljava bilo šta; `null` u odgovoru prolazi samo gdje je u primjeru `null`; rječnici sa dinamičkim ključevima (`sources`) porede samo oblik vrijednosti; prazan niz u odgovoru prolazi; `int`/`float` su isti tip.
+- **B6 (pregled 4.12.):** pripremu stanja za ugovorne testove `api.roofs.forecast|daily|production` piše Faza A Task 9 Step 3 (`travelTo('2026-12-04T09:45:49Z')`, `ParametersSeeder`, showcase krov vlasnika, `actingAs`, satni redovi preko `Tests\Support\ShowcaseSeries::seed`, tijelo POST-a iz `production.request.json`). Ovaj tok ugovorne testove ne mijenja — samo skida `skip` (Task 8). Da bi odgovor prošao primjer, priprema mora dati: krov sa `forecast_fetched_at` i `satellite_fetched_at` (`refreshed_at` je objekat, ne niz, a u primjerima su stringovi) i POST sa CSV-om iz `production.request.json` (redovi tog CSV-a su redovi primjera). Dani prognoze i dnevnog pregleda prolaze bez obzira na potpunost, jer primjeri imaju element sa svim `null` poljima. Task 1 Step 6 to provjerava.
+- **B5 + pravilo nizova:** `expectMatchesContract` — `null` u primjeru dozvoljava bilo šta; `null` u odgovoru prolazi samo gdje je u primjeru `null`; rječnici sa dinamičkim ključevima (`sources`) porede samo oblik vrijednosti; prazan niz u odgovoru prolazi; **svaki element niza u odgovoru mora odgovarati bar jednom elementu niza u primjeru**; `int`/`float` su isti tip. Primjeri ZIU-1 zato imaju element sa `null` poljima (vidi „Pravilo helpera").
 - **B1:** `fixtures.test.ts` provjerava primjere sa `satisfies Widen<T>`, pa literal unije (`source`, `status`, `error`) ostaju u tipovima ZIU-1.
 - **M1:** `Calibration` ima `$primaryKey = 'roof_id'`, `$incrementing = false`, `$timestamps = false` i `$fillable` (sve kolone); `HourlySeries` `CREATED_AT = null`; `ActualProduction` `UPDATED_AT = null`.
 - **M24:** rute `api.roofs.forecast|daily|production` su u `routes/api/monitoring.php` (Faza A Task 9, „fajl rute"); taj fajl pripada ovom toku.
@@ -208,9 +223,9 @@ type ProductionPreviewResponse = {
 - [ ] **Step 1: Grana, tag i baze** — `git branch --show-current && git merge-base --is-ancestor faza-a HEAD && echo faza-a-ok && grep DB_DATABASE .env .env.testing` → `stream/monitoring-api`, `faza-a-ok`, `voltis_monitoring-api` / `voltis_monitoring-api_testing` (ime baze kako ga je orkestrator napravio).
 - [ ] **Step 2: Ugovori, modeli i rute** — `cat app/Contracts/Calibrator.php app/Services/Monitoring/RatioCalibrator.php app/Jobs/RecalibrateRoofs.php app/Models/Calibration.php routes/api/monitoring.php && grep -n "CREATED_AT\|UPDATED_AT" app/Models/HourlySeries.php app/Models/ActualProduction.php && php artisan route:list --path=api/roofs` → potpisi, svojstva modela i rute kao u Interfaces. Razlika → `hc send t151 "tok monitoring-api: ugovor se razlikuje od plana: <razlika>"` i stani.
 - [ ] **Step 3: Parametri kalibracije** — `grep -n "calibration_" database/seeders/ParametersSeeder.php` → četiri ključa sa vrijednostima 14, 30, 0.6, 1.1.
-- [ ] **Step 4: Prihvaćene izmjene su u Fazi A** — `resources/js/fixtures/{forecast,daily,production-preview}.json` imaju ključeve iz ZIU-1 na svim nivoima, a `sources` u njima pune `SourceInfo` vrijednosti (nijedna `{}`); `production.request.json` ima `csv` jednak tekstu iz Task 6 (`php -r 'echo json_decode(file_get_contents("resources/js/fixtures/production.request.json"), true)["csv"];'` → zaglavlje + 13 redova, osmi fizički red `2026-11-27,`); `types/contracts.ts` ima `ForecastResponse`, `DailyResponse`, `ProductionPreviewResponse` i `ProductionRequest`, a `RecalibrateRoofs::handle` ima tijelo iz ZIU-2. Razlika → `hc send t151 "tok monitoring-api: Faza A se razlikuje od ZIU-<n>: <razlika>"` i čekaj odgovor prije Task 3.
+- [ ] **Step 4: Prihvaćene izmjene su u Fazi A** — `resources/js/fixtures/{forecast,daily,production-preview}.json` imaju ključeve iz ZIU-1 na svim nivoima, a `sources` u njima pune `SourceInfo` vrijednosti (nijedna `{}`); `forecast.json` ima 3 dana (treći sa `null` poljima), `daily.json` 17 dana od 2026-11-19 (prvi sav `null`, `days[15]` = 2026-12-04 u toku); `production.request.json` ima `csv` jednak tekstu iz Task 6 (`php -r 'echo json_decode(file_get_contents("resources/js/fixtures/production.request.json"), true)["csv"];'` → zaglavlje + 13 redova, osmi fizički red `2026-11-27,`); `types/contracts.ts` ima `ForecastResponse`, `DailyResponse`, `ProductionPreviewResponse` i `ProductionRequest`, a `RecalibrateRoofs::handle` ima tijelo iz ZIU-2. Razlika → `hc send t151 "tok monitoring-api: Faza A se razlikuje od ZIU-<n>: <razlika>"` i čekaj odgovor prije Task 3.
 - [ ] **Step 5: Testovi Faze A prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` → sve PASS ili SKIPPED (skip samo `tok: …`).
-- [ ] **Step 6: Zapiši stanje za Task 8 i provjeri pripremu (B6)** — `grep -rn "tok: monitoring-api" tests` → `skip`-ovi ugovornih testova u `tests/Feature/Contract/` i red `Calibrator` u dataset-u `ContainerTest.php`. Zatim pročitaj ta tri testa i `tests/Support/ShowcaseSeries.php`: priprema mora pokriti četiri uslova iz Odluka orkestratora (B6) — `*_fetched_at` na krovu, potpun 2026-12-04 u `kwh_expected`, potpun 2026-11-22 u oba sloja, CSV iz `production.request.json`. Fali nešto → `hc send t151 "tok monitoring-api: priprema ugovornog testa <ruta> ne daje <uslov>; odgovor tada ima null gdje primjer nema"` i nastavi sa Task 2 (odgovor se čeka do Task 8).
+- [ ] **Step 6: Zapiši stanje za Task 8 i provjeri pripremu (B6)** — `grep -rn "tok: monitoring-api" tests` → `skip`-ovi ugovornih testova u `tests/Feature/Contract/` i red `Calibrator` u dataset-u `ContainerTest.php`. Zatim pročitaj ta tri testa i `tests/Support/ShowcaseSeries.php`: priprema mora pokriti dva uslova iz Odluka orkestratora (B6) — `forecast_fetched_at` i `satellite_fetched_at` na krovu, CSV iz `production.request.json`. Fali nešto → `hc send t151 "tok monitoring-api: priprema ugovornog testa <ruta> ne daje <uslov>; odgovor tada ima null gdje primjer nema"` i nastavi sa Task 2 (odgovor se čeka do Task 8).
 
 ---
 
@@ -318,7 +333,7 @@ type ProductionPreviewResponse = {
   - `it('returns today and tomorrow from the real forecast')` — `seedRealForecast` → 200; `days.0.day` `2026-12-04`; `days.0.hours` 24 stavke, `days.0.hours.0.start` `2026-12-03T23:00:00Z`, `days.0.hours.11.kwh` 1.75; `days.0.total_kwh` = `{value: 9.95, unit: 'kWh', src: 'open-meteo-forecast'}`; `days.0.best_hours` = `{start: '2026-12-04T10:00:00Z', end: '2026-12-04T13:00:00Z', kwh: 5.321}`; `days.1.total_kwh.value` 10.72, `days.1.best_hours.start` `2026-12-05T10:00:00Z`, `days.1.best_hours.kwh` 5.592; `calibration_k.value` `null`; `refreshed_at.forecast` `2026-12-04T09:45:49Z`; `sources` ima ključeve `open-meteo-forecast` i `voltis`; `expectMatchesContract($response, 'forecast.json')`.
   - `it('corrects the forecast with the roof factor')` — red `calibrations` (`k 0.92`, `window_days 21`, `deviation_before_pct 9.1`, `deviation_after_pct 2.4`, `computed_at` 2026-12-04T02:00Z) → `calibration_k.value` 0.92, `days.0.hours.11.kwh` 1.61, `days.0.total_kwh.value` 9.15, `days.1.total_kwh.value` 9.86, `days.0.best_hours.kwh` 4.895.
   - `it('leaves the total empty for an incomplete day')` — `seedRealForecast` pa obriši red `ts 2026-12-05T23:00:00Z` → `days.1.hours` 23 stavke, `days.1.total_kwh.value` `null`, `days.1.best_hours.start` `2026-12-05T10:00:00Z`.
-  - `it('keeps an hour without expected kwh as a gap')` — `kwh_expected = null` za `ts 2026-12-04T12:00:00Z` (sat 12–13 h lokalno) → `days.0.hours.12.kwh` `null`, `days.0.total_kwh.value` `null`, `days.0.best_hours` `{start: '2026-12-04T08:00:00Z', end: '2026-12-04T11:00:00Z', kwh: 4.155}`.
+  - `it('keeps an hour without expected kwh as a gap')` — `kwh_expected = null` za `ts 2026-12-04T12:00:00Z` (sat 12–13 h lokalno) → `days.0.hours.12.kwh` `null`, `days.0.total_kwh.value` `null`, `days.0.best_hours` `{start: '2026-12-04T08:00:00Z', end: '2026-12-04T11:00:00Z', kwh: 4.155}`; `expectMatchesContract($response, 'forecast.json')` prolazi (dan sa rupom odgovara trećem elementu primjera).
   - `it('answers with empty days before the first fetch')` — bez redova, `*_fetched_at` `null` → 200; dva dana, `hours` `[]`, `total_kwh.value` `null`, `best_hours` `null`, `refreshed_at.forecast` `null`.
   - `it('hides the roof from anyone but its owner')` — `actingAs(User::factory()->create())` → 404; bez prijave → 401; `getJson('/api/roofs/abc/forecast')` kao vlasnik → 404.
 
@@ -346,12 +361,12 @@ type ProductionPreviewResponse = {
 - [ ] **Step 1: Napiši testove koji padaju** (`beforeEach` kao u `ForecastTest`; zahtjev `getJson(route('api.roofs.daily', ['roof' => $roof->id] + $query))`)
   - `it('returns fourteen local days ending tomorrow by default')` — `seedRealDaily` → 200; `from` `2026-11-22`, `to` `2026-12-05`; `days` 14 stavki; `days.0` = `{day: '2026-11-22', expected_kwh: 2.56, measured_kwh: 3.94, actual_kwh: null, in_progress: false, measured_until: null}`; `days.11` expected 10.84, measured 11.8; `days.12` = `{day: '2026-12-04', expected_kwh: 9.95, measured_kwh: 1.69, in_progress: true, measured_until: '2026-12-04T09:00:00Z'}`; `days.13` expected 10.72, measured `null`; `layers.expected.src` `open-meteo-forecast`, `layers.measured.src` `open-meteo-satellite`, `layers.actual.src` `user`; `expectMatchesContract($response, 'daily.json')`.
   - `it('shows actual production next to the model')` — `seedRealDaily` + `actual($id, '2026-12-02', 11.1)` → `days.10.actual_kwh` 11.1.
-  - `it('leaves a past day with missing satellite hours empty')` — `seedRealDaily`, pa `kwh_measured = null` za `ts` 2026-11-25T00:00Z … 03:00Z → dan `2026-11-25`: `measured_kwh` `null`, `expected_kwh` 2.71.
+  - `it('leaves a past day with missing satellite hours empty')` — `seedRealDaily`, pa `kwh_measured = null` za `ts` 2026-11-25T00:00Z … 03:00Z → dan `2026-11-25`: `measured_kwh` `null`, `expected_kwh` 2.71; `expectMatchesContract($response, 'daily.json')` prolazi.
   - `it('honours an explicit range')` — `from=2026-12-01&to=2026-12-02` → 2 dana.
   - `it('rejects a bad range', function (array $query, string $field) {…})->with([[['from' => '2026-12-05', 'to' => '2026-11-22'], 'to'], [['from' => '04.12.2026'], 'from'], [['from' => '2025-01-01', 'to' => '2026-12-05'], 'to']])` → 422, `assertJsonValidationErrors([$field])`.
   - `it('summarises a missing calibration')` — bez podataka → `calibration` = `{k: {value: null, src: 'voltis'}, window_days: null, usable_days: 0, computed_at: null}`; `min_days.value` 14, `max_days.value` 30, `k_min.value` 0.6, `k_max.value` 1.1, `k_max.src` `param:calibration_k_max`; `sources` ima ključ `param:calibration_min_days`.
   - `it('summarises a stored calibration')` — red `calibrations` kao u `ForecastTest` + `calibrationDays($id, '2026-11-29', 3, 10.0, 9.2)` → `calibration.k.value` 0.92, `deviation_before_pct.value` 9.1, `deviation_after_pct.value` 2.4, `window_days` 21, `usable_days` 3, `computed_at` `2026-12-04T02:00:00Z`.
-  - `it('counts entries before tracking as shown but not usable')` — `actual($id, '2026-11-10', 9.0)` bez serija → `?from=2026-11-10&to=2026-11-10`: `days.0.actual_kwh` 9.0, `expected_kwh` `null`; `calibration.usable_days` 0.
+  - `it('counts entries before tracking as shown but not usable')` — `actual($id, '2026-11-10', 9.0)` bez serija → `?from=2026-11-10&to=2026-11-10`: `days.0.actual_kwh` 9.0, `expected_kwh` `null`; `calibration.usable_days` 0; `expectMatchesContract($response, 'daily.json')` prolazi (dan bez serija odgovara 2026-11-19 iz primjera).
   - `it('hides the roof from anyone but its owner')` — tuđi krov → 404; bez prijave → 401.
 
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Monitoring/DailyTest.php`
@@ -452,7 +467,7 @@ date,kWh
 
 - [ ] **Step 1: Ugovorni testovi toka (README pravilo 6)** — skini `->skip('tok: monitoring-api')` sa testova iz Task 1 Step 6 i obriši red `Calibrator` (`// tok: monitoring-api`) iz dataset-a `NotImplemented` u `ContainerTest.php`; ništa drugo. `php artisan test --compact tests/Feature/Contract tests/Feature/Foundation/ContainerTest.php` → PASS. Pripremu tih testova piše Faza A (B6); tok je ne mijenja. Ako test pada:
   - zbog oblika odgovora (ključ, tip) → greška ovog toka: ispravi kod u `app/…/Monitoring/` i ponovi;
-  - zbog pripreme (npr. `null` u odgovoru jer krov nema `*_fetched_at` ili dan nije potpun — uslovi iz Odluka orkestratora, B6) → `hc send t151 "tok monitoring-api: ugovorni test <ime> pada zbog pripreme: <šta fali>"` i čekaj odgovor; test ne diraj.
+  - zbog pripreme (npr. `refreshed_at.forecast` `null` jer krov nema `*_fetched_at` — uslovi iz Odluka orkestratora, B6) → `hc send t151 "tok monitoring-api: ugovorni test <ime> pada zbog pripreme: <šta fali>"` i čekaj odgovor; test ne diraj.
 - [ ] **Step 2: Stvarne serije (ako je `series` spojen)** — `git log main --merges --oneline | grep series` → ako postoji, `git merge main`, pa:
 
 ```bash

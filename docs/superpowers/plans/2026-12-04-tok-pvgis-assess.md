@@ -10,14 +10,14 @@
 
 **Spec:** `docs/SPEC.md` §5 (PVGIS red), §5.1, §5.2, §6.1, §6.2, §6.3, §7, §8, §10, §11 (`RefreshAssessments`), §13 (paket), §15 (NFR-2, NFR-3, NFR-7), §16; `docs/superpowers/specs/2026-12-04-voltis-design.md` §1 t. 2, §4, §5.3, §6.1, §6.2 (centralni ugovor), §6.4 (`voltis:validate`), §10, §11. Ugovori: plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md`, Task 3–9. Servisi koje tok spaja: `2026-12-04-tok-roof-geometry.md`, `2026-12-04-tok-rules.md`, `2026-12-04-tok-economics.md`. Podaci: `docs/design/data/real-data.json` (krov 2090/144) i `tests/Fixtures/sources/{pvgis_roof,pvgis_horizon}.json`. Ekrani: `docs/design/export/procjena-1440.png` i `stanje-izvor-nedostupan-1440.png`.
 
-## Zahtjev za izmjenu ugovora
+## Zahtjev za izmjenu ugovora — riješeno (4.12.)
 
-Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan ih izvršava bez uslova, a Task 1 Step 4 provjerava da su u kodu.
+Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan ih izvršava bez uslova, a Task 1 Step 3–4 provjerava da su u kodu.
 
-1. **eMapa zgrada u zahtjevu procjene — prihvaćeno (pin orkestratora 4.12.).** `AssessRequest` i `AssessInput` imaju opciono `emapa_building_id` (`?int $emapaBuildingId = null`, iz klika na eMapa zgradu). Tok iz keširanog reda `buildings_emapa` uzima obris, katastarsku površinu, visinu `h` i parcelu i ne zove eMapu. Koraci ovog plana se zato izvršavaju bez uslova.
-2. **`stale` i `fetched_at` u odgovoru procjene — prihvaćeno.** U `assess.json` i u TS `AssessResponse` dodaju se ključevi na vrhu: `"stale": false` (`boolean`) i `"fetched_at": "2026-12-04T09:45:49Z"` (`string`, ISO 8601 UTC).
+1. **eMapa zgrada u zahtjevu procjene.** `AssessRequest` i `AssessInput` imaju `emapa_building_id`. U `AssessInput` je to drugo polje, `?int $emapaBuildingId`, **bez** podrazumijevane vrijednosti (Faza A Task 7). `polygon` je dozvoljen uz `emapa_building_id`, a zabranjen samo uz `building_id`, jer mapa, assess-ui i chat za eMapa zgradu šalju oba. Tada je obris iz zahtjeva, a katastarska površina, visina `h` i parcela iz keširanog reda `buildings_emapa`. Bez `polygon` i obris je iz tog reda. Tok ne zove eMapu.
+2. **`stale` i `fetched_at` u odgovoru procjene.** Ključevi na vrhu: `"stale"` (`boolean`) i `"fetched_at"` (`string`, ISO 8601 UTC sa `Z`).
    *Zašto:* dizajn spec §10 i NFR-3 traže da se, kad PVGIS ne odgovori, vrati sačuvan rezultat „sa `stale: true` i `fetched_at`". To prikazuje ekran `stanje-izvor-nedostupan`.
-3. **Oblik `pack.json` — prihvaćeno, ovo je ugovor** (dijele ga ovaj tok i `cedis-pack`):
+3. **Oblik `pack.json` — ovo je ugovor** (dijele ga ovaj tok i `cedis-pack`):
 
    ```json
    {
@@ -37,21 +37,158 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
      "kwh_month": { "value": [246, 273, 409, 468, 533, 569, 620, 578, 460, 374, 244, 219], "unit": "kWh", "src": "pvgis" },
      "cedis_decision_days": { "value": 30, "unit": "days", "src": "param:cedis_decision_days" },
      "assessed_at": "2026-12-04T09:45:49Z",
-     "sources": { "emapa": { "label": "…", "url": "…", "date": "…", "needs_source": false } }
+     "sources": {
+       "user": { "label": "…", "url": null, "date": null, "needs_source": false },
+       "emapa": { "label": "…", "url": "…", "date": "…", "needs_source": false }
+     }
    }
    ```
 
-   Stalni tekst obrasca ostaje u frontendu `cedis-pack`, jer nije podatak procjene: „sunce", „g) fotonaponski sa invertorom", „paralelan rad sa mrežom", „0,4 kV" i podnožje 153-DEV. Polje bez podatka ima `{"value": null, "src": "user"}` i popunjava ga korisnik u pregledaču.
-4. **`AssessmentService::refreshStale(): int` — prihvaćeno.** Interfejs dobija ovu metodu, a tijelo `RefreshAssessments::handle` postaje `$service->refreshStale();`.
-   *Zašto:* posao sedmično obnavlja procjene starije od 30 dana (SPEC §11), a ugovor ima samo `assess()`, pa tijelo posla „samo poziva servis" nema šta da pozove.
-5. **`GET /api/assessments/{assessment}` — prihvaćeno** (ime `api.assessments.show`, kontroler `Api\Assessment\ShowAssessmentController`, bez middleware-a, primjer `assess.json`, tok `pvgis-assess`).
-   *Zašto:* stranice `/procjena/{assessment}` i `/dokumentacija/{assessment}` dobijaju samo id. Poslije osvježavanja stranice inače nema puta do rezultata.
-6. **Procjena bez preporučene snage — odluka: `id` ostaje `string`, a `assessments.kwp > 0`.** Procjena se uvijek upisuje (dizajn spec §6.3). Iznos računa koji se još ne može pretvoriti u kWh daje 422 na `consumption.value` sa T1. Za potrošnju premalu za sistem (rules R3 vraća `kwp = null`, npr. 50 kWh/god) odluka ne kaže ništa posebno. Plan zato i tu vraća 422 na `consumption.value`, sa T5 (tekst upozorenja R3 iz toka rules), i ništa ne upisuje.
+   Stalni tekst obrasca ostaje u frontendu `cedis-pack`, jer nije podatak procjene: „sunce", „g) fotogeni sa invertorom", „paralelan rad sa mrežom", „0,4 kV" i podnožje 153-DEV. Polje bez podatka ima `{"value": null, "src": "user"}` i popunjava ga korisnik u pregledaču. Vrijednosti unosa u `sources` Faza A uzima iz `Sources::collect` (`"…"` ovdje samo čuva mjesto); prvi unos ima `url: null` i `date: null`, pa ugovorni helper prima oba oblika.
+4. **`AssessmentService::refreshStale(): int`.** Interfejs ima ovu metodu, a tijelo `RefreshAssessments::handle` je `$service->refreshStale();`.
+   *Zašto:* posao sedmično obnavlja procjene starije od 30 dana (SPEC §11).
+5. **`GET /api/assessments/{assessment}`** (ime `api.assessments.show`, bez middleware-a, primjer `assess.json`). Rutu i prazan kontroler `Api\Assessment\ShowAssessmentController` pravi Faza A; tok popunjava tijelo kontrolera.
+   *Zašto:* stranice `/procjena/{assessment}` i `/dokumentacija/{assessment}` dobijaju samo id.
+6. **Procjena bez preporučene snage.** `id` je uvijek `string` (uuid), `assessments.kwp > 0`, a procjena se uvijek upisuje (dizajn spec §6.3). Dizajn spec §6.3 propisuje i oba odbijanja: 422 na `consumption.value` sa T1 kad se iznos računa još ne može pretvoriti u kWh, i 422 sa T5 (tekst upozorenja R3) kad je potrošnja premala za sistem (rules R3 vraća `kwp = null`, npr. 50 kWh/god). U oba slučaja ništa se ne upisuje.
 
-## Dopuna orkestratora (4.12.)
+## Odluke orkestratora po pregledu planova (4.12.)
 
 - `ConsumptionConverter::toAnnualKwh` prima i `connectionKw` (iz `AssessInput::$connectionKw`).
-- `AssessResponse` (i `GET /api/assessments/{id}`) nosi i polje `inputs` = tačno tijelo `AssessRequest` (isto što i `assessments.inputs`); primjer `assess.json` u Fazi A ga ima, pa ugovorni test to provjerava.
+- **`inputs` u odgovoru.** `AssessResponse` (POST i `GET /api/assessments/{id}`) nosi `inputs` = tačno tijelo `AssessRequest` (isto što i `assessments.inputs`). Vraća ga `AssessmentPresenter::present()`.
+- **`assess.request.json` je zakucan u Fazi A:** `building_id: null`, `emapa_building_id: 173393`, `polygon` = `roof.outline_lonlat` iz `real-data.json` (7 decimala), `roof_type: "gable"`, `tilt_deg: null` i `aspect_deg: null` (korisnik ih nije dirao), `consumption: {kind: "kwh_year", value: 5000, values: null}`, `connection_kw: 11`, `phases: 3`, `has_discount: false`, `building_type: "house"`, sva četiri `overrides` `null`.
+- **`src: user` samo za ono što je korisnik poslao.** Frontend šalje `aspect_deg` samo kad je korisnik okrenuo strelicu, a `tilt_deg` samo kad ga je dirnuo. Bez njih strana krova dolazi iz Overture `roof_direction` (`overture`) ili iz obrisa (`voltis`), a nagib iz PVGIS optimuma za ravan krov (`pvgis`) ili iz `default_tilt_sloped` (`param:default_tilt_sloped`).
+- **Istočna i zapadna varijanta (SPEC §7 R6).** `recommendation.variants` je lista `{side: 'istok' | 'zapad', aspect_deg: number, kwh_year: Sourced<number>}`, prazna kad R6 ne važi. Računa je ovaj tok: `kwh_year = round(kwp × specific_yield × orientation_yield_east_30 ÷ orientation_yield_south_30)`, odnosno sa `_west_30` za zapad. Lista se čuva u `rules_fired.variants`.
+- **Van Crne Gore cijeli `economics` je `null`**, i u odgovoru i u koloni, uključujući `breakdown`. Voltis računa po crnogorskim propisima i cijenama (R4), pa za taj krov nema investicije, uštede ni CO₂. Kalkulatori uštede i CO₂ se tada ne zovu.
+- **Oblici JSON kolona i primjer `assess.json` su ugovor ovog plana** (sekcija ispod). Faza A ih koristi u `AssessmentFactory::showcase()`, u seed-u i u `resources/js/fixtures/assess.json`.
+- **Ugovorni testovi.** Pripremu za `api.assess`, `api.assessments.show` i `api.assessments.pack` propisuje i piše Faza A Task 9. Tok samo skida `skip`.
+- **Ugovorni helper** `expectMatchesContract` (Faza A, globalna funkcija u `tests/Pest.php` → `Tests\Support\Contract::assertMatches`):
+  - ključevi i tipovi se porede rekurzivno, a `int` i `float` su isti tip;
+  - `null` u primjeru dozvoljava bilo šta, a `null` u odgovoru prolazi samo gdje je i u primjeru `null`;
+  - rječnici sa dinamičkim ključevima (`sources`) porede samo oblik vrijednosti;
+  - prazan niz u odgovoru prolazi, a svaki element nepraznog niza mora odgovarati obliku bar jednog elementa niza u primjeru.
+
+## Ugovor: primjer `assess.json` i oblici JSON kolona
+
+Primjer je stvaran ishod ugovornog zahtjeva `assess.request.json` (krov 2090/144, eMapa zgrada 173393, pripremu propisuje Faza A Task 9). Strana krova je 55 (orijentisani omotač, tok roof-geometry), a nagib je podrazumijevani za kosi krov. Proizvodnja je iz `tests/Fixtures/sources/pvgis_roof.json`. `usable_factor` i `panel_wp_per_m2` nemaju vrijednost, pa su `usable_area_m2` i `max_kwp` `null`. Tarife čekaju potvrdu, pa su ušteda i povrat `null`. Tekstovi pravila su iz plana `rules` (Task 3–5). Ako se tamo razlikuju, važi plan `rules`, jer ugovorni test provjerava samo oblik.
+
+```json
+{
+  "id": "9b1c7c1e-3f0a-4c1e-9a52-2f1d0c8e7a10",
+  "inputs": {
+    "building_id": null,
+    "emapa_building_id": 173393,
+    "polygon": { "type": "Polygon", "coordinates": [[[19.2772361, 42.4323531], [19.2773565, 42.4322291], [19.2772613, 42.4321798], [19.2772139, 42.43223], [19.2771435, 42.4323044], [19.2772361, 42.4323531]]] },
+    "roof_type": "gable",
+    "tilt_deg": null,
+    "aspect_deg": null,
+    "consumption": { "kind": "kwh_year", "value": 5000, "values": null },
+    "connection_kw": 11,
+    "phases": 3,
+    "has_discount": false,
+    "building_type": "house",
+    "overrides": { "kwp": null, "price_per_kwp": null, "usable_factor": null, "panel_wp_per_m2": null }
+  },
+  "roof": {
+    "area_m2": { "value": 159.93, "unit": "m²", "src": "emapa" },
+    "usable_area_m2": { "value": null, "unit": "m²", "src": "param:usable_factor" },
+    "max_kwp": { "value": null, "unit": "kWp", "src": "param:panel_wp_per_m2" },
+    "aspect_deg": { "value": 55, "src": "voltis" },
+    "tilt_deg": { "value": 30, "src": "param:default_tilt_sloped" },
+    "centroid": [42.43226, 19.27724],
+    "in_montenegro": true
+  },
+  "horizon": {
+    "terrain": [3.8, 4.1, 2.8, 3.1, 4.5, 5.0, 4.6, 5.3, 5.3, 5.0, 4.9, 3.2, 3.1, 2.9, 2.4, 1.1, 1.1, 1.1, 1.1, 1.8, 1.5, 1.1, 1.2, 1.2, 1.5, 1.9, 1.9, 1.9, 2.3, 2.0, 2.3, 1.6, 1.9, 2.3, 3.1, 3.5],
+    "buildings": null,
+    "combined": [3.8, 4.1, 2.8, 3.1, 4.5, 5.0, 4.6, 5.3, 5.3, 5.0, 4.9, 3.2, 3.1, 2.9, 2.4, 1.1, 1.1, 1.1, 1.1, 1.8, 1.5, 1.1, 1.2, 1.2, 1.5, 1.9, 1.9, 1.9, 2.3, 2.0, 2.3, 1.6, 1.9, 2.3, 3.1, 3.5]
+  },
+  "production": {
+    "kwp": { "value": 3.9, "src": "rules" },
+    "kwh_year": { "value": 4994, "unit": "kWh", "src": "pvgis" },
+    "kwh_month": { "value": [246, 273, 409, 468, 533, 569, 620, 578, 460, 374, 244, 219], "unit": "kWh", "src": "pvgis" },
+    "specific_yield": { "value": 1280.4, "unit": "kWh/kWp", "src": "pvgis" }
+  },
+  "recommendation": {
+    "kwp": 3.9,
+    "regime": "net_metering",
+    "pack_eligible": true,
+    "rules": [
+      { "id": "R1", "fired": true, "title": "Snaga prati godišnju potrošnju", "explanation": "5.000 kWh ÷ 1.280 kWh po kWp ≈ 3,9 kWp.", "basis": "naše zaključivanje iz čl. 68" },
+      { "id": "R2", "fired": null, "title": "Krov ograničava snagu", "explanation": "Još ne možemo provjeriti: najveća snaga krova zavisi od dva parametra koja tim nije potvrdio.", "basis": "geometrija" },
+      { "id": "R3", "fired": false, "title": "Priključna snaga ograničava", "explanation": "Ne važi: 3,9 kW je manje od priključne snage (11 kW).", "basis": "Zakon o OIE čl. 62 st. 1" },
+      { "id": "R4", "fired": true, "title": "Do 16 kW: neto mjerenje", "explanation": "Pojednostavljeni postupak; CEDIS odlučuje u roku od 30 dana.", "basis": "čl. 62, 64, 66, 68" },
+      { "id": "R5", "fired": false, "title": "Od 16 do 50 kW: neto obračun", "explanation": "Ne važi: 3,9 kW je do 16 kW.", "basis": "čl. 69" },
+      { "id": "R6", "fired": false, "title": "Strana krova je nepovoljna", "explanation": "Ne važi: voda gleda 55° od juga (do 90°).", "basis": "naše pravilo" },
+      { "id": "R7", "fired": false, "title": "Zajednički kupac-proizvođač", "explanation": "Ne važi: objekat nije stambena zgrada sa više stanova.", "basis": "čl. 71" },
+      { "id": "R8", "fired": false, "title": "Popust na struju", "explanation": "Ne važi: nemaš popust na struju.", "basis": "EPCG popusti" },
+      { "id": "R9", "fired": true, "title": "Snaga u granicama priključka", "explanation": "3,9 kW ne prelazi priključnu snagu (11 kW).", "basis": "čl. 62 st. 1" },
+      { "id": "R10", "fired": true, "title": "Možeš dobiti paket dokumenata", "explanation": "Snaga je do 16 kW i objekat je u Crnoj Gori.", "basis": "čl. 62 st. 4; 153-DEV t. 2" },
+      { "id": "R11", "fired": false, "title": "Monofazni priključak", "explanation": "Ne važi: priključak je trofazni.", "basis": "čl. 62 st. 4" },
+      { "id": "R12", "fired": false, "title": "Zajedničko djelovanje u zgradi", "explanation": "Ne važi: objekat nije stambena zgrada sa više stanova.", "basis": "Pravilnik 3.6.2026, čl. 9, 20–22" }
+    ],
+    "warnings": [],
+    "variants": []
+  },
+  "economics": {
+    "investment": { "value": 3900, "unit": "EUR", "src": "param:price_per_kwp" },
+    "savings_year": { "value": null, "unit": "EUR", "src": "voltis" },
+    "payback_years": { "value": null, "unit": "years", "src": "voltis" },
+    "co2_kg_year": { "value": 4145, "unit": "kg", "src": "param:emission_factor_ifi" },
+    "breakdown": {
+      "regime": "net_metering",
+      "status": "awaiting_tariffs",
+      "valid_on": "2027-01-03",
+      "unconfirmed": ["energy_price_vt", "energy_price_nt", "network_fee_vt", "network_fee_nt", "network_losses_fee", "oie_fee", "oie_free_kwh_month", "vat_rate"],
+      "nt_share": 0.142857,
+      "kwh": { "production": 4994, "consumption": 5000, "self_covered": 4994, "surplus": 0 },
+      "items": { "energy": null, "network_fee": null, "network_losses_fee": null, "oie_fee": null, "surplus_energy": null, "discount": null, "vat": null },
+      "discount": { "applied": false, "key": null, "rate": null },
+      "months": [
+        { "month": 1, "kwh": 246, "savings": null }, { "month": 2, "kwh": 273, "savings": null },
+        { "month": 3, "kwh": 409, "savings": null }, { "month": 4, "kwh": 468, "savings": null },
+        { "month": 5, "kwh": 533, "savings": null }, { "month": 6, "kwh": 569, "savings": null },
+        { "month": 7, "kwh": 620, "savings": null }, { "month": 8, "kwh": 578, "savings": null },
+        { "month": 9, "kwh": 460, "savings": null }, { "month": 10, "kwh": 374, "savings": null },
+        { "month": 11, "kwh": 244, "savings": null }, { "month": 12, "kwh": 219, "savings": null }
+      ]
+    }
+  },
+  "sources": {
+    "param:usable_factor": { "label": "…", "url": null, "date": null, "needs_source": true },
+    "pvgis": { "label": "…", "url": "…", "date": "2026-12-04", "needs_source": false }
+  },
+  "stale": false,
+  "fetched_at": "2026-12-04T09:45:49Z"
+}
+```
+
+`sources` u fixture-u Faza A puni izlazom `Sources::collect` nad svim ključevima ovog ishoda: `emapa`, `param:cedis_decision_days`, `param:default_tilt_sloped`, `param:emission_factor_ifi`, `param:energy_price_nt`, `param:energy_price_vt`, `param:network_fee_nt`, `param:network_fee_vt`, `param:network_losses_fee`, `param:nt_share_sunday`, `param:oie_fee`, `param:oie_free_kwh_month`, `param:panel_wp_per_m2`, `param:price_per_kwp`, `param:prosumer_max_kw`, `param:simplified_max_kw`, `param:usable_factor`, `param:vat_rate`, `pvgis`, `rules`, `voltis`. Prvi unos ostaje onaj sa `url: null` i `date: null`. `sources.pvgis.date` je datum iz `fetched_at`.
+
+Oblici kolona tabele `assessments` (isti ishod; `AssessmentFactory::showcase()` i seed upisuju tačno ovo):
+
+- **`roof_geometry`** = blok `roof` iz primjera i još tri ključa. `roof_height_m` je cijeli `null` kad visina nije poznata. `aspect_method` je `RoofAnalysis::$aspectSource`. `horizon_source_keys` je `HorizonResult::$sourceKeys`:
+
+  ```json
+  {
+    "area_m2": { "value": 159.93, "unit": "m²", "src": "emapa" },
+    "usable_area_m2": { "value": null, "unit": "m²", "src": "param:usable_factor" },
+    "max_kwp": { "value": null, "unit": "kWp", "src": "param:panel_wp_per_m2" },
+    "aspect_deg": { "value": 55, "src": "voltis" },
+    "tilt_deg": { "value": 30, "src": "param:default_tilt_sloped" },
+    "centroid": [42.43226, 19.27724],
+    "in_montenegro": true,
+    "roof_height_m": { "value": 12, "unit": "m", "src": "emapa" },
+    "aspect_method": "oriented_envelope",
+    "horizon_source_keys": ["pvgis"]
+  }
+  ```
+
+- **`rules_fired`** = tačno blok `recommendation` iz primjera: `{kwp, regime, pack_eligible, rules: [{id, fired, title, explanation, basis}] (12, R1…R12), warnings: list<string>, variants: list<{side, aspect_deg, kwh_year}>}`.
+- **`economics`** = blok `economics` iz primjera i još `source_keys` (`Economics::$sourceKeys`, redom kako ih vrati kalkulator). Za krov van Crne Gore kolona je `NULL`:
+
+  ```json
+  "source_keys": ["param:price_per_kwp", "param:simplified_max_kw", "param:prosumer_max_kw", "param:cedis_decision_days", "param:nt_share_sunday", "param:energy_price_vt", "param:energy_price_nt", "param:network_fee_vt", "param:network_fee_nt", "param:network_losses_fee", "param:oie_fee", "param:oie_free_kwh_month", "param:vat_rate", "voltis"]
+  ```
 
 ## Global Constraints
 
@@ -62,9 +199,12 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
 - Konvencije (dizajn spec §4): aspect 0 = jug, −90 = istok, 90 = zapad, ±180 = sjever. PVGIS `aspect` koristi istu konvenciju. Horizont je 36 vrijednosti od sjevera u smjeru kazaljke, a isto tako ga prima PVGIS `userhorizon` (SPEC §5.1). Koordinate u PVGIS upitima i ključevima keša su `sprintf('%.6f')`. Vrijeme je UTC.
 - PVGIS se zove samo sa servera, sa keširanjem i najviše 2 ponovna pokušaja (dizajn spec §10, NFR-7). Nijedan test ne izlazi na mrežu (`Http::preventStrayRequests()`). Jedini mrežni koraci su jednokratna snimanja fixture-a u Task 2 i Task 10, van Pest-a.
 - Zaokruživanje: `area_m2` na 2 decimale (eMapa vrijednost ide kakva jeste), `usable_area_m2` i `max_kwp` na 1 decimalu (`max_kwp` se računa iz nezaokružene iskoristive površine), `specific_yield` na 1 decimalu, `kwh_year` i svaki `kwh_month` na cijeli kWh (kao `real-data.json`: 4.994). U testovima su brojevi iz JSON-a `float` (`4994.0`).
-- Kolone `assessments.{lat, lng, tilt_deg, aspect_deg, kwp, kwh_year, specific_yield}` i `roofs.{tilt_deg, aspect_deg}` su `real` (float4), a model Faze A nema float cast. Ko ih čita iz baze (presenteri, `voltis:validate`) radi `round((float) $v, n)` sa brojem decimala iz pravila iznad (lat/lng 6, uglovi 1, `kwp` 1). Tako u JSON-u nema stringa ni ostatka float4 (`1280.4000244`).
-- Pinovi Faze A za tabelu `assessments`: `inputs` je tačno tijelo `AssessRequest` (isti ključevi kao `resources/js/fixtures/assess.request.json`, ništa više); `horizon` je tačno `{terrain: 36, buildings: 36|null, combined: 36}`; `kwp > 0`. Ključevi izvora horizonta (`HorizonResult::$sourceKeys`) zato idu u `roof_geometry.horizon_source_keys`. Procjena se uvijek upisuje, a `id` je uvijek uuid; kad nema preporučene snage, zahtjev dobija 422 (T5). `auth-roofs` pravi krov iz `inputs`, `horizon.combined`, `kwp`, `tilt_deg` i `aspect_deg`.
-- eMapa se iz ovog toka ne zove. Sve o eMapa zgradi dolazi iz keširanog reda `buildings_emapa` po `emapa_building_id`: obris, `area_m2`, `height_m` (= `h`) i parcela. `roof_code` se ne koristi u računu, jer `roof_type` stiže u zahtjevu (UI ga predlaže iz `roof_code`). Susjedi za horizont od zgrada su samo iz baze (FR-17, roof-geometry).
+- Kolone `assessments.{lat, lng}` su `double`, a `assessments.{tilt_deg, aspect_deg, kwp, kwh_year, specific_yield}` i `roofs.{tilt_deg, aspect_deg}` su `real` (float4). Model Faze A nema float cast. Ko ih čita iz baze (presenteri, `voltis:validate`) radi `round((float) $v, n)` sa brojem decimala iz pravila iznad (lat/lng 6, uglovi 1, `kwp` 1). Tako u JSON-u nema stringa ni ostatka float4 (`1280.4000244`).
+- Pinovi Faze A za tabelu `assessments`: `inputs` je tačno tijelo `AssessRequest` (isti ključevi kao `resources/js/fixtures/assess.request.json`, ništa više); `horizon` je tačno `{terrain: 36, buildings: 36|null, combined: 36}`; `kwp > 0`. Oblici `roof_geometry`, `rules_fired` i `economics` su oni iz sekcije „Ugovor" gore; ključevi izvora horizonta (`HorizonResult::$sourceKeys`) zato idu u `roof_geometry.horizon_source_keys`. Procjena se uvijek upisuje, a `id` je uvijek uuid; kad nema preporučene snage, zahtjev dobija 422 (T5). `auth-roofs` pravi krov iz `inputs`, `horizon.combined`, `kwp`, `tilt_deg` i `aspect_deg`.
+- eMapa se iz ovog toka ne zove. Sve o eMapa zgradi dolazi iz keširanog reda `buildings_emapa` po `emapa_building_id`: `area_m2`, `height_m` (= `h`), parcela i obris kad zahtjev nema `polygon`. `roof_code` se ne koristi u računu, jer `roof_type` stiže u zahtjevu (UI ga predlaže iz `roof_code`). Susjedi za horizont od zgrada su samo iz baze (FR-17, roof-geometry).
+- `src: user` dobija samo vrijednost koju je korisnik poslao (`tilt_deg`, `aspect_deg`, `overrides.*`, nacrtan obris bez eMapa zgrade). Vrijednost koju je Voltis izveo nosi izvor iz kojeg je izvedena.
+- Pravila (`RuleInput::$maxRoofKwp`) dobijaju nezaokruženu najveću snagu krova ili `null`, nikad 0: rules za `maxRoofKwp <= 0` baca `InvalidArgumentException`. Zaokružena vrijednost ide samo u prikaz (`roof.max_kwp`).
+- Van Crne Gore (`in_montenegro === false`) `economics` je `null` u koloni i u odgovoru. `SavingsCalculator` i `Co2Calculator` se tada ne zovu.
 - CO₂ je jedna vrijednost: `Co2Result::$ifi` sa faktorom `emission_factor_ifi` (odluka tima). `gridLow` i `gridHigh` se ne prikazuju.
 - Svaki broj u odgovoru je `Sourced` (`App\Support\Sourced::of`). Odgovor nosi `sources` iz `App\Support\Sources::collect(...)` nad svim korišćenim ključevima. `sources.pvgis.date` je datum `fetched_at` te procjene.
 - Privatnost (SPEC §13, §14): server ne prima i ne vraća ime, JMB, adresu stanovanja ni telefon. Paket sadrži samo tehnička polja.
@@ -84,6 +224,8 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
 3. **Neispravan nacrtan obris** (dvije tačke, kolinearne tačke, lat > 90, previše tačaka). Očekuje se 422 na `polygon` sa T3, nikad 500 i nikad pogrešna površina. „Leptir" se popravlja (to radi roof-geometry). → Task 4, Task 6.
 4. **Nema preporučene snage** (potrošnja 50 kWh/god → rules `kwp = null`). Očekuje se 422 na `consumption.value` sa T5, bez reda u bazi i bez nula u proizvodnji. Izabrana snaga iznad priključka ostaje, ali je `pack_eligible = false`. → Task 5, Task 6.
 5. **Neispravan ili nepostojeći UUID** u `/api/assessments/{assessment}/pack` daje 404, nikad 500 (Postgres ne prima `not-a-uuid` kao `uuid`). → Task 7.
+6. **eMapa zgrada sa obrisom u zahtjevu** (`emapa_building_id` + `polygon`, tačno `assess.request.json`): 200, a ne 422. Obris je iz zahtjeva, površina i visina iz `buildings_emapa`, a `inputs` u odgovoru je tačno tijelo zahtjeva. Nijedan `src` nije `user` kad korisnik nije dirao nagib ni stranu krova. → Task 3, Task 4, Task 6.
+7. **Krov van Crne Gore**: `economics` je `null` (nikakva ušteda u `breakdown`), `regime` je `out_of_scope`, a snaga i proizvodnja ostaju. → Task 5, Task 6.
 
 ## Struktura fajlova
 
@@ -93,12 +235,13 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
 | `app/Services/Assessment/AssessInputData.php` | `AssessInput` ↔ normalizovan niz (zahtjev, kolona `inputs`, ključ za „posljednji rezultat") |
 | `app/Services/Assessment/RoofSubject.php`, `RoofSubjectResolver.php` | od `building_id` / `emapa_building_id` / `polygon` do obrisa, izvora, površine iz katastra, visine i ključa isključenja |
 | `app/Services/Assessment/AssessedRoof.php`, `RoofAssessor.php` | geometrija, azimut, nagib, horizont, iskoristiva površina, maks. snaga — blok `roof` |
-| `app/Services/Assessment/PvgisAssessmentService.php` | `AssessmentService`: potrošnja, PVGIS, pravila, isplativost, CO₂, upis; `refreshStale` |
+| `app/Services/Assessment/PvgisAssessmentService.php` | `AssessmentService`: potrošnja, PVGIS, pravila, varijante, isplativost, CO₂, upis; `refreshStale` |
+| `app/Services/Assessment/OrientationVariants.php` | istočna i zapadna varijanta kad R6 važi (`recommendation.variants`) |
 | `app/Services/Assessment/AssessmentUnavailable.php` | izuzetak: PVGIS pao, uz posljednji rezultat za isti unos ili `null` |
 | `app/Services/Assessment/AssessmentPresenter.php`, `PackPresenter.php` | `Assessment` → JSON iz ugovora (`assess.json`, `pack.json`) |
 | `app/Http/Requests/Assessment/AssessRequest.php` | validacija i `toAssessInput()` |
-| `app/Http/Controllers/Api/Assessment/{AssessController,AssessmentPackController,ShowAssessmentController}.php` | tanki kontroleri (Show:) |
-| `routes/api/assess.php` | `whereUuid('assessment')`; ruta show |
+| `app/Http/Controllers/Api/Assessment/{AssessController,AssessmentPackController,ShowAssessmentController}.php` | tanki kontroleri; sva tri prazna pravi Faza A, tok popunjava tijela |
+| `routes/api/assess.php` | `whereUuid('assessment')` na rutama `show` i `pack` (rute pravi Faza A) |
 | `app/Console/Commands/Assessment/ValidateEngineCommand.php` | `voltis:validate`: pv-engine naspram PVGIS-a nad TMY |
 | `tests/Feature/Assessment/Support/{PvgisFake,AssessFixtures}.php` | lažni PVGIS po URL-u, podaci krova 2090/144, upis zgrada, parcela i parametara |
 | `tests/Feature/Assessment/Fixtures/{pvgis_optimal,pvgis_tmy_48h}.json` | snimljeni PVGIS odgovori (Task 2, Task 10) |
@@ -130,31 +273,36 @@ Expected: sve PASS ili SKIPPED (skip samo sa razlogom `tok: …`), uključujući
 
 ```bash
 cat app/Contracts/{PvgisClient,AssessmentService}.php app/Contracts/Data/{PvcalcRequest,PvcalcResult,OptimalAngles,WeatherHour,AssessInput,Consumption,HorizonResult,RoofAnalysis,RuleInput,Recommendation,EconomicsInput,Economics,Co2Result,ValidateRequest,ValidateResult}.php
-grep -n "fromPvgisProfile" tests/Unit/Support/HorizonTest.php
+grep -n "fromPvgisProfile" tests/Feature/Support/HorizonTest.php
 grep -n "function showcasePolygon\|function terrain36" tests/Feature/Roof/Support/RoofFixtures.php
 grep -n "tok: pvgis-assess" tests/Feature/Foundation/ContainerTest.php tests/Feature/Contract/*.php
-grep -n "assess\|pack" routes/api/assess.php
+grep -n "buildings_emapa\|assess.request.json\|Assessment::factory()->showcase()" tests/Feature/Contract/*.php
+grep -n "assess\|pack\|show" routes/api/assess.php
+grep -n "economics" database/migrations/*_create_assessments_table.php resources/js/types/contracts.ts
 ```
 
 Expected:
-- potpisi su kao u Fazi A Task 7: `HorizonResult` ima `array $sourceKeys = []` kao posljednje polje, a `AssessInput` ima `?int $emapaBuildingId = null`;
+- potpisi su kao u Fazi A Task 7: `HorizonResult` ima `array $sourceKeys = []` kao posljednje polje, a `AssessInput` je `AssessInput(?string $buildingId, ?int $emapaBuildingId, ?array $polygon, string $roofType, ?float $tiltDeg, ?float $aspectDeg, Consumption $consumption, float $connectionKw, int $phases, bool $hasDiscount, string $buildingType, array $overrides)` — `emapaBuildingId` je drugo polje, bez podrazumijevane vrijednosti;
 - `HorizonTest` pokazuje da li `Horizon::fromPvgisProfile` prima cio dekodiran `pvgis_horizon.json` ili samo `outputs.horizon_profile`. Zapamti to za Task 2 Step 3;
 - dva reda u `ContainerTest` (`PvgisClient`, `AssessmentService`);
-- `skip` na ugovornim testovima za `assess` i `pack`;
-- obje rute.
+- `skip('tok: pvgis-assess')` na ugovornim testovima za `assess`, `show` i `pack`, a njihova priprema (Faza A Task 9) postoji: red `buildings_emapa` 173393, tijelo `assess.request.json`, `Assessment::factory()->showcase()`;
+- sve tri rute;
+- kolona `assessments.economics` je `nullable` i TS `AssessResponse.economics` dozvoljava `null` (van CG je `null`).
 
 Ako se potpis razlikuje: `hc send t151 "tok pvgis-assess: ugovor se razlikuje: <šta>"` i stani.
 
 - [ ] **Step 4: Stanje zahtjeva za izmjenu ugovora**
 
 ```bash
-grep -n '"stale"\|"fetched_at"' resources/js/fixtures/assess.json
-cat resources/js/fixtures/pack.json
+grep -n '"stale"\|"fetched_at"\|"inputs"\|"variants"' resources/js/fixtures/assess.json
+cat resources/js/fixtures/assess.request.json resources/js/fixtures/pack.json
 grep -n "refreshStale" app/Contracts/AssessmentService.php app/Jobs/RefreshAssessments.php
 grep -n "api.assessments.show" routes/api/assess.php
+cat app/Http/Controllers/Api/Assessment/ShowAssessmentController.php
+grep -n "variants" resources/js/types/contracts.ts
 ```
 
-Expected: svaka komanda ima pogodak, a `pack.json` ima ključeve iz tačke 3 gore. Ako nešto fali: `hc send t151 "tok pvgis-assess: Faza A nema <šta>"` i čekaj odgovor.
+Expected: svaka komanda ima pogodak; `assess.json` je primjer iz sekcije „Ugovor" gore; `assess.request.json` je zakucan zahtjev iz odluka gore; `pack.json` ima ključeve iz tačke 3 gore; `ShowAssessmentController` postoji (prazan, iz Faze A). Ako nešto fali: `hc send t151 "tok pvgis-assess: Faza A nema <šta>"` i čekaj odgovor.
 
 ---
 
@@ -191,7 +339,7 @@ Expected: svaka komanda ima pogodak, a `pack.json` ima ključeve iz tačke 3 gor
     - `ConnectionException` poslije posljednjeg pokušaja postaje `SourceUnavailable`.
   - `Tests\Feature\Assessment\Support\PvgisFake` (final, statičko):
     - `up(): void` registruje jedan `Http::fake(callback)` koji po putanji vraća odgovor: `printhorizon` → `tests/Fixtures/sources/pvgis_horizon.json`, `PVcalc` sa `optimalangles=1` → `Fixtures/pvgis_optimal.json`, ostali `PVcalc` → `tests/Fixtures/sources/pvgis_roof.json`, a `tmy` → `Fixtures/pvgis_tmy_48h.json` (Task 10). Za tuđe URL-ove vraća `null`, pa ih `preventStrayRequests` odbija;
-    - `down(int $status = 503): void` — isti callback od tada za sve PVGIS URL-ove vraća `$status`. Statičko stanje vraća `up()`, jer drugi `Http::fake` ne bi zamijenio prvi;
+    - `down(int $status = 503): void` — isti callback od tada za sve PVGIS URL-ove vraća `$status`. Statičko stanje vraća `up()`, jer drugi `Http::fake` ne bi zamijenio prvi. Ponovni `up()` u istom testu registruje još jedan callback, ali on čita isto statičko stanje, pa je to bezopasno;
     - `endpoint(Request $r): ?string` — `printhorizon` | `PVcalc` (bez `optimalangles`) | `optimal` | `tmy` po putanji i upitu, a `null` za tuđi URL;
     - `calls(string $endpoint): int` — broj zahtjeva iz `Http::recorded()` za koje `endpoint` vraća taj naziv;
     - `query(Request $r): array<string, string>` — `parse_str` nad query dijelom URL-a;
@@ -223,8 +371,8 @@ Expected: nagib između 30 i 40 i `true`. Ako PVGIS ne odgovori, pokušaj kasnij
     - horizont sa promijenjenom jednom vrijednošću → 3;
     - `horizon()` dvaput → `calls('printhorizon') === 1`;
     - `travelTo('2027-01-04 10:46:00')`, pa isti `pvcalc` → 4.
-  - `it('retries server errors twice')` — `Http::fakeSequence()`: 503, 503, pa 200 sa `pvgis_roof.json` → uspjeh i 3 zahtjeva.
-  - `it('gives up after the second retry')` — 503 × 3 → `SourceUnavailable` i 3 zahtjeva. Poslije toga `PvgisFake::up()` i isti poziv → uspjeh, jer se greška ne kešira.
+  - `it('retries server errors twice')` — `Http::fakeSequence('re.jrc.ec.europa.eu/*')->push('', 503)->push('', 503)->push(PvgisFake::json('tests/Fixtures/sources/pvgis_roof.json'))->dontFailWhenEmpty()` → uspjeh i 3 zahtjeva (`dontFailWhenEmpty()` sprječava `OutOfBoundsException` ako stigne zahtjev više, pa test pada na broju zahtjeva).
+  - `it('gives up after the second retry')` — `PvgisFake::up()`, pa `PvgisFake::down()` → `SourceUnavailable` i 3 zahtjeva. Poslije toga `PvgisFake::up()` i isti poziv → uspjeh i ukupno 4 zahtjeva, jer se greška ne kešira. Ovdje se ne koristi `fakeSequence`: Laravel zove sve registrovane stub callback-e i uzima prvi ne-`null` odgovor, pa bi iscrpljena sekvenca sa `dontFailWhenEmpty()` (prazan 200) zasjenila kasnije registrovan `PvgisFake`. Zato prebacivanje radi isti callback preko statičkog stanja.
   - `it('does not retry a rejected request')` — 400 `{"message": "Location over the sea. Please, select another location"}` → `SourceUnavailable` čija poruka sadrži `Location over the sea`, i tačno 1 zahtjev.
   - `it('treats a malformed answer as unavailable')` — 200 `{"outputs": {}}` → `SourceUnavailable`.
   - `it('treats a lost connection as unavailable')` — `Http::fake(['re.jrc.ec.europa.eu/*' => Http::failedConnection()])` → `SourceUnavailable`.
@@ -263,9 +411,9 @@ git commit -m "feat(pvgis): PVcalc, horizon and optimal angles with cache and re
     - `toArray(AssessInput $in): array` — tijelo `AssessRequest` (pin Faze A za `assessments.inputs`), normalizovano, sa ključevima tačno ovim redom: `building_id`, `emapa_building_id`, `polygon`, `roof_type`, `tilt_deg`, `aspect_deg`, `consumption{kind, value, values}`, `connection_kw`, `phases`, `has_discount`, `building_type`, `overrides{kwp, price_per_kwp, usable_factor, panel_wp_per_m2}`.
   - `final readonly class RoofSubject(array $polygon, ?float $roofDirectionDeg, string $outlineSource, ?float $cadastralAreaM2, ?float $roofHeightM, ?string $roofHeightSrc, ?string $buildingId, ?int $emapaBuildingId, ?string $excludeBuildingKey)`. `outlineSource` je `emapa`|`overture`|`user`.
   - `RoofSubjectResolver::__construct(Parameters $parameters)`; `resolve(AssessInput $in): RoofSubject`:
-    - **Obris:** eMapa red (`buildings_emapa`, GeoJSON preko `Geo::selectGeoJson`), pa Overture red (`buildings`), pa `polygon` iz unosa (`user`). Za nepostojeći id baca `ModelNotFoundException`.
+    - **Obris:** `polygon` iz unosa (`user`) kad je dat, i uz `emapa_building_id`; inače eMapa red (`buildings_emapa`, GeoJSON preko `Geo::selectGeoJson`, `emapa`); inače Overture red (`buildings`, `overture`). Validacija zabranjuje `polygon` uz `building_id`. Za nepostojeći id baca `ModelNotFoundException`.
     - **`roofDirectionDeg`:** Overture `roof_direction`, kad je `building_id` dat (i uz eMapa obris).
-    - **`cadastralAreaM2`:** eMapa `area_m2`, inače `null`.
+    - **`cadastralAreaM2`:** eMapa `area_m2` kad je dat `emapa_building_id` (i uz obris iz unosa), inače `null`.
     - **Visina** (prva vrijednost > 0): eMapa `height_m` (`emapa`), pa Overture `height` (`overture`), pa `num_floors × floor_height` (`param:floor_height`), pa `assumed_building_height` (`param:assumed_building_height`), pa `null`.
     - **`excludeBuildingKey`:** `emapa:<id>`, inače `overture:<id>`, inače `null`.
   - `Tests\Feature\Assessment\Support\AssessFixtures` (final, statičko):
@@ -275,6 +423,7 @@ git commit -m "feat(pvgis): PVcalc, horizon and optimal angles with cache and re
     - `SHOWCASE_KWH_MONTH = [246.0, 273.0, 409.0, 468.0, 533.0, 569.0, 620.0, 578.0, 460.0, 374.0, 244.0, 219.0]`;
     - `request(array $changes = []): array` — zahtjev krova 2090/144: `polygon` = `showcasePolygon()`, `roof_type` `gable`, `tilt_deg` 30, `aspect_deg` 54, `consumption` `{kind: kwh_year, value: 5000, values: null}`, `connection_kw` 11, `phases` 3, `has_discount` false, `building_type` `house`, četiri `overrides` = `null`, `building_id` `null`, `emapa_building_id` `null`. Izmjene se primjenjuju po ključu vrha: `consumption` i `overrides` se spajaju jedan nivo (`array_replace`, kad je izmjena niz), a svaki drugi ključ, uključujući `polygon`, zamjenjuje se cijeli. Zato `['consumption' => ['value' => 50]]` mijenja samo vrijednost, a `['polygon' => null]` briše obris. Testovi ispod pišu `consumption.value: 50` kao skraćenicu za taj oblik;
     - `square(float $lat, float $lng, float $sizeM): array` — GeoJSON `Polygon`, kvadrat sa stranicama sjever–jug i istok–zapad, centar u tački, zatvoren prsten. Pretvaranje: 1° lat = 111.320 m, a 1° lng = 111.320 · cos φ m;
+    - `contractRequest(): array` — dekodiran `resource_path('js/fixtures/assess.request.json')` (zakucan zahtjev Faze A: eMapa 173393 + obris, `tilt_deg` i `aspect_deg` `null`);
     - `input(array $changes = []): AssessInput` = `AssessInputData::fromArray(self::request($changes))`;
     - `insertShowcaseEmapa(): void` — `buildings_emapa` id `173393`, `parcel_no` `2090/144`, K.O. `Podgorica III`, opština `Podgorica`, `area_m2` 159.93, `height_m` 12.0, `roof_code` `g`, `geom` = `Geo::multi(Geo::fromGeoJson(showcasePolygon()))`;
     - `insertOverture(string $id, array $polygon, ?float $height, ?int $numFloors, ?float $roofDirection): void`;
@@ -291,8 +440,12 @@ git commit -m "feat(pvgis): PVcalc, horizon and optimal angles with cache and re
     - `roofHeightM === 9.0`, `roofHeightSrc === 'overture'`, `excludeBuildingKey === 'overture:ovt-1'`.
   - `it('derives the height from floors')` — `insertOverture('ovt-2', …, null, 4, null)` → `12.0` i `'param:floor_height'`.
   - `it('prefers the eMapa outline and height when both ids are given')` — oba reda (`ovt-1` sa 280°) → `outlineSource 'emapa'`, `roofDirectionDeg 280.0`, `roofHeightM 12.0`, `excludeBuildingKey 'emapa:173393'`.
+  - `it('keeps the sent outline of an eMapa building')` — `insertShowcaseEmapa()`, `AssessInputData::fromArray(AssessFixtures::contractRequest())`:
+    - `outlineSource === 'user'`, `polygon` je `toEqual(contractRequest()['polygon'])` (tip `Polygon`, ne `MultiPolygon` iz baze);
+    - `cadastralAreaM2 === 159.93`, `roofHeightM === 12.0`, `roofHeightSrc === 'emapa'`, `excludeBuildingKey === 'emapa:173393'`.
+  - Isto sa obrisom `AssessFixtures::square(42.43226, 19.27724, 8)` uz `emapa_building_id: 173393` → `polygon` je taj kvadrat, a površina i visina su i dalje iz eMape.
   - `it('leaves a drawn roof without height until the team sets an assumed height')` — `input()` → `outlineSource 'user'`, `roofHeightM null`, `roofHeightSrc null`, `excludeBuildingKey null`. Poslije `setParameter('assumed_building_height', 7.0, true)` i novog `app(RoofSubjectResolver::class)` → `7.0` i `'param:assumed_building_height'`.
-  - `it('stores exactly the AssessRequest body')` — `$body = json_decode(file_get_contents(resource_path('js/fixtures/assess.request.json')), true)` → `array_keys(AssessInputData::toArray(AssessInputData::fromArray($body)))` je `toEqualCanonicalizing(array_keys($body))`, isto za `consumption` i `overrides`, a `toArray(fromArray($body))` je `toEqual($body)`.
+  - `it('stores exactly the AssessRequest body')` — `$body = AssessFixtures::contractRequest()` → `array_keys(AssessInputData::toArray(AssessInputData::fromArray($body)))` je `toEqualCanonicalizing(array_keys($body))`, isto za `consumption` i `overrides`, a `toArray(fromArray($body))` je `toEqual($body)`.
   - `it('normalizes input for storage and comparison')`:
     - `AssessInputData::toArray(AssessFixtures::input(['overrides' => null]))['overrides']` je `['kwp' => null, 'price_per_kwp' => null, 'usable_factor' => null, 'panel_wp_per_m2' => null]`;
     - `connection_kw === 11.0`, `phases === 3`;
@@ -327,16 +480,16 @@ git commit -m "feat(assess): normalized input and roof subject from eMapa, Overt
 **Interfaces:**
 - Consumes: `RoofSubjectResolver`, `AssessFixtures` (Task 3); `PvgisClient::optimalAngles` (Task 2); `App\Contracts\RoofGeometry::analyze(array $polygon, string $roofType, ?float $roofDirectionDeg): RoofAnalysis` (baca `InvalidArgumentException` za neispravan obris); `App\Contracts\HorizonBuilder::build(float $lat, float $lng, float $roofHeightM, ?string $excludeBuildingKey): HorizonResult`; `Sourced::of`; `Parameters`.
 - Produces:
-  - `final readonly class AssessedRoof(RoofSubject $subject, RoofAnalysis $analysis, array $areaM2, array $usableAreaM2, array $maxKwp, array $aspectDeg, array $tiltDeg, ?array $roofHeightM, HorizonResult $horizon)` — svako polje-niz je `Sourced` (`array{value: mixed, unit?: string, src: string}`). Metoda `roofBlock(): array` vraća ključeve `area_m2`, `usable_area_m2`, `max_kwp`, `aspect_deg`, `tilt_deg`, `centroid` (`[lat, lng]`), `in_montenegro`, `roof_height_m` i `aspect_method` (`RoofAnalysis::$aspectSource`).
+  - `final readonly class AssessedRoof(RoofSubject $subject, RoofAnalysis $analysis, array $areaM2, array $usableAreaM2, array $maxKwp, ?float $roofMaxKwp, array $aspectDeg, array $tiltDeg, ?array $roofHeightM, HorizonResult $horizon)` — svako polje-niz je `Sourced` (`array{value: mixed, unit?: string, src: string}`). `roofMaxKwp` je nezaokružena najveća snaga za pravila (`area × uf × wp / 1000`), a `null` kad je `uf` ili `wp` `null` ili kad rezultat nije `> 0`. Metoda `roofBlock(): array` vraća ključeve `area_m2`, `usable_area_m2`, `max_kwp`, `aspect_deg`, `tilt_deg`, `centroid` (`[lat, lng]`), `in_montenegro`, `roof_height_m` i `aspect_method` (`RoofAnalysis::$aspectSource`) — oblik `roof_geometry` iz sekcije „Ugovor" bez `horizon_source_keys`.
   - `RoofAssessor::__construct(RoofSubjectResolver $subjects, RoofGeometry $geometry, HorizonBuilder $horizons, PvgisClient $pvgis, Parameters $parameters)`; `assess(AssessInput $in): AssessedRoof`. Pravila:
 
 | Polje | Vrijednost | `src` | `unit` |
 |---|---|---|---|
-| `area_m2` | `cadastralAreaM2` ?? `round(analysis.areaM2, 2)` | `outlineSource` (`emapa`\|`overture`\|`user`) | `m²` |
+| `area_m2` | `cadastralAreaM2` ?? `round(analysis.areaM2, 2)` | `emapa` kad postoji `cadastralAreaM2`, inače `outlineSource` (`overture`\|`user`) | `m²` |
 | `usable_area_m2` | `round(area × uf, 1)`; `null` kad je `uf` `null` | `user` ako je `overrides.usable_factor`, inače `param:usable_factor` | `m²` |
-| `max_kwp` | `round(area × uf × wp / 1000, 1)`; `null` kad je `uf` ili `wp` `null` | `user` ako je `overrides.panel_wp_per_m2`, inače `param:panel_wp_per_m2` | `kWp` |
-| `aspect_deg` | `in.aspectDeg` ?? `analysis.aspectDeg` | `user`; inače `overture` za `roof_direction`, a `voltis` za `oriented_envelope` i `flat_default` | – |
-| `tilt_deg` | `in.tiltDeg` ?? (`flat` → `optimalAngles(centroid).tiltDeg`) ?? `default_tilt_sloped` | `user` \| `pvgis` \| `param:default_tilt_sloped` | – |
+| `max_kwp` | `round(roofMaxKwp, 1)`; `null` kad je `roofMaxKwp` `null` | `user` ako je `overrides.panel_wp_per_m2`, inače `param:panel_wp_per_m2` | `kWp` |
+| `aspect_deg` | `in.aspectDeg` ?? `analysis.aspectDeg` | `user` samo kad je `in.aspectDeg !== null`; inače po `analysis.aspectSource`: `roof_direction` → `overture`, `oriented_envelope` i `flat_default` → `voltis`, `emapa` → `emapa`, `user` → `user` | – |
+| `tilt_deg` | `in.tiltDeg` ?? (`flat` → `optimalAngles(centroid).tiltDeg`) ?? `default_tilt_sloped` | `user` samo kad je `in.tiltDeg !== null`; inače `pvgis` \| `param:default_tilt_sloped` | – |
 | `roof_height_m` | `subject.roofHeightM` ili `null` (cijeli `Sourced` je tada `null`) | `subject.roofHeightSrc` | `m` |
 
   `horizon` = `build(centroidLat, centroidLng, subject.roofHeightM ?? 0.0, subject.excludeBuildingKey)`. `InvalidArgumentException` iz `analyze` postaje `ValidationException::withMessages(['polygon' => [T3]])`, a `SourceUnavailable` prolazi dalje.
@@ -355,7 +508,13 @@ git commit -m "feat(assess): normalized input and roof subject from eMapa, Overt
     - `areaM2 === ['value' => 159.93, 'unit' => 'm²', 'src' => 'emapa']`;
     - `usableAreaM2 === ['value' => 96.0, 'unit' => 'm²', 'src' => 'user']`;
     - `maxKwp === ['value' => 19.2, 'unit' => 'kWp', 'src' => 'user']`.
-  - `it('uses panel parameters once the team confirms them')` — `setParameter('usable_factor', 0.6)`, `setParameter('panel_wp_per_m2', 170.0)`, novi `app(RoofAssessor::class)`, nacrtan obris → `usableAreaM2 === ['value' => 96.0, 'unit' => 'm²', 'src' => 'param:usable_factor']`, a `maxKwp === ['value' => 16.3, 'unit' => 'kWp', 'src' => 'param:panel_wp_per_m2']` (159,95 · 0,6 · 0,17 = 16,31).
+  - `it('uses panel parameters once the team confirms them')` — `setParameter('usable_factor', 0.6)`, `setParameter('panel_wp_per_m2', 170.0)`, novi `app(RoofAssessor::class)`, nacrtan obris → `usableAreaM2 === ['value' => 96.0, 'unit' => 'm²', 'src' => 'param:usable_factor']`, a `maxKwp === ['value' => 16.3, 'unit' => 'kWp', 'src' => 'param:panel_wp_per_m2']` (159,95 · 0,6 · 0,17 = 16,31). `roofMaxKwp` je 16,31 ± 0,02 (nezaokružen).
+  - `it('hands the rules an unrounded roof maximum')` — iste dvije vrijednosti, obris `AssessFixtures::square(42.43226, 19.27724, 0.6)` (0,36 m²) → `maxKwp['value'] === 0.0` (prikaz), a `roofMaxKwp` je 0,0367 ± 0,001 i `> 0`. Bez `panel_wp_per_m2` → `roofMaxKwp === null`.
+  - `it('takes area and height from eMapa for a sent outline')` — `insertShowcaseEmapa()`, `AssessInputData::fromArray(AssessFixtures::contractRequest())`:
+    - `areaM2 === ['value' => 159.93, 'unit' => 'm²', 'src' => 'emapa']`;
+    - `aspectDeg === ['value' => 55.0, 'src' => 'voltis']`, `tiltDeg === ['value' => 30.0, 'src' => 'param:default_tilt_sloped']` (korisnik nije poslao ni jedno);
+    - `roofHeightM === ['value' => 12.0, 'unit' => 'm', 'src' => 'emapa']`, `roofBlock()['aspect_method'] === 'oriented_envelope'`;
+    - nijedan `src` u `roofBlock()` nije `user`.
   - `it('asks PVGIS for the tilt of a flat roof')` — `roof_type: 'flat', tilt_deg: null, aspect_deg: null`:
     - `tiltDeg === ['value' => <slope.value iz pvgis_optimal.json kao float>, 'src' => 'pvgis']`;
     - `aspectDeg === ['value' => 0.0, 'src' => 'voltis']`;
