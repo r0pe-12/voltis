@@ -1,0 +1,691 @@
+{
+ "_readme": "Stvarni podaci za dizajn Voltisa. Vidi README.md u ovom folderu: šta je izmjereno/izračunato, šta je primjer unosa, šta je nepotvrđeno.",
+ "fetched_at_utc": "2026-12-04T09:45:49+00:00",
+ "roof": {
+  "source": "eMapa /api/parcele/at?layer=objekti (TELETEH DOO, izvor: Uprava za nekretnine), preuzeto 2026-12-04",
+  "emapa_id": 173393,
+  "gml_id": "objekti_utm.173393",
+  "parcel_no": "2090/144",
+  "cadastral_municipality": "Podgorica III",
+  "municipality": "Podgorica",
+  "cadastral_district": "Podgorički srez",
+  "area_m2": 159.93,
+  "height_m": 12.0,
+  "roof_code": "g",
+  "roof_type": "gable (dvovodni)",
+  "location_label": "Podgorica, kod ugla Dositeja Obradovića i Aerodromske",
+  "centroid": {
+   "lat": 42.43226,
+   "lng": 19.27724
+  },
+  "outline_lonlat": [
+   [
+    19.2772361,
+    42.4323531
+   ],
+   [
+    19.2773565,
+    42.4322291
+   ],
+   [
+    19.2772613,
+    42.4321798
+   ],
+   [
+    19.2772139,
+    42.43223
+   ],
+   [
+    19.2771435,
+    42.4323044
+   ],
+   [
+    19.2772361,
+    42.4323531
+   ]
+  ],
+  "ridge_bearing_deg": 144.4,
+  "chosen_slope": "jugozapadna voda (kompas 234°)",
+  "aspect_deg_pvgis": 54,
+  "tilt_deg": 30,
+  "tilt_source": "podrazumijevano za kosi krov (SPEC §6.1, korisnik može promijeniti)",
+  "nearby_addresses_real": [
+   "Aerodromska 22",
+   "Aerodromska 15",
+   "Dositeja Obradovića 2",
+   "Aerodromska 16",
+   "Aerodromska 17",
+   "Dositeja Obradovića 1",
+   "Dositeja Obradovića 4",
+   "Hajduk Veljkova 3"
+  ],
+  "nearby_streets_real": [
+   "Aerodromska",
+   "Dositeja Obradovića",
+   "Kraljevačka",
+   "Hajduk Veljkova"
+  ]
+ },
+ "horizon": {
+  "source": "PVGIS 5.3 printhorizon (DEM), preuzeto 2026-12-04",
+  "terrain_36_from_north_cw": [
+   3.8,
+   4.1,
+   2.8,
+   3.1,
+   4.5,
+   5.0,
+   4.6,
+   5.3,
+   5.3,
+   5.0,
+   4.9,
+   3.2,
+   3.1,
+   2.9,
+   2.4,
+   1.1,
+   1.1,
+   1.1,
+   1.1,
+   1.8,
+   1.5,
+   1.1,
+   1.2,
+   1.2,
+   1.5,
+   1.9,
+   1.9,
+   1.9,
+   2.3,
+   2.0,
+   2.3,
+   1.6,
+   1.9,
+   2.3,
+   3.1,
+   3.5
+  ],
+  "buildings_36": null,
+  "buildings_note": "horizont od susjednih zgrada (FR-17) još nije izračunat"
+ },
+ "pvgis": {
+  "source": "PVGIS 5.3 PVcalc, SARAH-3 2005–2023, ERA5, horizont DEM, gubici 14 %, nagib 30°, aspect 54°, preuzeto 2026-12-04",
+  "specific_yield_kwh_per_kwp": 1280.4,
+  "monthly_kwh_per_kwp": [
+   63.1,
+   70.1,
+   104.8,
+   120.0,
+   136.7,
+   146.0,
+   158.9,
+   148.2,
+   117.9,
+   95.8,
+   62.6,
+   56.2
+  ],
+  "for_system_kwp": 3.9,
+  "kwh_year": 4994,
+  "kwh_month": [
+   246,
+   273,
+   409,
+   468,
+   533,
+   569,
+   620,
+   578,
+   460,
+   374,
+   244,
+   219
+  ]
+ },
+ "example_inputs": {
+  "_note": "PRIMJER UNOSA KORISNIKA (nije izmjereno): ovo bi korisnik upisao na ekranu Detalji krova",
+  "consumption_kwh_year": 5000,
+  "connection_kw": 11,
+  "phases": 3,
+  "has_discount": false,
+  "building_type": "house"
+ },
+ "recommendation": {
+  "kwp": 3.9,
+  "regime": "net_metering",
+  "pack_eligible": true,
+  "rules": [
+   {
+    "id": "R1",
+    "fired": true,
+    "explanation": "5.000 kWh / 1.280 kWh/kWp ≈ 3,9 kWp",
+    "basis": "naše zaključivanje iz čl. 68"
+   },
+   {
+    "id": "R2",
+    "fired": null,
+    "explanation": "maks. snaga krova zavisi od usable_factor i panel_wp_per_m2 (nepotvrđeni parametri)",
+    "basis": "geometrija"
+   },
+   {
+    "id": "R3",
+    "fired": false,
+    "explanation": "3,9 kW ≤ 11 kW priključne snage",
+    "basis": "čl. 62 st. 1"
+   },
+   {
+    "id": "R4",
+    "fired": true,
+    "explanation": "≤ 16 kW: neto mjerenje, pojednostavljeni postupak, CEDIS odlučuje u 30 dana",
+    "basis": "čl. 62, 64, 66, 68"
+   },
+   {
+    "id": "R6",
+    "fired": false,
+    "explanation": "voda gleda 54° od juga (< 90°)",
+    "basis": "naše pravilo"
+   },
+   {
+    "id": "R10",
+    "fired": true,
+    "explanation": "objekat u CG, ≤ 16 kW: nudi se paket za CEDIS",
+    "basis": "čl. 62 st. 4; 153-DEV t. 2"
+   },
+   {
+    "id": "R11",
+    "fired": false,
+    "explanation": "priključak je trofazni",
+    "basis": "čl. 62 st. 4"
+   }
+  ]
+ },
+ "economics": {
+  "investment_eur": {
+   "value": 3900,
+   "needs_source": true,
+   "basis": "~1.000 €/kWp (Solari 5000+: 70 mil. € / 70 MW), nepotvrđeno"
+  },
+  "savings_year_eur": {
+   "value": null,
+   "needs_source": true,
+   "note": "tarife EPCG/REGAGEN još nisu upisane — prikazati 'čeka potvrdu tarife'"
+  },
+  "payback_years": {
+   "value": null,
+   "needs_source": true,
+   "note": "zavisi od uštede"
+  },
+  "co2_kg_year": {
+   "ifi_0_83": 4145,
+   "grid_0_26": 1298,
+   "grid_0_36": 1798,
+   "needs_source": true,
+   "note": "tim još bira faktor (SPEC §8)"
+  }
+ },
+ "monitoring": {
+  "source": "Open-Meteo Forecast (očekivano) i Satellite Radiation (izmjereno) za ćeliju krova, kroz model iz SPEC §6.4 (pvlib, γ = −0,0035 nepotvrđeno), sistem 3,9 kWp; dnevni zbir po Europe/Podgorica",
+  "last_refresh_utc": "2026-12-04T09:45:49+00:00",
+  "daily": [
+   {
+    "day": "2026-11-20",
+    "expected_kwh": 6.3,
+    "measured_kwh": 11.52,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-21",
+    "expected_kwh": 8.7,
+    "measured_kwh": 9.63,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-22",
+    "expected_kwh": 2.56,
+    "measured_kwh": 3.94,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-23",
+    "expected_kwh": 3.62,
+    "measured_kwh": 3.23,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-24",
+    "expected_kwh": 12.38,
+    "measured_kwh": 11.86,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-25",
+    "expected_kwh": 2.71,
+    "measured_kwh": 2.88,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-26",
+    "expected_kwh": 0.54,
+    "measured_kwh": 1.55,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-27",
+    "expected_kwh": 1.37,
+    "measured_kwh": 3.66,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-28",
+    "expected_kwh": 2.95,
+    "measured_kwh": 1.83,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-29",
+    "expected_kwh": 10.16,
+    "measured_kwh": 6.66,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-11-30",
+    "expected_kwh": 10.86,
+    "measured_kwh": 11.72,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-12-01",
+    "expected_kwh": 11.58,
+    "measured_kwh": 12.06,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-12-02",
+    "expected_kwh": 11.39,
+    "measured_kwh": 12.01,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-12-03",
+    "expected_kwh": 10.84,
+    "measured_kwh": 11.8,
+    "measured_note": null,
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-12-04",
+    "expected_kwh": 9.95,
+    "measured_kwh": 1.69,
+    "measured_note": "dan u toku — zbir do sada",
+    "actual_kwh": null
+   },
+   {
+    "day": "2026-12-05",
+    "expected_kwh": 10.72,
+    "measured_kwh": null,
+    "measured_note": null,
+    "actual_kwh": null
+   }
+  ],
+  "hourly_today_tomorrow": [
+   {
+    "ts_local": "2026-12-04 00:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.6
+   },
+   {
+    "ts_local": "2026-12-04 01:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 2.0
+   },
+   {
+    "ts_local": "2026-12-04 02:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.8
+   },
+   {
+    "ts_local": "2026-12-04 03:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.1
+   },
+   {
+    "ts_local": "2026-12-04 04:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.3
+   },
+   {
+    "ts_local": "2026-12-04 05:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.2
+   },
+   {
+    "ts_local": "2026-12-04 06:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 0.9
+   },
+   {
+    "ts_local": "2026-12-04 07:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.1
+   },
+   {
+    "ts_local": "2026-12-04 08:00",
+    "kwh": 0.1,
+    "ghi": 45.0,
+    "temp_c": 1.5
+   },
+   {
+    "ts_local": "2026-12-04 09:00",
+    "kwh": 0.439,
+    "ghi": 164.0,
+    "temp_c": 3.2
+   },
+   {
+    "ts_local": "2026-12-04 10:00",
+    "kwh": 0.973,
+    "ghi": 280.0,
+    "temp_c": 4.9
+   },
+   {
+    "ts_local": "2026-12-04 11:00",
+    "kwh": 1.432,
+    "ghi": 357.0,
+    "temp_c": 7.3
+   },
+   {
+    "ts_local": "2026-12-04 12:00",
+    "kwh": 1.75,
+    "ghi": 389.0,
+    "temp_c": 9.7
+   },
+   {
+    "ts_local": "2026-12-04 13:00",
+    "kwh": 1.869,
+    "ghi": 367.0,
+    "temp_c": 11.0
+   },
+   {
+    "ts_local": "2026-12-04 14:00",
+    "kwh": 1.702,
+    "ghi": 289.0,
+    "temp_c": 11.5
+   },
+   {
+    "ts_local": "2026-12-04 15:00",
+    "kwh": 1.216,
+    "ghi": 171.0,
+    "temp_c": 11.3
+   },
+   {
+    "ts_local": "2026-12-04 16:00",
+    "kwh": 0.466,
+    "ghi": 51.0,
+    "temp_c": 10.2
+   },
+   {
+    "ts_local": "2026-12-04 17:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 9.1
+   },
+   {
+    "ts_local": "2026-12-04 18:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 7.6
+   },
+   {
+    "ts_local": "2026-12-04 19:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 5.4
+   },
+   {
+    "ts_local": "2026-12-04 20:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 3.9
+   },
+   {
+    "ts_local": "2026-12-04 21:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 3.3
+   },
+   {
+    "ts_local": "2026-12-04 22:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 3.1
+   },
+   {
+    "ts_local": "2026-12-04 23:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 2.7
+   },
+   {
+    "ts_local": "2026-12-05 00:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 2.3
+   },
+   {
+    "ts_local": "2026-12-05 01:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.9
+   },
+   {
+    "ts_local": "2026-12-05 02:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.4
+   },
+   {
+    "ts_local": "2026-12-05 03:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.1
+   },
+   {
+    "ts_local": "2026-12-05 04:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 0.9
+   },
+   {
+    "ts_local": "2026-12-05 05:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.0
+   },
+   {
+    "ts_local": "2026-12-05 06:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.1
+   },
+   {
+    "ts_local": "2026-12-05 07:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 1.0
+   },
+   {
+    "ts_local": "2026-12-05 08:00",
+    "kwh": 0.12,
+    "ghi": 37.0,
+    "temp_c": 1.2
+   },
+   {
+    "ts_local": "2026-12-05 09:00",
+    "kwh": 0.431,
+    "ghi": 150.0,
+    "temp_c": 2.2
+   },
+   {
+    "ts_local": "2026-12-05 10:00",
+    "kwh": 1.023,
+    "ghi": 293.0,
+    "temp_c": 4.8
+   },
+   {
+    "ts_local": "2026-12-05 11:00",
+    "kwh": 1.523,
+    "ghi": 374.0,
+    "temp_c": 7.1
+   },
+   {
+    "ts_local": "2026-12-05 12:00",
+    "kwh": 1.868,
+    "ghi": 406.0,
+    "temp_c": 9.3
+   },
+   {
+    "ts_local": "2026-12-05 13:00",
+    "kwh": 1.944,
+    "ghi": 376.0,
+    "temp_c": 10.4
+   },
+   {
+    "ts_local": "2026-12-05 14:00",
+    "kwh": 1.78,
+    "ghi": 297.0,
+    "temp_c": 10.8
+   },
+   {
+    "ts_local": "2026-12-05 15:00",
+    "kwh": 1.413,
+    "ghi": 186.0,
+    "temp_c": 10.5
+   },
+   {
+    "ts_local": "2026-12-05 16:00",
+    "kwh": 0.619,
+    "ghi": 57.0,
+    "temp_c": 9.2
+   },
+   {
+    "ts_local": "2026-12-05 17:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 7.9
+   },
+   {
+    "ts_local": "2026-12-05 18:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 5.8
+   },
+   {
+    "ts_local": "2026-12-05 19:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 3.2
+   },
+   {
+    "ts_local": "2026-12-05 20:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 3.1
+   },
+   {
+    "ts_local": "2026-12-05 21:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 3.2
+   },
+   {
+    "ts_local": "2026-12-05 22:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 3.4
+   },
+   {
+    "ts_local": "2026-12-05 23:00",
+    "kwh": 0.0,
+    "ghi": 0.0,
+    "temp_c": 3.4
+   }
+  ],
+  "best_hours": {
+   "2026-12-04": [
+    "12:00",
+    "13:00",
+    "14:00"
+   ],
+   "2026-12-05": [
+    "12:00",
+    "13:00",
+    "14:00"
+   ]
+  },
+  "actual": "nema unosa — korisnik još nije unio stvarnu proizvodnju",
+  "calibration_k": null,
+  "calibration_note": "nema dovoljno podataka (treba najmanje 14 dana stvarne proizvodnje)"
+ },
+ "pvgis_orientation_table_spec_6_1": {
+  "source": "PVGIS 5.3, centar Podgorice, 1 kWp, gubici 14 %, provjereno 26.11.2026 (SPEC §6.1)",
+  "rows": [
+   [
+    "optimalno (37°, azimut −2°)",
+    1411
+   ],
+   [
+    "jug 30°",
+    1402
+   ],
+   [
+    "jug 20°",
+    1361
+   ],
+   [
+    "horizontalno 0°",
+    1185
+   ],
+   [
+    "jugoistok 30°",
+    1325
+   ],
+   [
+    "jugozapad 30°",
+    1314
+   ],
+   [
+    "istok 30°",
+    1123
+   ],
+   [
+    "zapad 30°",
+    1109
+   ],
+   [
+    "sjever 30°",
+    767
+   ]
+  ]
+ }
+}

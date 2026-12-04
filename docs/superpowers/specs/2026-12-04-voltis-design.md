@@ -68,7 +68,7 @@ Ovo je u §5.1 SPEC-a. Ponavljam samo ono što ima test u Fazi A:
 - **Azimut** se čuva u PVGIS konvenciji („aspect"): 0 = jug, −90 = istok, 90 = zapad, ±180 = sjever.
   - Pretvaranje u pvlib kompas: `pvlib_az = (aspect + 180) mod 360`.
 - **Nagib** 0 = horizontalno.
-- **Horizont** je niz od 36 vrijednosti, počev od sjevera, u smjeru kazaljke, svakih 10°. PVGIS `printhorizon` se **konvertuje** u ovaj oblik (ne pretpostavljati da je već takav).
+- **Horizont** je niz od 36 vrijednosti, počev od sjevera, u smjeru kazaljke, svakih 10°. PVGIS `printhorizon` vraća **49 tačaka na 7,5°** sa `A` u PVGIS konvenciji (0 = jug, −90 = istok); konvertuje se u naš oblik: `kompas = (A + 180) mod 360`, pa linearna interpolacija na 0°, 10°, … 350°.
 - **Open-Meteo zračenje** je prosjek *prethodnog* sata. Položaj sunca računamo za `ts − 30 min`.
 - **Vjetar:** `wind_speed_unit=ms`.
 - **Vrijeme:** UTC svuda; dnevni zbir po lokalnom danu `Europe/Podgorica`.
@@ -131,6 +131,8 @@ Komponenta `<SourceBadge src="pvgis">` sama renderuje popover.
 
 ### 6.2 `POST /api/assess` (centralni ugovor)
 
+Primjer je stvaran krov iz `docs/design/data/real-data.json` (parcela 2090/144, K.O. Podgorica III), uz primjer unosa 5.000 kWh/god.
+
 ```jsonc
 // zahtjev
 {
@@ -138,7 +140,7 @@ Komponenta `<SourceBadge src="pvgis">` sama renderuje popover.
   "polygon": { /* GeoJSON Polygon? */ },
   "roof_type": "flat|mono|gable",
   "tilt_deg": 30,                         // opciono; za ravan krov predloži optimum
-  "aspect_deg": -10,                      // PVGIS konvencija; 0 = jug
+  "aspect_deg": 54,                       // PVGIS konvencija; 0 = jug
   "consumption": { "kind": "kwh_year|bill_monthly_eur|kwh_monthly", "value": 5000, "values": null },
   "connection_kw": 11,
   "phases": 3,
@@ -151,23 +153,23 @@ Komponenta `<SourceBadge src="pvgis">` sama renderuje popover.
 {
   "id": "uuid",
   "roof": {
-    "area_m2": { "value": 128, "unit": "m²", "src": "voltis" },
+    "area_m2": { "value": 159.93, "unit": "m²", "src": "emapa" },
     "usable_area_m2": { "value": 90, "unit": "m²", "src": "param:usable_factor" },
     "max_kwp": { "value": 15.3, "unit": "kWp", "src": "param:panel_wp_per_m2" },
-    "aspect_deg": { "value": -10, "src": "overture|user|voltis" },
+    "aspect_deg": { "value": 54, "src": "emapa|overture|user|voltis" },
     "tilt_deg": { "value": 30, "src": "user|pvgis" },
-    "centroid": [42.44, 19.26],
+    "centroid": [42.43226, 19.27724],
     "in_montenegro": true
   },
   "horizon": { "terrain": [/*36*/], "buildings": null, "combined": [/*36*/] },
   "production": {
-    "kwp": { "value": 10, "src": "rules" },
-    "kwh_year": { "value": 14200, "unit": "kWh", "src": "pvgis" },
+    "kwp": { "value": 3.9, "src": "rules" },
+    "kwh_year": { "value": 4994, "unit": "kWh", "src": "pvgis" },
     "kwh_month": { "value": [/*12*/], "unit": "kWh", "src": "pvgis" },
-    "specific_yield": { "value": 1420, "unit": "kWh/kWp", "src": "pvgis" }
+    "specific_yield": { "value": 1280.4, "unit": "kWh/kWp", "src": "pvgis" }
   },
   "recommendation": {
-    "kwp": 10,
+    "kwp": 3.9,
     "regime": "net_metering|net_billing|out_of_scope",
     "pack_eligible": true,
     "rules": [
@@ -176,10 +178,10 @@ Komponenta `<SourceBadge src="pvgis">` sama renderuje popover.
     "warnings": []
   },
   "economics": {
-    "investment": { "value": 10000, "unit": "EUR", "src": "param:price_per_kwp" },
-    "savings_year": { "value": 1800, "unit": "EUR", "src": "voltis" },
-    "payback_years": { "value": 5.6, "unit": "years", "src": "voltis" },
-    "co2_kg_year": { "value": 5324, "unit": "kg", "src": "param:emission_factor" },
+    "investment": { "value": 3900, "unit": "EUR", "src": "param:price_per_kwp" },
+    "savings_year": { "value": null, "unit": "EUR", "src": "voltis" },   // null dok tarife imaju needs_source
+    "payback_years": { "value": null, "unit": "years", "src": "voltis" },
+    "co2_kg_year": { "value": 4145, "unit": "kg", "src": "param:emission_factor" },
     "breakdown": { /* po mjesecima i po stavkama računa */ }
   },
   "sources": {
