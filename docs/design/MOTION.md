@@ -337,7 +337,7 @@ Fontovi: Bricolage Grotesque (600, 700), IBM Plex Sans (400, 500, 600), IBM Plex
 
 ## 9. Jezik i podaci
 
-- Landing je pisan običnim riječima: „strana krova", „koliko struje", „višak ide u mrežu i računa ti se". Stručni pojam u aplikaciji stoji samo uz kratko objašnjenje ispod.
+- Landing je pisan običnim riječima: „strana krova", „koliko struje", „višak ide u mrežu i računa ti se". Na landingu nema „kWp": piše se „sistem od 3,9 kW" ili „veličina sistema". „kWh" smije kao jedinica (poznata sa računa za struju), ali uz obične riječi: „koliko struje dnevno, kWh". Stručni pojam u aplikaciji stoji samo uz kratko objašnjenje ispod.
 - Landing 1–6: slika scene je filmski kadar (ciljni izgled, §2.0); tekst, kontrole, grafikoni i brojevi preko nje su ono što sajt prikazuje. Mapa je snimak MapLibre prototipa sa OSM zgradama oko Aerodromske. Crna Gora (Landing 7) je render stvarnog terena sa OSM granicom i naseljima.
 - Brojevi u dizajnu su stvarni podaci za krov na parceli 2090/144, K.O. Podgorica III (`data/real-data.json`). Gdje podatka nema, prikazano je stanje („nepotvrđeno", „čeka potvrdu tarife", „nema unosa"), ne broj.
 - Jedini izmišljeni podaci su u okviru `Moj krov · VARIJANTA sa unosima i kalibracijom (PRIMJER) · 1440` i u pregledu CSV fajla na ekranu `Unos proizvodnje` (oba označena).

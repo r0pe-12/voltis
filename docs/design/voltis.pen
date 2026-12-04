@@ -13514,7 +13514,7 @@
                           "id": "A0lVho",
                           "name": "Demo krov · Kuća Gorica, Pod",
                           "fill": "#FFFFFF",
-                          "content": "Krov na parceli 2090/144, Podgorica · 3,9 kWp",
+                          "content": "Krov na parceli 2090/144, Podgorica · sistem od 3,9 kW",
                           "fontFamily": "$font-sans",
                           "fontSize": 15,
                           "fontWeight": "600"
@@ -13524,7 +13524,7 @@
                           "id": "z81hvD",
                           "name": "kWh dnevno · posljednjih 14 ",
                           "fill": "#FFFFFF99",
-                          "content": "kWh dnevno · posljednjih 14 dana",
+                          "content": "koliko struje dnevno, kWh · posljednjih 14 dana",
                           "fontFamily": "$font-mono",
                           "fontSize": 11,
                           "fontWeight": "normal"
@@ -16491,7 +16491,7 @@
                       "id": "JTC7g",
                       "name": "Demo krov · Kuća Gorica",
                       "fill": "#FFFFFF",
-                      "content": "Krov na parceli 2090/144 · 3,9 kWp",
+                      "content": "Krov na parceli 2090/144 · sistem od 3,9 kW",
                       "fontFamily": "$font-sans",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -16501,7 +16501,7 @@
                       "id": "bGZWw",
                       "name": "kWh dnevno · osvježeno u 10:",
                       "fill": "#FFFFFF99",
-                      "content": "kWh dnevno · osvježeno u 10:45",
+                      "content": "koliko struje dnevno, kWh · osvježeno u 10:45",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
                       "fontWeight": "normal"
