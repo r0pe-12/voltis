@@ -270,7 +270,7 @@ resources/js/
 ### Faza A — ugovori i temelj (orkestrator, u glavnoj sesiji)
 
 1. Instalirati **PostGIS** (`brew install postgis`), **DuckDB**, **tippecanoe**; `CREATE EXTENSION postgis` u bazama `voltis` i `voltis_testing`.
-2. Dodati biblioteke: `maplibre-gl`, `pmtiles`, `terra-draw`, `zustand`, `recharts`, `pdf-lib`, `jszip`, `date-fns`, `three`, `@react-three/fiber`, `@react-three/drei`, `motion` (NPM); `league/csv` (Composer). Podesiti vitest bez `--legacy-peer-deps`. U `tests/Pest.php` uključiti `Http::preventStrayRequests()`.
+2. Dodati biblioteke: `maplibre-gl`, `pmtiles`, `terra-draw`, `zustand`, `recharts`, `pdf-lib`, `jszip`, `date-fns`, `three`, `@react-three/fiber`, `@react-three/drei`, `motion`, `@fontsource/bricolage-grotesque`, `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono` (NPM; fontovi se serviraju sa našeg domena, bez Google Fonts); `league/csv` (Composer). Podesiti vitest bez `--legacy-peer-deps`. U `tests/Pest.php` uključiti `Http::preventStrayRequests()`.
 3. `composer run dev` dopuniti sa `schedule:work` i `uv run uvicorn pv_engine.main:app --port 8001`.
 4. **Migracije i modeli** (cijeli §5 ovog dokumenta + §9 SPEC-a).
 5. **Seederi:** `parameters` (sve ključeve iz §6–8 SPEC-a, nepotvrđene sa `needs_source=true`), `montenegro_border` (GeoJSON), demo krovovi (§8 ovog dokumenta).

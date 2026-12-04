@@ -19,17 +19,36 @@
   #labels, #attr { z-index: 2; }
   #labels { position: fixed; inset: 0; pointer-events: none; }
   .lbl { position: absolute; transform: translate(-50%, -150%); color: #fff; font: 500 12px/1 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .02em; text-shadow: 0 1px 6px #0A1220, 0 0 2px #0A1220; white-space: nowrap; pointer-events: none; }
+  .no-ui #labels, .no-ui #attr, .no-attr #attr { display: none; }
+  html.mask, .mask body { background: #000; }
+  /* look=film: vinjeta i zrno preko platna (ispod naziva gradova) */
+  #film { display: none; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(120% 95% at 46% 52%, transparent 52%, rgb(4 8 16 / .55) 82%, rgb(4 8 16 / .9) 100%); }
+  #film::after { content: ""; position: absolute; inset: 0; opacity: .13; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+  .film #film { display: block; }
+  .film body { background: #060B15; }
   #attr { position: fixed; left: 0; bottom: 0; font: 11px/1.4 "IBM Plex Sans", sans-serif; color: #B5BDCB; background: rgb(10 18 32 / .7); padding: 3px 8px; border-radius: 0 6px 0 0; }
 </style>
-<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }</script>
 </head>
 <body>
+<div id="film"></div>
 <div id="labels"></div>
 <div id="attr">© OpenStreetMap contributors · Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus)</div>
 <script type="module">
 import * as THREE from "three";
 const Q = new URLSearchParams(location.search);
 const PROG = Q.has("progress") ? Number(Q.get("progress")) : 1;
+// ui=0 sakriva nazive i atribuciju (u dizajnu su to posebni slojevi); solo=1 prikazuje samo kopno Crne Gore (izvor za filmsku obradu);
+// mask=1 crta bijelu siluetu kopna unutar OSM granice (provjera konture); seg=N gustina mreže terena
+const UI = Q.get("ui") !== "0", SOLO = Q.get("solo") === "1", MASK = Q.get("mask") === "1", SEGQ = Number(Q.get("seg")) || 300;
+// ox, oy: pomjeraj kadra u dijelu širine/visine (kao setViewOffset u sceni kuće); ox=-0.17 stavlja zemlju u desni dio, tekst ide lijevo
+const OX = Number(Q.get("ox")) || 0, OY = Number(Q.get("oy")) || 0;
+// look=film: filmska obrada ISTOG stvarnog terena, granice i naselja (nisko toplo sunce sa strane mora, sjenke reljefa, izmaglica, sjaj svjetala)
+const FILM = Q.get("look") === "film" && !MASK;
+if (FILM) document.documentElement.classList.add("film");
+if (!UI) document.documentElement.classList.add("no-ui"); if (Q.get("attr") === "0") document.documentElement.classList.add("no-attr"); // attr=0: atribucija je poseban sloj u dizajnu if (MASK) document.documentElement.classList.add("mask");
 const Z = 9, X0 = 281, X1 = 285, Y0 = 186, Y1 = 190, TS = 256, NX = X1 - X0 + 1, NY = Y1 - Y0 + 1, PXW = NX * TS, PXH = NY * TS;
 const WORLD = 100, EXAG = 3, M_PER_UNIT = (40075016.686 * Math.cos((42.75 * Math.PI) / 180)) / Math.pow(2, Z) / TS * PXW / WORLD;
 const px = (lon, lat) => { const n = Math.pow(2, Z) * TS, x = ((lon + 180) / 360) * n - X0 * TS, s = Math.sin((lat * Math.PI) / 180), y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n - Y0 * TS; return [x, y]; };
@@ -54,30 +73,48 @@ const img = (x, y) => new Promise((res, rej) => { const i = new Image(); i.cross
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
 
   // --- teren: stvarne visine, ravno sjenčenje
-  const SEG = 300, geo = new THREE.PlaneGeometry(WORLD, (WORLD * PXH) / PXW, SEG, SEG); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3), c = new THREE.Color();
-  const SEA = new THREE.Color("#0E1A30"), IN_LO = new THREE.Color("#3A4A6B"), IN_HI = new THREE.Color("#C5CFDD"), OUT_LO = new THREE.Color("#141E33"), OUT_HI = new THREE.Color("#26334D");
+  const SEG = SEGQ, geo = new THREE.PlaneGeometry(WORLD, (WORLD * PXH) / PXW, SEG, SEG); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, CN = FILM ? 4 : 3, colors = new Float32Array(pos.count * CN), c = new THREE.Color();
+  const SEA = new THREE.Color(FILM ? "#0C2150" : "#0E1A30"), IN_LO = new THREE.Color(FILM ? "#4A5A85" : "#3A4A6B"), IN_HI = new THREE.Color(FILM ? "#F3EEE6" : "#C5CFDD"), OUT_LO = new THREE.Color(FILM ? "#081228" : "#141E33"), OUT_HI = new THREE.Color(FILM ? "#132346" : "#26334D");
+  // Skadarsko jezero: ravna površina DEM-a ispod 9 m unutar okvira jezera (samo look=film; oblik dolazi iz visinskih podataka)
+  const LAKE = new THREE.Color("#0A1B3D"), [lx0, ly0] = px(19.03, 42.37), [lx1, ly1] = px(19.62, 42.0), FOG_C = new THREE.Color("#060B15");
   for (let i = 0; i < pos.count; i++) {
     const X = (pos.getX(i) / WORLD + 0.5) * PXW, Y = (pos.getZ(i) / WORLD) * PXW + PXH / 2, h = H(X, Y);
-    pos.setY(i, (Math.max(0, h) / M_PER_UNIT) * EXAG);
-    if (h <= 0.5) c.copy(SEA); else if (inside(X, Y)) c.copy(IN_LO).lerp(IN_HI, Math.min(1, h / 2300)); else c.copy(OUT_LO).lerp(OUT_HI, Math.min(1, h / 2300));
-    colors.set([c.r, c.g, c.b], i * 3);
+    const land = h > 0.5 && inside(X, Y);
+    const edge = FILM ? Math.min(1, Math.max(0, (Math.hypot(pos.getX(i), pos.getZ(i)) - 34) / 15)) : 0;
+    pos.setY(i, SOLO && !land ? 0 : (Math.max(0, h) / M_PER_UNIT) * EXAG * (land ? 1 : 1 - edge));
+    if (MASK) c.set(land ? "#ffffff" : "#000000"); else if (SOLO && !land) c.set("#0A1220"); else if (h <= 0.5) c.copy(SEA); else if (land) c.copy(IN_LO).lerp(IN_HI, Math.min(1, h / 2300)); else c.copy(OUT_LO).lerp(OUT_HI, Math.min(1, h / 2300));
+    if (FILM && land && h < 9 && X > lx0 && X < lx1 && Y > ly0 && Y < ly1) c.copy(LAKE);
+    colors.set(FILM ? [c.r, c.g, c.b, land ? 1 : 1 - edge] : [c.r, c.g, c.b], i * CN);
   }
-  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3)); geo.computeVertexNormals();
-  scene.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 })));
-  scene.add(new THREE.HemisphereLight("#8FA3C0", "#0A1220", 0.9));
-  const sun = new THREE.DirectionalLight("#FFE3A3", 3.0); sun.position.set(-60, 55, 40); scene.add(sun);
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, CN)); geo.computeVertexNormals();
+  const terrain = new THREE.Mesh(geo, MASK ? new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }) : new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0, transparent: FILM })); scene.add(terrain);
+  scene.add(new THREE.HemisphereLight(FILM ? "#6C8FD6" : "#8FA3C0", "#0A1220", FILM ? 0.85 : 0.9));
+  const sun = new THREE.DirectionalLight(FILM ? "#FFB868" : "#FFE3A3", FILM ? 4.6 : 3.0); sun.position.set(...(FILM ? [-84, 30, 44] : [-60, 55, 40])); scene.add(sun);
+  let composer = null;
+  if (FILM) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    terrain.castShadow = terrain.receiveShadow = true; sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+    Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 260 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.25; sun.shadow.radius = 3;
+    scene.fog = new THREE.Fog(FOG_C, 118, 215); scene.background = FOG_C;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ color: FOG_C })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; scene.add(floor);
+    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all(["EffectComposer", "RenderPass", "UnrealBloomPass", "OutputPass"].map((m) => import(`three/addons/postprocessing/${m}.js`)));
+    composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.7, 0.9)); composer.addPass(new OutputPass());
+  }
 
   // --- granica (samo kopneni dio; more određuje teren)
   const yAt = (lon, lat) => { const [wx, wz, X, Y] = world(lon, lat); return [wx, (Math.max(0, H(X, Y)) / M_PER_UNIT) * EXAG, wz, H(X, Y)]; };
   const ring = g.type === "MultiPolygon" ? g.coordinates[0][0] : g.coordinates[0];
-  const bmat = new THREE.MeshBasicMaterial({ color: "#FFBE3D", fog: false }); let run = [];
+  const bmat = new THREE.MeshBasicMaterial({ color: FILM ? "#FFAE1F" : "#FFBE3D", fog: false, toneMapped: false }); let run = [];
   const flush = () => { if (run.length > 1) scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run, false, "catmullrom", 0.1), run.length * 4, 0.1, 5), bmat)); run = []; };
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length];
     for (let k = 0; k < 4; k++) { const lo = a[0] + ((b[0] - a[0]) * k) / 4, la = a[1] + ((b[1] - a[1]) * k) / 4, [x, y, z, h] = yAt(lo, la); if (h > 1) run.push(new THREE.Vector3(x, y + 0.22, z)); else flush(); }
   }
   flush();
+  if (MASK) scene.children.filter((o) => o.material === bmat).forEach((o) => scene.remove(o));
 
   // --- naselja: svjetla, veličina po broju stanovnika (OSM population; bez podatka = najmanja)
   const N = places.features.length, P = new Float32Array(N * 3), S = new Float32Array(N), labels = [];
@@ -88,18 +125,18 @@ const img = (x, y) => new Promise((res, rej) => { const i = new Image(); i.cross
   const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { scale: { value: 1 } },
     vertexShader: "attribute float size; uniform float scale; varying float vS; void main(){ vS = size; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * scale * 60.0 / -mv.z; gl_Position = projectionMatrix * mv; }",
     fragmentShader: "varying float vS; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float core = smoothstep(0.42, 0.0, d); float glow = smoothstep(1.0, 0.0, d) * 0.45; vec3 col = mix(vec3(0.96,0.64,0.0), vec3(1.0,0.89,0.64), core); gl_FragColor = vec4(col, core + glow); }" });
-  scene.add(new THREE.Points(pg, pm));
+  if (!MASK) scene.add(new THREE.Points(pg, pm));
 
   const lab = document.getElementById("labels");
   function frame() {
     const w = innerWidth, h = innerHeight, t = Math.min(1, Math.max(0, PROG)), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 30; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 30; if (OX || OY) camera.setViewOffset(w, h, OX * w, OY * h, w, h); camera.updateProjectionMatrix();
     // uzlet: od niskog pogleda nad Podgoricom do cijele zemlje (MOTION.md §2.4)
     const pod = yAt(19.2636, 42.4411), far = w < h ? [4, 118, 84] : [4, 82, 74];
     camera.position.set(pod[0] + (far[0] - pod[0]) * e, 9 + (far[1] - 9) * e, pod[2] + 16 + (far[2] - pod[2] - 16) * e);
     camera.lookAt(pod[0] * (1 - e) + 2 * e, 0, pod[2] * (1 - e) + (w < h ? 2 : 6) * e);
-    pm.uniforms.scale.value = renderer.getPixelRatio() * (h / 900) * (0.6 + 0.4 * e) * 6;
-    renderer.render(scene, camera);
+    pm.uniforms.scale.value = renderer.getPixelRatio() * (h / 900) * (0.6 + 0.4 * e) * (FILM ? 8 : 6);
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); composer.render(); } else renderer.render(scene, camera);
     lab.innerHTML = e > 0.6 ? labels.map((l) => { const p = l.v.clone().project(camera); return `<span class="lbl" style="left:${((p.x + 1) / 2) * w}px;top:${((1 - p.y) / 2) * h}px;opacity:${(e - 0.6) / 0.4}">${l.name}</span>`; }).join("") : "";
     window.__ready = true; document.title = "ready · " + N + " naselja";
   }

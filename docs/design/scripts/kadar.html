@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="sr-Latn-ME">
+<meta charset="utf-8">
+<title>Voltis · priprema filmskog kadra</title>
+<!--
+  Alat za dizajn (nije kod aplikacije). Od filmskog kadra (generated*.png) pravi sliku za okvir landinga:
+  ?src=../generated-3.png            izvorni kadar
+  &fx=0.72&fy=0.55                   gdje je kuća u izvoru (0–1); na telefonu dolazi na sredinu gornjeg dijela
+  &top=0.05                          koliko se odsijeca odozgo (crna traka u izvoru)
+  &edge=0.33&soft=0.2                tvrda uspravna ivica u izvoru na x = edge; pretapa se preko širine soft
+  Širina prozora ≥ 700 px → kadar 1440 (cover, desno poravnat); uže → kadar 390 (kuća gore, dolje preliv u ink-950).
+-->
+<style>html,body{margin:0;height:100%;background:#0A1220;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas id="c"></canvas>
+<script>
+const Q = new URLSearchParams(location.search), n = (k, d) => (Q.has(k) ? Number(Q.get(k)) : d);
+const im = new Image(); im.onload = () => {
+  const W = innerWidth, H = innerHeight, s = devicePixelRatio, c = document.getElementById("c"); c.width = W * s; c.height = H * s; const x = c.getContext("2d"); x.scale(s, s);
+  const top = n("top", 0), fx = n("fx", 0.72), fy = n("fy", 0.55), edge = n("edge", 0), soft = n("soft", 0.2), iw = im.naturalWidth, ih = im.naturalHeight * (1 - top), sy = im.naturalHeight * top;
+  const t = document.createElement("canvas"); t.width = iw; t.height = ih; const tx = t.getContext("2d", { willReadFrequently: true }); tx.drawImage(im, 0, sy, iw, ih, 0, 0, iw, ih);
+  if (edge) { const p = tx.getImageData(Math.round(iw * edge * 0.5), Math.round(ih * 0.5), 1, 1).data, col = (a) => `rgb(${p[0]} ${p[1]} ${p[2]} / ${a})`, g = tx.createLinearGradient(iw * (edge - 0.01), 0, iw * (edge + soft), 0);
+    g.addColorStop(0, col(1)); g.addColorStop(0.35, col(0.75)); g.addColorStop(1, col(0)); tx.fillStyle = g; tx.fillRect(0, 0, iw * (edge + soft), ih); }
+  x.fillStyle = "#0A1220"; x.fillRect(0, 0, W, H);
+  if (W >= 700) { const k = Math.max(W / iw, H / ih), dw = iw * k, dh = ih * k; x.drawImage(t, W - dw, (H - dh) / 2, dw, dh); }
+  else { const dh = n("mh", 560), dw = (iw / ih) * dh, cx = W / 2, cy = n("my", 280), dx = Math.min(0, Math.max(W - dw, cx - fx * dw)), dy = cy - fy * dh; x.drawImage(t, dx, dy, dw, dh);
+    const b = dy + dh, g = x.createLinearGradient(0, b - 240, 0, b); g.addColorStop(0, "rgb(10 18 32 / 0)"); g.addColorStop(1, "rgb(10 18 32 / 1)"); x.fillStyle = g; x.fillRect(0, b - 240, W, 242);
+    if (dy > 0) { const g2 = x.createLinearGradient(0, dy, 0, dy + 120); g2.addColorStop(0, "rgb(10 18 32 / 1)"); g2.addColorStop(1, "rgb(10 18 32 / 0)"); x.fillStyle = g2; x.fillRect(0, dy - 2, W, 122); } }
+  document.title = "ready";
+}; im.src = Q.get("src");
+</script>

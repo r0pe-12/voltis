@@ -3,7 +3,9 @@
 Prati dizajn u `docs/design/voltis.pen`. Namijenjeno tokovima `landing`, `map`, `assess-ui`, `monitoring-ui`, `chat`, `cedis-pack`.
 Tehnika: React Three Fiber + drei (landing scena), `motion` (`useScroll`, DOM), MapLibre GL JS (mapa).
 
-> Scena, mapa i Crna Gora postoje kao radni prototipi u `docs/design/prototypes/` (`landing-scene.html`, `map.html`, `montenegro.html`). Vrijednosti u ovom dokumentu su iste kao u njima; ako se razlikuju, važi prototip. Pokretanje: iz `docs/design/` → `python3 -m http.server 8765`, pa `http://localhost:8765/prototypes/…`. Okviri u `voltis.pen` koriste snimke iz tih prototipa (`prototypes/shots/`); AI koncept kadrovi su uklonjeni.
+> Scena, mapa i Crna Gora postoje kao radni prototipi u `docs/design/prototypes/` (`landing-scene.html`, `map.html`, `montenegro.html`). Vrijednosti u ovom dokumentu su iste kao u njima; ako se razlikuju, važi prototip. Pokretanje: iz `docs/design/` → `python3 -m http.server 8765`, pa `http://localhost:8765/prototypes/…`. Prototipi važe za geometriju, raspored, opsege skrola, kameru i interakciju.
+>
+> **Izgled landinga određuju filmski kadrovi** (odluka BRIEF §10): okviri `Landing 1–7` u `voltis.pen` nose kadrove iz `kadrovi/` i to je ciljni izgled scene. Scena u kodu (React Three Fiber) ih prati što bliže — vidi §2.0. Gdje se prototip i kadar razlikuju u izgledu (svjetlo, materijali, boje, atmosfera), važi kadar; gdje se razlikuju u ponašanju (opsezi, trajanja, interakcija), važi ovaj dokument.
 
 ## 1. Tokeni kretanja
 
@@ -43,9 +45,32 @@ Pravila:
 - Navigacija poglavlja (7 tačaka desno) su dugmad: klik skroluje na početak opsega (`behavior: "smooth"`, a uz reduced motion `"auto"`).
 - Na vrhu stranice postoji link „Preskoči priču" koji vodi na `/mapa`.
 
+### 2.0 Ciljni izgled: filmski kadrovi
+
+Svako poglavlje ima kadar koji pokazuje kako scena treba da izgleda na sredini svog opsega. Kadrovi 1–6 su koncept slike (`generated*.png`, pripremljene alatom `scripts/kadar.html` u `kadrovi/`); kadar 7 je render stvarnih podataka (`prototypes/montenegro.html?look=film`).
+
+| # | Kadar (1440 / 390) | Izvor | Šta scena u kodu mora da pogodi |
+|---|---|---|---|
+| 1 | `kadrovi/kadar-1-zora-1440.jpg` / `-390.jpg` | `generated-3.png` | noć pred svitanje: hladno plavo tlo, narandžasta traka zore iza brda, jedan topao prozor i sjaj dimnjaka, staza do vrata, zvijezde jedva vidljive |
+| 2 | `kadrovi/kadar-2-sunce-i-sjenke-…` | `generated.png` | plavosivi sumrak, **sunčev disk** u boji `sun-500` i tanak luk njegove putanje, slojevi brda u izmaglici, kuća još bez panela, postolje sa presjekom tla |
+| 3 | `kadrovi/kadar-3-strana-krova-…` | `generated-5.png` | kuća na okruglom postolju sa podjelom po stepenima, praćena strana krova u `sun-500`, kamera bliže i više, planine iza |
+| 4 | `kadrovi/kadar-4-paneli-i-tok-energije-…` | `generated-6.png` | paneli na krovu i paneli koji dolijeću, svijetleća linija energije krov → zid → tlo → stub, topli prozori |
+| 5 | `kadrovi/kadar-5-realno-vrijeme-…` | `generated-2.png` | tamna noć, paneli, satelit i niski oblaci iznad kuće, planine |
+| 6 | `kadrovi/kadar-6-zelena-agenda-…` | `generated-1.png` | dan: zeleno tlo i drveće, tirkizno nebo, topao trem, paneli |
+| 7 | `kadrovi/kadar-7-crna-gora-…` | `montenegro.html?look=film` | stvarni reljef, granica, obala, Skadarsko jezero i naselja; nisko toplo sunce sa strane mora, sjenke reljefa (§2.4) |
+
+Pravila:
+- **Kompozicija:** kuća (ili zemlja) je u desnom dijelu kadra, lijeva trećina je mirna i tamna (`ink-950`) jer nosi tekst. Na telefonu je predmet u gornjih 55 % ekrana.
+- **Svjetlo i boja:** jedan topao izvor (`sun-500` / `#FFB35C`) naspram hladne plave osnove iz ink skale. Meke sjenke (PCSS ili `AccumulativeShadows` iz drei), ambijentalna okluzija, blaga izmaglica u daljini, sjaj (`Bloom`) samo na prozorima, liniji energije, suncu i svjetlima naselja, vinjeta. Dubinska oštrina samo na desktopu i samo blago.
+- **Materijali:** mat PBR materijali sa finom hrapavošću (zid, crijep, drvo, tlo, staklo panela) umjesto ravnih boja iz prototipa. Teksture, HDRI i gotovi modeli smiju biti samo CC0 (Poly Haven, ambientCG, Kenney) i svaki se upisuje u `docs/design/ASSETS.md` prije nego uđe u repozitorijum.
+- **Kuća:** crnogorska porodična kuća (dvovodni krov sa crijepom, malterisani zidovi, dimnjak, trem) po mjerama iz §2.1; niskopoligonalni stil kadrova se zadržava za okolinu (drveće, brda, susjedi).
+- **Tekst i brojevi nijesu u slici.** Sve što se čita je DOM preko scene. Kadrovi ne nose podatke; brojevi dolaze iz `data/real-data.json` i `parameters`.
+- **Provjera:** za svako poglavlje se snimak scene iz koda (isti prozor 1440 × 900 i 390 × 844, sredina opsega) stavlja pored kadra; razlike u kompoziciji, svjetlu i paleti se ispravljaju prije nego poglavlje važi kao gotovo.
+- Okvir `Landing 3 · Strana krova · stanje Istok · 1440` koristi isti kadar; razlika stanja je u DOM-u (etiketa, procenat, trake), a u kodu se kuća okreće (§2.5).
+
 ### 2.1 Scena (jedinice su metri, Y je gore, jug je +Z, istok je +X)
 
-Prototip: `prototypes/landing-scene.html?ch=1…6&progress=0…1&side=jug|jugoistok|istok|sjever` (ili `?p=0…1`). Sve je od osnovnih oblika.
+Prototip: `prototypes/landing-scene.html?ch=1…6&progress=0…1&side=jug|jugoistok|istok|sjever` (ili `?p=0…1`). Prototip je od osnovnih oblika i daje **raspored i mjere**; izgled (materijali, svjetlo, atmosfera) dolazi iz kadrova u §2.0.
 
 | Objekat | Geometrija | Napomena |
 |---|---|---|
@@ -89,12 +114,13 @@ Prelaz teksta između poglavlja: izlazni blok `opacity 1 → 0`, `y 0 → −12`
 ### 2.3 Sunce
 
 - Smjer: `(cos(el)·sin(az), sin(el), −cos(el)·cos(az))`; `DirectionalLight.position = smjer × 60`, cilj je ishodište.
-- Kamera stoji jugoistočno od kuće i gleda ka sjeverozapadu, pa je sunce iza posmatrača: **sunčev disk se ne vidi u kadru**. Kretanje sunca se čita iz sjenki koje prelaze preko krova i tla i iz vremenske trake u DOM-u.
+- Usmjereno svjetlo se kreće kao gore; sjenke prelaze preko krova i tla i prate vremensku traku u DOM-u.
+- **Poglavlje 2 prikazuje sunčev disk i luk putanje** (kadar 2): disk je emisiona kugla u boji `sun-500` sa sjajem, a luk tanka linija bijele boje 25 %. Disk ide po luku od lijevog do desnog kraja dok `t` ide 0 → 1, u ravni iza kuće okrenutoj kameri (to je znak za „kretanje sunca", ne astronomski položaj; svjetlo i dalje dolazi iz smjera iz formule). U ostalim poglavljima disk nije u kadru.
 - Ovo je stilizovan prikaz, ne proračun. Stvarni položaj sunca računa pv-engine i ne prikazuje se na landingu.
 
 ### 2.4 Crna Gora (poglavlje 7)
 
-Prototip: `prototypes/montenegro.html?progress=0…1`. Sve su stvarni podaci:
+Prototip: `prototypes/montenegro.html?progress=0…1&look=film` (bez `look=film` je raniji, ravni izgled). Ciljni izgled: `kadrovi/kadar-7-crna-gora-1440.jpg` i `-390.jpg`. Sve su stvarni podaci:
 
 | Sloj | Izvor | Kako |
 |---|---|---|
@@ -104,10 +130,25 @@ Prototip: `prototypes/montenegro.html?progress=0…1`. Sve su stvarni podaci:
 | Naselja | `data/settlements.geojson` (OSM `place = city, town, village`; 1.013 tačaka) | `Points` sa aditivnim sjajem; veličina `min(9, 0,9 + √stanovnika / 48)`, bez podatka 0,7 (selo) ili 1,2 |
 | Nazivi | 7 gradova (`place = city`) | DOM etikete, `opacity = (e − 0,6) / 0,4` |
 
+Filmski izgled (`look=film`) mijenja samo svjetlo, boje i obradu slike, ne geometriju:
+
+| Stavka | Vrijednost |
+|---|---|
+| Sunce | usmjereno, `#FFB868`, jačina 4,6, položaj (−84, 30, 44): nisko, sa strane mora; baca sjenke reljefa (mapa 4096, telefon 2048; `bias −0,0004`, `normalBias 0,25`, meke sjenke) |
+| Nebo | hemisferno `#6C8FD6` / `#0A1220`, jačina 0,85 |
+| Boje | Crna Gora `#4A5A85 → #F3EEE6` (0–2.300 m); van granice `#081228 → #132346`; more `#0C2150`; Skadarsko jezero `#0A1B3D` (ravna površina DEM-a ispod 9 m u okviru jezera) |
+| Ivice | teren van granice gubi providnost i visinu od 34 do 49 jedinica od središta; ispod je ravan u boji `#060B15`; magla `Fog(#060B15, 118, 215)` |
+| Granica | cijev u boji `#FFAE1F`, bez tonskog mapiranja, pa je hvata sjaj |
+| Obrada | `ACESFilmicToneMapping`, ekspozicija 1,2; `UnrealBloomPass(0,5, 0,7, 0,9)` (u R3F: `Bloom` iz `@react-three/postprocessing`); vinjeta i zrno su DOM sloj preko platna (`#film` u prototipu) |
+| Mreža | 640 × 640 segmenata za snimke; na sajtu 256 × 256 uz normal mapu iz iste visinske slike |
+
+- Raspored (desktop): zemlja je u desnom dijelu kadra — `camera.setViewOffset(w, h, −0,17 w, −0,02 h, w, h)` — a naslov, opis i dugmad su lijevo, kao u poglavljima 1–6. Na telefonu nema pomjeraja: naslov gore, zemlja u sredini, dugmad ispod.
+- **Tačnost geografije:** kadar se poredi sa maskom kopna unutar OSM granice (`montenegro.html?mask=1`, ista kamera) alatom `scripts/provjera-konture.html`. Stanje 4.12.2026: desktop 100,0 % piksela linije granice leži na ivici maske (do 10 px na širini 2.880), telefon 97,5 % (do 4 px na širini 1.170); svijetlog kopna van maske nema (0,00 % i 0,13 %). Svaka nova verzija kadra (i eventualna obrada kroz `Generate`) mora proći istu provjeru prije upotrebe.
+- Obrada kroz pen.dev `Generate` (zamjena pozadine nad `prototypes/shots/montenegro-film/izvor-solo-*.png`) je zatražena, ali čeka limit generisanja na nalogu; zahtjevi stoje u okviru `Landing 7 · izvor i provjera konture`. Ciljni izgled do tada (i ako obrada ne prođe provjeru) je render `look=film`.
 - Kamera (`fov 30`, telefon 44): od niskog pogleda nad Podgoricom `(x_P, 9, z_P + 16)` do `(4, 82, 74)` (telefon `(4, 118, 84)`), cilj od Podgorice ka `(2, 0, 6)`; `e = easeInOut(t)`.
 - Prelaz iz scene kuće: magla scene raste `t` 0–0,3 poglavlja 7, na `t = 0,3` se platno scene zamijeni platnom Crne Gore (`opacity` 250 ms), pa uzlet.
 - Na sajtu se visinska mapa (jedna PNG slika ~1.280 px) pravi u build-u; pregledač ne povlači 25 pločica.
-- Atribucija je vidljiva u uglu: „© OpenStreetMap contributors · Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus)".
+- Atribucija je DOM tekst u donjem lijevom uglu scene (sloj `Atribucija scene`), ne dio slike: „© OpenStreetMap contributors · Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus)".
 - Dugme „Otvori mapu" vodi na `/mapa`; prelaz stranice je običan.
 
 ### 2.5 Poglavlje 3 — „Na koju stranu gleda tvoj krov?"
@@ -276,9 +317,10 @@ Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna s
 | 3D dio (`three`, R3F, korišćeni dio drei) | lijeno, ≤ 250 KB gzip, poslije prvog prikaza (`requestIdleCallback` ili prvi skrol) |
 | Sličice u sekundi | 60 na desktopu, najmanje 30 na telefonu srednje klase |
 | Pozivi crtanja | ≤ 60 |
-| Trouglovi | ≤ 30.000 (reljef 128 × 128 uključen) |
-| Svjetla | 1 usmjereno sa sjenkom + 1 hemisferno |
-| Teksture | nijedna veća od 512 × 512 |
+| Trouglovi | ≤ 80.000 u sceni kuće; reljef Crne Gore 256 × 256 (≈ 131.000) je posebno platno i učitava se tek pred poglavlje 7 |
+| Svjetla | 1 usmjereno sa sjenkom + 1 hemisferno + mapa okruženja (HDRI 1k, samo za osvjetljenje, ne kao pozadina) |
+| Teksture | do 1024 × 1024, KTX2 (Basis); telefon 512 × 512; ukupno 3D resursa (modeli, teksture, HDRI) ≤ 1,5 MB, lijeno |
+| Obrada slike | sjaj i vinjeta na desktopu; na telefonu samo vinjeta (DOM); bez dubinske oštrine na telefonu |
 | CLS | 0 (platno ima fiksnu veličinu, fontovi sa `font-display: swap` i rezervnim metrikama) |
 | Renderovanje | `frameloop="demand"`; pauza kad je kartica skrivena ili platno van ekrana |
 | Mapa | let do zgrade ne duže od 1,6 s; paneli ne blokiraju interakciju sa mapom |
@@ -296,7 +338,7 @@ Fontovi: Bricolage Grotesque (600, 700), IBM Plex Sans (400, 500, 600), IBM Plex
 ## 9. Jezik i podaci
 
 - Landing je pisan običnim riječima: „strana krova", „koliko struje", „višak ide u mrežu i računa ti se". Stručni pojam u aplikaciji stoji samo uz kratko objašnjenje ispod.
-- Sve što se vidi na ekranima je ono što sajt prikazuje: scena je snimak three.js prototipa, mapa je snimak MapLibre prototipa sa OSM zgradama oko Aerodromske, Crna Gora je stvarni teren sa OSM granicom i naseljima.
+- Landing 1–6: slika scene je filmski kadar (ciljni izgled, §2.0); tekst, kontrole, grafikoni i brojevi preko nje su ono što sajt prikazuje. Mapa je snimak MapLibre prototipa sa OSM zgradama oko Aerodromske. Crna Gora (Landing 7) je render stvarnog terena sa OSM granicom i naseljima.
 - Brojevi u dizajnu su stvarni podaci za krov na parceli 2090/144, K.O. Podgorica III (`data/real-data.json`). Gdje podatka nema, prikazano je stanje („nepotvrđeno", „čeka potvrdu tarife", „nema unosa"), ne broj.
 - Jedini izmišljeni podaci su u okviru `Moj krov · VARIJANTA sa unosima i kalibracijom (PRIMJER) · 1440` i u pregledu CSV fajla na ekranu `Unos proizvodnje` (oba označena).
 
@@ -305,7 +347,9 @@ Fontovi: Bricolage Grotesque (600, 700), IBM Plex Sans (400, 500, 600), IBM Plex
 | Grupa | Okviri |
 |---|---|
 | Dizajn sistem | `DS · Tokeni`, `DS · Komponente` |
-| Landing desktop | `Landing 1 · Zora · 1440` … `Landing 7 · Crna Gora iz vazduha + podnožje · 1440` |
+| Landing desktop | `Landing 1 · Zora · 1440` … `Landing 7 · Crna Gora iz vazduha + podnožje · 1440`; sloj scene u svakom se zove `Scena · filmski kadar …` |
+| Landing 7 · rad | `Landing 7 · izvor i provjera konture` — stvarni prikaz, izvor za obradu, maska granice, filmski kadar, provjera konture, zahtjevi za `Generate` koji čekaju |
+| Arhiva | `Arhiva · krug 4` — pravci A, B i C (ne primjenjuju se) |
 | Landing telefon | `Landing 1 · Zora · 390` … `Landing 7 · Crna Gora iz vazduha · 390` |
 | Mapa | `Mapa · ništa izabrano`, `Mapa · izabrana zgrada`, `Mapa · crtanje poligona`, `Mapa · chat otvoren` (svaki `· 1440` i `· 390`) |
 | Tok procjene | `Detalji krova`, `Procjena`, `Prijava · unos emaila`, `Prijava · provjeri email` |
@@ -316,7 +360,10 @@ Fontovi: Bricolage Grotesque (600, 700), IBM Plex Sans (400, 500, 600), IBM Plex
 | Prototipi | `Prototipi · uživo (browser čvorovi)` — tri žive stranice iz `prototypes/` (treba lokalni server na portu 8765) |
 
 Fajlovi uz dizajn:
-- `prototypes/landing-scene.html`, `prototypes/map.html`, `prototypes/montenegro.html` — prototipi (three.js i MapLibre sa CDN-a; nijesu kod aplikacije) i `prototypes/shots/` — snimci korišćeni u okvirima.
+- `prototypes/landing-scene.html`, `prototypes/map.html`, `prototypes/montenegro.html` — prototipi (three.js i MapLibre sa CDN-a; nijesu kod aplikacije) i `prototypes/shots/` — snimci (mapa; raniji snimci scene; `montenegro-film/` sa izvorima, maskama i provjerom konture). `prototypes/krug4-scene.html` i `prototypes/shots/krug4/` su arhiva.
+- `generated.png`, `generated-1.png` … `generated-6.png` — izvorni filmski kadrovi (JPEG podaci pod nastavkom `.png`, zato ih platno ne prikazuje direktno); `kadrovi/` — isti kadrovi pripremljeni za okvire (1440 i 390) i kadar 7. `generated-4.png` (izmišljen reljef) se ne koristi.
+- `scripts/kadar.html` — priprema kadra (isijecanje, pretapanje tvrde ivice, verzija za telefon); `scripts/provjera-konture.html` — poređenje kadra Crne Gore sa maskom OSM granice.
+- `ASSETS.md` — spisak resursa trećih strana (samo CC0) sa izvorom i licencom.
 - `data/real-data.json`, `data/montenegro-border.geojson`, `data/settlements.geojson` — stvarni podaci.
 - `logo/voltis-logo.svg`, `logo/voltis-logo-na-tamnoj.svg`, `logo/voltis-znak.svg`, `logo/voltis-ikona-aplikacije.svg`.
 - `scripts/chart.js` — crta grafikone u dizajnu iz stvarnih podataka; u aplikaciji su grafikoni Recharts.
