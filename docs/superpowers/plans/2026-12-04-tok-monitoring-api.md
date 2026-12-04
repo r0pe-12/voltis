@@ -187,6 +187,7 @@ type ProductionPreviewResponse = {
 3. **CSV iz Excela na crnogorskom** (`;`, decimalni zarez, `21.11.2026.`, BOM, CRLF) i izvoz invertera u Wh umjesto kWh. → testovi u Task 6.
 4. **Stvarna proizvodnja za dane prije nego je krov praćen** (nema satelita) — prikazuje se, ali ne ulazi u `k`, i `usable_days` to pokazuje. → testovi u Task 3 i 5.
 5. **Tuđi krov ili ne-numerički ID** — 404 na sva tri endpointa i ništa upisano. → testovi u Task 4, 5, 7.
+6. **Stari podaci u `k`** — dan stariji od posljednjih 30 kalendarskih dana ne ulazi u `k`, ni kad u prozoru fali dana (FR-13). → testovi u Task 3.
 
 ---
 
@@ -197,18 +198,19 @@ type ProductionPreviewResponse = {
 **Interfaces:**
 - Consumes (Faza A, mora postojati tačno ovako):
   - `App\Contracts\Calibrator::calibrate(Roof $roof): ?Calibration`; placeholder `App\Services\Monitoring\RatioCalibrator`, vezan u `VoltisServiceProvider`.
-  - Modeli: `Roof` (`user`, `hourlySeries`, `actualProduction`, `calibration` hasOne; `kwp`, `forecast_fetched_at`, `satellite_fetched_at`), `Calibration` (`roof_id` PK, `k`, `window_days`, `deviation_before_pct`, `deviation_after_pct`, `computed_at`), `User::roofs()`, `RoofFactory::showcase()` (`kwp 3.9`).
+  - Modeli: `Roof` (`user`, `hourlySeries`, `actualProduction`, `calibration` hasOne; `kwp`, `forecast_fetched_at`, `satellite_fetched_at`), `Calibration` (`roof_id` PK, `$incrementing = false`, `$timestamps = false`, `$fillable` sa `roof_id, k, window_days, deviation_before_pct, deviation_after_pct, computed_at`), `HourlySeries` (`CREATED_AT = null`), `ActualProduction` (`UPDATED_AT = null`), `User::roofs()`, `RoofFactory::showcase()` (`kwp 3.9`).
   - `App\Support\Parameters::get(string $key): ParameterValue`; `App\Support\Sources::collect(array $srcKeys): array` sa ključevima `open-meteo-forecast`, `open-meteo-satellite`, `user`, `voltis`; `App\Exceptions\MissingParameter(string $key)`.
   - `App\Jobs\RecalibrateRoofs::handle(Calibrator $calibrator): void`.
-  - Rute `api.roofs.forecast`, `api.roofs.daily`, `api.roofs.production` (middleware `auth`) u `routes/api/monitoring.php`, kontroleri `App\Http\Controllers\Api\Monitoring\{ForecastController,DailyController,ProductionController}` (invokable, 501).
-  - `expectMatchesContract(TestResponse $response, string $fixture): void` (`tests/Support/Contract.php`); primjeri `resources/js/fixtures/{forecast,daily,production-preview}.json`.
+  - Rute `api.roofs.forecast`, `api.roofs.daily`, `api.roofs.production` (middleware `auth`) u `routes/api/monitoring.php` (Faza A Task 9, „fajl rute"), kontroleri `App\Http\Controllers\Api\Monitoring\{ForecastController,DailyController,ProductionController}` (invokable, 501).
+  - `expectMatchesContract(TestResponse $response, string $fixture): void` (klasa `Tests\Support\Contract`, funkcija u `tests/Pest.php`; semantika B5 iz Odluka orkestratora); primjeri `resources/js/fixtures/{forecast,daily,production-preview,production.request}.json`.
+  - Ugovorni testovi `tests/Feature/Contract/` za tri rute sa pripremom Faze A (B6) i `->skip('tok: monitoring-api')`; helper `Tests\Support\ShowcaseSeries::seed(Roof $roof)`.
 
 - [ ] **Step 1: Grana, tag i baze** — `git branch --show-current && git merge-base --is-ancestor faza-a HEAD && echo faza-a-ok && grep DB_DATABASE .env .env.testing` → `stream/monitoring-api`, `faza-a-ok`, `voltis_monitoring-api` / `voltis_monitoring-api_testing` (ime baze kako ga je orkestrator napravio).
-- [ ] **Step 2: Ugovori i rute** — `cat app/Contracts/Calibrator.php app/Services/Monitoring/RatioCalibrator.php app/Jobs/RecalibrateRoofs.php routes/api/monitoring.php && php artisan route:list --path=api/roofs` → potpisi i rute kao u Interfaces. Razlika → `hc send t151 "tok monitoring-api: ugovor se razlikuje od plana: <razlika>"` i stani.
+- [ ] **Step 2: Ugovori, modeli i rute** — `cat app/Contracts/Calibrator.php app/Services/Monitoring/RatioCalibrator.php app/Jobs/RecalibrateRoofs.php app/Models/Calibration.php routes/api/monitoring.php && grep -n "CREATED_AT\|UPDATED_AT" app/Models/HourlySeries.php app/Models/ActualProduction.php && php artisan route:list --path=api/roofs` → potpisi, svojstva modela i rute kao u Interfaces. Razlika → `hc send t151 "tok monitoring-api: ugovor se razlikuje od plana: <razlika>"` i stani.
 - [ ] **Step 3: Parametri kalibracije** — `grep -n "calibration_" database/seeders/ParametersSeeder.php` → četiri ključa sa vrijednostima 14, 30, 0.6, 1.1.
-- [ ] **Step 4: Prihvaćene izmjene su u Fazi A** — `resources/js/fixtures/{forecast,daily,production-preview}.json` imaju ključeve iz ZIU-1 na svim nivoima, `types/contracts.ts` ima `ForecastResponse`, `DailyResponse`, `ProductionPreviewResponse` i `ProductionRequest`, a `RecalibrateRoofs::handle` ima tijelo iz ZIU-2. Razlika → `hc send t151 "tok monitoring-api: Faza A se razlikuje od ZIU-<n>: <razlika>"` i čekaj odgovor prije Task 3.
+- [ ] **Step 4: Prihvaćene izmjene su u Fazi A** — `resources/js/fixtures/{forecast,daily,production-preview}.json` imaju ključeve iz ZIU-1 na svim nivoima, a `sources` u njima pune `SourceInfo` vrijednosti (nijedna `{}`); `production.request.json` ima `csv` jednak tekstu iz Task 6 (`php -r 'echo json_decode(file_get_contents("resources/js/fixtures/production.request.json"), true)["csv"];'` → zaglavlje + 13 redova, osmi fizički red `2026-11-27,`); `types/contracts.ts` ima `ForecastResponse`, `DailyResponse`, `ProductionPreviewResponse` i `ProductionRequest`, a `RecalibrateRoofs::handle` ima tijelo iz ZIU-2. Razlika → `hc send t151 "tok monitoring-api: Faza A se razlikuje od ZIU-<n>: <razlika>"` i čekaj odgovor prije Task 3.
 - [ ] **Step 5: Testovi Faze A prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` → sve PASS ili SKIPPED (skip samo `tok: …`).
-- [ ] **Step 6: Zapiši stanje za Task 8** — `grep -rn "tok: monitoring-api" tests` → `skip`-ovi ugovornih testova u `tests/Feature/Contract/` i red `Calibrator` u dataset-u `ContainerTest.php`.
+- [ ] **Step 6: Zapiši stanje za Task 8 i provjeri pripremu (B6)** — `grep -rn "tok: monitoring-api" tests` → `skip`-ovi ugovornih testova u `tests/Feature/Contract/` i red `Calibrator` u dataset-u `ContainerTest.php`. Zatim pročitaj ta tri testa i `tests/Support/ShowcaseSeries.php`: priprema mora pokriti četiri uslova iz Odluka orkestratora (B6) — `*_fetched_at` na krovu, potpun 2026-12-04 u `kwh_expected`, potpun 2026-11-22 u oba sloja, CSV iz `production.request.json`. Fali nešto → `hc send t151 "tok monitoring-api: priprema ugovornog testa <ruta> ne daje <uslov>; odgovor tada ima null gdje primjer nema"` i nastavi sa Task 2 (odgovor se čeka do Task 8).
 
 ---
 
@@ -267,7 +269,7 @@ type ProductionPreviewResponse = {
 - Produces:
   - `CalibrationSettings` (`final readonly`): `int $minDays, int $maxDays, float $kMin, float $kMax`; `static fromParameters(Parameters $parameters): self` (ključevi `calibration_min_days`, `calibration_max_days`, `calibration_k_min`, `calibration_k_max`; `value = null` → `MissingParameter`).
   - `RatioCalibrator::__construct(Parameters $parameters, SeriesReader $series)`.
-  - `RatioCalibrator::usableDays(Roof $roof): list<array{day: string, measured: float, actual: float}>` — upotrebljivi dani (Odluke ovog plana), najnovijih najviše `maxDays`, rastuće po danu. Jedan upit nad `actual_production` (`day < today`) + `dailyTotals` od najstarijeg takvog dana do juče.
+  - `RatioCalibrator::usableDays(Roof $roof): list<array{day: string, measured: float, actual: float}>` — upotrebljivi dani (Odluke ovog plana) iz prozora `[today − maxDays, today − 1]`, rastuće po danu. Jedan upit nad `actual_production` (`day >= today − maxDays` i `day < today`) + `dailyTotals` nad istim prozorom.
   - `RatioCalibrator::calibrate(Roof $roof): ?Calibration` — dovoljno dana i `ΣE_s > 0` → `$roof->calibration()->updateOrCreate([], [k, window_days, deviation_before_pct, deviation_after_pct, computed_at = now()])` i vraća model; inače briše red krova i vraća `null`.
 
 - [ ] **Step 1: Napiši testove koji padaju** (`beforeEach`: `$this->seed(ParametersSeeder::class)`, `travelTo('2026-12-04T09:45:49Z')`, showcase krov)
@@ -275,8 +277,10 @@ type ProductionPreviewResponse = {
   - `it('does not calibrate with fewer than fourteen usable days')` — 13 dana → `null`, `calibrations` prazna.
   - `it('removes an old factor when the data no longer suffices')` — red `k 0.9` za krov + 13 dana → `null` i red obrisan.
   - `it('clamps k to the parameter bounds', function (float $actual, float $k, float $before, float $after) {…})->with([[5.0, 0.6, 100.0, 20.0], [13.0, 1.1, 23.1, 15.4]])` — 14 dana od `2026-11-20`, izmjereno 10.0.
-  - `it('uses only the most recent thirty usable days')` — `calibrationDays` od `2026-10-25` 10 dana (10.0 / 5.0), od `2026-11-04` 15 dana (10.0 / 9.0), od `2026-11-19` 15 dana (10.0 / 9.4) → `k` 0.92, `window_days` 30 (25.10. ima 25 sati i potpun je).
-  - `it('ignores today, incomplete days and days without series')` — `calibrationDays($id, '2026-11-21', 12, 10.0, 9.2)`; 2026-12-03: `seedDay(…, 10.0, 10.0, measuredHours: 20)` + `actual` 9.2; 2026-11-01: samo `actual` 9.0 (krov tada nije praćen); 2026-12-04: `seedDay(…, 10.0, 10.0)` + `actual` 9.2 → `usableDays($roof)` ima 12 dana, `calibrate` vraća `null`.
+  - `it('uses only the last thirty calendar days')` — `calibrationDays` od `2026-10-25` 10 dana (10.0 / 5.0), od `2026-11-04` 15 dana (10.0 / 9.0), od `2026-11-19` 15 dana (10.0 / 9.4) → `k` 0.92, `window_days` 30; `usableDays($roof)[0]['day'] === '2026-11-04'` (dani 25.10.–3.11. su potpuni, ali van prozora).
+  - `it('starts the window thirty days before today', function (string $firstDay, int $usable, ?float $k) {…})->with([['2026-11-03', 13, null], ['2026-11-04', 14, 0.92]])` — `calibrationDays($id, $firstDay, 14, 10.0, 9.2)` → `count(usableDays($roof)) === $usable`; `calibrate($roof)?->k` je `$k` (± 0.001) — 3.11. je van prozora, pa 13 dana nije dovoljno.
+  - `it('does not reach for older days when the window has too few')` — `calibrationDays($id, '2026-10-15', 14, 10.0, 9.2)` + `calibrationDays($id, '2026-11-25', 9, 10.0, 9.2)` → `usableDays` 9 dana, `calibrate` vraća `null`, `calibrations` prazna.
+  - `it('ignores today, incomplete days and days without series')` — `calibrationDays($id, '2026-11-21', 12, 10.0, 9.2)`; 2026-12-03: `seedDay(…, 10.0, 10.0, measuredHours: 20)` + `actual` 9.2; 2026-11-10: samo `actual` 9.0 (u prozoru, ali bez serija — krov tada nije praćen); 2026-12-04: `seedDay(…, 10.0, 10.0)` + `actual` 9.2 → `usableDays($roof)` ima 12 dana, `calibrate` vraća `null`.
   - `it('skips a window whose satellite sum is zero')` — 14 dana izmjereno 0.0, stvarno 1.0 → `null`, bez izuzetka.
   - `it('fails loudly when a calibration parameter has no value')` — `Parameter::query()->where('key', 'calibration_k_max')->update(['value' => null])`, `Cache::forget('voltis.parameters')`, `app()->forgetInstance(Parameters::class)` → `calibrate` baca `MissingParameter`.
   - **[ZIU-2]** `it('recalibrates every roof from the nightly job')` — showcase sa `calibrationDays($id, '2026-11-20', 14, 10.0, 9.2)` + drugi krov bez podataka → `RecalibrateRoofs::dispatchSync()` → `calibrations` ima tačno jedan red, za showcase, `k` 0.92.
@@ -347,7 +351,7 @@ type ProductionPreviewResponse = {
   - `it('rejects a bad range', function (array $query, string $field) {…})->with([[['from' => '2026-12-05', 'to' => '2026-11-22'], 'to'], [['from' => '04.12.2026'], 'from'], [['from' => '2025-01-01', 'to' => '2026-12-05'], 'to']])` → 422, `assertJsonValidationErrors([$field])`.
   - `it('summarises a missing calibration')` — bez podataka → `calibration` = `{k: {value: null, src: 'voltis'}, window_days: null, usable_days: 0, computed_at: null}`; `min_days.value` 14, `max_days.value` 30, `k_min.value` 0.6, `k_max.value` 1.1, `k_max.src` `param:calibration_k_max`; `sources` ima ključ `param:calibration_min_days`.
   - `it('summarises a stored calibration')` — red `calibrations` kao u `ForecastTest` + `calibrationDays($id, '2026-11-29', 3, 10.0, 9.2)` → `calibration.k.value` 0.92, `deviation_before_pct.value` 9.1, `deviation_after_pct.value` 2.4, `window_days` 21, `usable_days` 3, `computed_at` `2026-12-04T02:00:00Z`.
-  - `it('counts entries before tracking as shown but not usable')` — `actual($id, '2026-11-01', 9.0)` bez serija → `?from=2026-11-01&to=2026-11-01`: `days.0.actual_kwh` 9.0, `expected_kwh` `null`; `calibration.usable_days` 0.
+  - `it('counts entries before tracking as shown but not usable')` — `actual($id, '2026-11-10', 9.0)` bez serija → `?from=2026-11-10&to=2026-11-10`: `days.0.actual_kwh` 9.0, `expected_kwh` `null`; `calibration.usable_days` 0.
   - `it('hides the roof from anyone but its owner')` — tuđi krov → 404; bez prijave → 401.
 
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Monitoring/DailyTest.php`
@@ -368,14 +372,14 @@ type ProductionPreviewResponse = {
 - Consumes: `LocalDay` (Task 2); `Roof::kwp`; tabela `actual_production`.
 - Produces:
   - `ImportRow` (`final readonly`): `?int $line, ?string $input, ?string $day, ?float $kwh, string $status, ?float $previousKwh, ?string $error`; `toArray(): array` (ključevi `line, input, day, kwh, status, previous_kwh, error`). `status` ∈ `new|replace|unchanged|error`; `error` ∈ kodovi iz ZIU-1 (`ProductionError`).
-  - `ProductionCsv::lines(string $csv): list<array{line: int, input: string, day: ?string, kwh: ?float, error: ?string}>` — samo raščlanjivanje (Odluke ovog plana, CSV): redovi preko `preg_split('/\R/')`, ćelije `str_getcsv($line, $delimiter, '"', '')` (PHP 8.4 traži izričit `escape`); greške `invalid_format` (≠ 2 ćelije), `invalid_date`, `empty_value`, `invalid_number` (dozvoljeno `^-?\d+(\.\d+)?$` poslije zamjene decimalnog zareza), prva greška pobjeđuje; `day` je popunjen kad god je datum ispravan.
+  - `ProductionCsv::lines(string $csv): list<array{line: int, input: string, day: ?string, kwh: ?float, error: ?string}>` — samo raščlanjivanje (Odluke ovog plana, CSV): redovi preko `preg_split('/\R/')`, ćelije `str_getcsv($line, $delimiter, '"', '')` (PHP 8.4 traži izričit `escape`), zatim se odbacuju prazne ćelije iza druge (prazna druga ćelija ostaje); greške `invalid_format` (≠ 2 ćelije), `invalid_date`, `empty_value` (druga ćelija prazna poslije `trim`), `invalid_number` (dozvoljeno `^-?\d+(\.\d+)?$` poslije zamjene decimalnog zareza), prva greška pobjeđuje; `day` je popunjen kad god je datum ispravan.
   - `ProductionPreview` (`final readonly`): `string $source` (`csv`|`manual`), `list<ImportRow> $rows`; `summary(): array{new: int, replace: int, unchanged: int, error: int}`; `toArray(bool $dryRun, int $written): array` — oblik `production-preview.json`.
   - `ProductionImport`:
     - `fromCsv(Roof $roof, string $csv): ProductionPreview` — redovi iz `ProductionCsv::lines`, zatim provjere domena;
     - `fromDay(Roof $roof, string $day, float $kwh): ProductionPreview` — jedan red, `line` i `input` `null`, iste provjere domena;
     - provjere domena redom (samo za redove bez greške): `negative_value` (`kwh < 0`), `future_day` (`day > LocalDay::today()`), `exceeds_capacity` (`round(kwh, 3) > round(kwp × 24, 3)`), `duplicate_day` (drugo i dalje pojavljivanje dana); zatim status iz jednog upita postojećih dana: nema → `new`, `round(previous, 3) == round(kwh, 3)` → `unchanged`, inače `replace` sa `previousKwh`;
     - `write(Roof $roof, ProductionPreview $preview): int` — u transakciji `upsert` redova `new` i `replace` po `['roof_id', 'day']` (`kwh`, `source` = `$preview->source`, `created_at = now()`); vraća broj upisanih.
-  - `Tests\Feature\Monitoring\PreviewFixtures::DESIGN_CSV` — tačno:
+  - `Tests\Feature\Monitoring\PreviewFixtures::designCsv(): string` — `csv` iz `resources/js/fixtures/production.request.json` (isti tekst koji šalje ugovorni test Faze A; jedan izvor, bez kopije u PHP-u). Tekst je tačno:
 
 ```text
 date,kWh
@@ -395,14 +399,14 @@ date,kWh
 ```
 
 - [ ] **Step 1: Napiši testove koji padaju** (`travelTo('2026-12-04T09:45:49Z')`; showcase krov, `kwp 3.9`; `actual($id, '2026-11-23', 3.2)`)
-  - `it('previews the design example without writing')` — `fromCsv($roof, DESIGN_CSV)` → 13 redova, `summary()` = `['new' => 11, 'replace' => 1, 'unchanged' => 0, 'error' => 1]`; red `line 4`: `day '2026-11-23'`, `kwh 3.0`, `status 'replace'`, `previousKwh` 3.2 ± 0.001; red `line 8`: `day '2026-11-27'`, `kwh null`, `status 'error'`, `error 'empty_value'`, `input '2026-11-27,'`; u `actual_production` i dalje 1 red.
+  - `it('previews the design example without writing')` — `fromCsv($roof, PreviewFixtures::designCsv())` → 13 redova, `summary()` = `['new' => 11, 'replace' => 1, 'unchanged' => 0, 'error' => 1]`; red `line 4`: `day '2026-11-23'`, `kwh 3.0`, `status 'replace'`, `previousKwh` 3.2 ± 0.001; red `line 8`: `day '2026-11-27'`, `kwh null`, `status 'error'`, `error 'empty_value'`, `input '2026-11-27,'`; u `actual_production` i dalje 1 red.
   - `it('reads a spreadsheet export in the local format')` — `"\u{FEFF}datum;kWh\r\n21.11.2026.;9,1\r\n22.11.2026;3,6\r\n3.12.2026.;10,84\r\n\r\n"` → 3 reda `new`: `line` 2, 3, 4; `day` `2026-11-21`, `2026-11-22`, `2026-12-03`; `kwh` 9.1, 3.6, 10.84.
   - `it('accepts a file without a header and a trailing empty cell')` — `"2026-11-21,9.1,\n2026-11-22,3.6"` → 2 reda `new`, `line` 1 i 2.
-  - `it('flags a bad row', function (string $row, string $error) {…})->with([['2026-11-21', 'invalid_format'], ['2026-11-21,9.1,7', 'invalid_format'], ['2026-11-21,9,1', 'invalid_format'], ['2026-02-30,1', 'invalid_date'], ['21/11/2026,1', 'invalid_date'], ['2026-11-21,abc', 'invalid_number'], ['2026-11-21,-1', 'negative_value'], ['2026-12-05,1', 'future_day'], ['2026-11-21,9100', 'exceeds_capacity']])` — CSV `"date,kWh\n{$row}"` → jedini red ima `status 'error'` i dati `error`.
+  - `it('flags a bad row', function (string $row, string $error) {…})->with([['2026-11-21', 'invalid_format'], ['2026-11-21,9.1,7', 'invalid_format'], ['2026-11-21,9,1', 'invalid_format'], ['2026-11-21,', 'empty_value'], ['2026-11-21,,', 'empty_value'], ['2026-02-30,1', 'invalid_date'], ['21/11/2026,1', 'invalid_date'], ['2026-11-21,abc', 'invalid_number'], ['2026-11-21,-1', 'negative_value'], ['2026-12-05,1', 'future_day'], ['2026-11-21,9100', 'exceeds_capacity']])` — CSV `"date,kWh\n{$row}"` → jedini red ima `status 'error'` i dati `error`.
   - `it('accepts the edge values')` — `"date,kWh\n2026-12-04,0\n2026-11-21,93.6"` → oba `new` (danas i tačno `3,9 × 24`).
   - `it('rejects a day repeated in the same file')` — dva reda `2026-11-21` → prvi `new`, drugi `error` / `duplicate_day`.
   - `it('marks an unchanged day')` — `"date,kWh\n2026-11-23,3.2"` → `unchanged`.
-  - `it('writes new and replaced days only')` — `write($roof, fromCsv($roof, DESIGN_CSV))` → 12; `actual_production` ima 12 redova; `2026-11-23` ima `kwh` 3.0 i `source 'csv'`; nema reda `2026-11-27`.
+  - `it('writes new and replaced days only')` — `write($roof, fromCsv($roof, PreviewFixtures::designCsv()))` → 12; `actual_production` ima 12 redova; `2026-11-23` ima `kwh` 3.0 i `source 'csv'`; nema reda `2026-11-27`.
   - `it('builds a single manual day')` — `fromDay($roof, '2026-12-03', 10.5)` → jedan red `new`, `line null`, `input null`, `source 'manual'`; `write` → red `2026-12-03` sa `source 'manual'`.
   - `it('checks a manual day like a csv row', …)->with([['2026-12-05', 1.0, 'future_day'], ['2026-12-03', -1.0, 'negative_value'], ['2026-12-03', 94.0, 'exceeds_capacity']])`.
 
@@ -421,14 +425,14 @@ date,kWh
 - Test: `tests/Feature/Monitoring/ProductionEndpointTest.php`
 
 **Interfaces:**
-- Consumes: `ProductionImport`, `ProductionPreview`, `PreviewFixtures::DESIGN_CSV` (Task 6); `MonitoringFixtures` (Task 2).
+- Consumes: `ProductionImport`, `ProductionPreview`, `PreviewFixtures::designCsv()` (Task 6); `MonitoringFixtures` (Task 2).
 - Produces:
   - `ProductionRequest`: `prepareForValidation()` postavlja `dry_run = true` kad ga nema; pravila: `dry_run` `boolean`; `csv` `required_without:day`, `prohibits:day,kwh`, `string`, `max:65536`; `day` `required_without:csv`, `date_format:Y-m-d`; `kwh` `required_with:day`, `numeric`; `attributes()`: `day` → `datum`, `kwh` → `proizvodnja`, `csv` → `CSV fajl`, `dry_run` → `pregled`; `isDryRun(): bool`.
   - `ProductionController::__invoke(ProductionRequest $request, int $roof, ProductionImport $import): JsonResponse` — krov preko vlasnika; `csv` → `fromCsv`, inače `fromDay`; `written = isDryRun() ? 0 : write(...)`; 200 sa `$preview->toArray($dryRun, $written)`.
 
 - [ ] **Step 1: Napiši testove koji padaju** (`beforeEach`: `travelTo('2026-12-04T09:45:49Z')`, `$this->seed(ParametersSeeder::class)`, showcase krov, `actual($id, '2026-11-23', 3.2)`, `actingAs` vlasnika; `postJson(route('api.roofs.production', ['roof' => $roof->id]), $body)`)
-  - `it('previews a csv without writing by default')` — `['csv' => DESIGN_CSV]` → 200; `dry_run true`, `source 'csv'`, `summary` `{new: 11, replace: 1, unchanged: 0, error: 1}`, `written 0`, `rows.6.error` `empty_value`; `actual_production` ima 1 red; `expectMatchesContract($response, 'production-preview.json')`.
-  - `it('writes a csv when asked')` — `['csv' => DESIGN_CSV, 'dry_run' => false]` → `written 12`, `actual_production` 12 redova.
+  - `it('previews a csv without writing by default')` — `['csv' => PreviewFixtures::designCsv()]` → 200; `dry_run true`, `source 'csv'`, `summary` `{new: 11, replace: 1, unchanged: 0, error: 1}`, `written 0`, `rows.6.error` `empty_value`; `actual_production` ima 1 red; `expectMatchesContract($response, 'production-preview.json')`.
+  - `it('writes a csv when asked')` — `['csv' => PreviewFixtures::designCsv(), 'dry_run' => false]` → `written 12`, `actual_production` 12 redova.
   - `it('writes one manual day that the daily view then shows')` — `['day' => '2026-12-03', 'kwh' => 10.5, 'dry_run' => false]` → `written 1`, `source 'manual'`; `getJson(route('api.roofs.daily', ['roof' => $roof->id, 'from' => '2026-12-03', 'to' => '2026-12-03']))` → `days.0.actual_kwh` 10.5.
   - `it('rejects a malformed request', function (array $body, string $field) {…})->with([[[], 'day'], [['csv' => 'x', 'day' => '2026-12-03', 'kwh' => 1], 'csv'], [['day' => '03.12.2026', 'kwh' => 1], 'day'], [['day' => '2026-12-03'], 'kwh'], [['day' => '2026-12-03', 'kwh' => 'deset'], 'kwh'], [['csv' => str_repeat('a', 65537)], 'csv'], [['csv' => 'x', 'dry_run' => 'možda'], 'dry_run']])` → 422 sa greškom na polju; ništa upisano.
   - `it('answers validation in Montenegrin')` — `[]` → `errors.day.0` sadrži `datum`.
@@ -446,7 +450,9 @@ date,kWh
 **Files:**
 - Modify: `tests/Feature/Foundation/ContainerTest.php` (samo red `// tok: monitoring-api`), ugovorni testovi iz Task 1 Step 6 (samo `->skip('tok: monitoring-api')`)
 
-- [ ] **Step 1: Ugovorni testovi toka (README pravilo 6)** — skini `->skip('tok: monitoring-api')` sa testova iz Task 1 Step 6 i obriši red `Calibrator` (`// tok: monitoring-api`) iz dataset-a `NotImplemented` u `ContainerTest.php`; ništa drugo. `php artisan test --compact tests/Feature/Contract tests/Feature/Foundation/ContainerTest.php` → PASS. Ako ugovorni test Faze A pada zbog svog zahtjeva ili podataka (ne zbog oblika odgovora), ne mijenjaj ga: zapiši u poruku iz Step 6.
+- [ ] **Step 1: Ugovorni testovi toka (README pravilo 6)** — skini `->skip('tok: monitoring-api')` sa testova iz Task 1 Step 6 i obriši red `Calibrator` (`// tok: monitoring-api`) iz dataset-a `NotImplemented` u `ContainerTest.php`; ništa drugo. `php artisan test --compact tests/Feature/Contract tests/Feature/Foundation/ContainerTest.php` → PASS. Pripremu tih testova piše Faza A (B6); tok je ne mijenja. Ako test pada:
+  - zbog oblika odgovora (ključ, tip) → greška ovog toka: ispravi kod u `app/…/Monitoring/` i ponovi;
+  - zbog pripreme (npr. `null` u odgovoru jer krov nema `*_fetched_at` ili dan nije potpun — uslovi iz Odluka orkestratora, B6) → `hc send t151 "tok monitoring-api: ugovorni test <ime> pada zbog pripreme: <šta fali>"` i čekaj odgovor; test ne diraj.
 - [ ] **Step 2: Stvarne serije (ako je `series` spojen)** — `git log main --merges --oneline | grep series` → ako postoji, `git merge main`, pa:
 
 ```bash
@@ -459,4 +465,4 @@ Expected: dva dana; uz pv-engine `days.0.hours` ima 24 sata sa kWh i `total_kwh.
 - [ ] **Step 3: Cijeli paket** — `php artisan test --compact` → sve PASS ili SKIPPED (skip samo sa razlogom drugog toka).
 - [ ] **Step 4: Stil i statika** — `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse` → bez grešaka.
 - [ ] **Step 5: Vlasništvo** — `git diff --name-only main...HEAD` → samo putanje pod `app/Http/Controllers/Api/Monitoring/`, `app/Http/Requests/Monitoring/`, `app/Services/Monitoring/`, `routes/api/monitoring.php`, `tests/Feature/Monitoring/`, plus `tests/Feature/Foundation/ContainerTest.php` (jedan obrisan red) i ugovorni testovi (samo obrisan `->skip`). Ako su Step 1–4 nešto promijenili: `git commit -am "chore(monitoring): contract tests and final checks"`.
-- [ ] **Step 6: Javi** — `hc send t151 "tok monitoring-api: gotovo, stream/monitoring-api, RatioCalibrator + /forecast, /daily, /production; dan sata = lokalni dan ts−30 min, nepotpun dan = null; stvarne serije <provjerene sa pv-engine|bez pv-engine|series nije spojen>; <ugovorni testovi Faze A: ok|nalaz>"`.
+- [ ] **Step 6: Javi** — `hc send t151 "tok monitoring-api: gotovo, stream/monitoring-api, RatioCalibrator (prozor 30 kalendarskih dana) + /forecast, /daily, /production; dan sata = lokalni dan ts−30 min, nepotpun dan = null; stvarne serije <provjerene sa pv-engine|bez pv-engine|series nije spojen>; ugovorni testovi Faze A: ok"`.

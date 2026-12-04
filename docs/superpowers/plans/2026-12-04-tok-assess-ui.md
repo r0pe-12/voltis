@@ -6,22 +6,28 @@
 
 **Architecture:** Stranice u `resources/js/pages/assess/` su tanke: sklapaju komponente i hook-ove iz `resources/js/features/assess/`. Čista logika (parsiranje brojeva u crnogorskom formatu, orijentacija, model forme, pretvaranje u `AssessRequest`, priprema prikaza rezultata) je u `features/assess/lib/` i ima vitest testove bez DOM-a; komponente imaju testove sa `@testing-library/react`. Krov dolazi iz `useMapStore` (tok `map`) ili iz `sessionStorage`; forma se sinhronizuje u `useAssessmentStore.draft`; `POST /api/assess` ide kroz `@/lib/api`, a rezultat se pamti u `useAssessmentStore.result` i u `sessionStorage`, da `/procjena/{id}` radi i poslije osvježavanja.
 
-**Tech Stack:** React 19, TypeScript, Inertia 3 (`router`, `Link`, `usePage`, `Head`), Wayfinder (`@/routes`), Tailwind v4 (tokeni iz `docs/design/tokens.json`), shadcn (`button`, `toggle-group`, `slider`, `skeleton`, `badge`), Recharts, `motion`, zustand (store-ovi Faze A), vitest + jsdom + `@testing-library/react`.
+**Tech Stack:** React 19, TypeScript, Inertia 3 (`router`, `Link`, `usePage`, `Head`), Wayfinder (`@/routes`), Tailwind v4 (tokeni iz `docs/design/tokens.json`), shadcn (`button`, `toggle-group`, `slider`, `skeleton`, `badge`), Recharts, `motion` (uvoz uvijek iz `motion/react`), zustand (store-ovi Faze A), vitest + jsdom + `@testing-library/react` + `@testing-library/jest-dom` (setup Faze A).
 
 **Spec:** `docs/SPEC.md` §6.1 (krov, nagib, iskoristiva površina), §7 (pravila), §8 (isplativost), §12.1 (ekrani 2 i 3), §13 (kad se nudi paket); `docs/superpowers/specs/2026-12-04-voltis-design.md` §6.1–6.2 (`Sourced`, `POST /api/assess`), §10 (`stale`, 503), §12.2 (brojevi i izvori), §13 (CO₂ jedna vrijednost, ušteda sa PDV-om); plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 9 (rute, stranice, primjeri) i Task 10 (tipovi, `lib/api`, `lib/format`, `SourceBadge`, store-ovi, layout); dizajn `docs/design/export/{detalji-krova,procjena,stanje-ucitavanje,stanje-izvor-nedostupan}-{1440,390}.png`, `docs/design/MOTION.md` §3.3, §4, §5, `docs/design/tokens.json`, `docs/design/data/real-data.json`; tekstovi pravila iz `docs/superpowers/plans/2026-12-04-tok-rules.md`.
 
-## Zahtjev za izmjenu ugovora — prihvaćeno
+## Zahtjev za izmjenu ugovora — riješeno
 
-Oba zahtjeva ovog toka orkestrator je prihvatio i upisao u Fazu A; Task 1 provjerava da su primijenjeni.
+Oba zahtjeva ovog toka su upisana u Fazu A; Task 1 samo provjerava da su primijenjeni. Otvorenih zahtjeva nema.
 
 1. **`AssessResponse.inputs: AssessRequest`** (= `assessments.inputs`; u `assess.json` = `assess.request.json`). Služi za tekst preporuke sa korisnikovim brojevima („…koliko potrošiš (5.000 kWh) i manji je od tvoje priključne snage (11 kW)") i za „Izmijeni podatke", i kad procjena stiže iz `GET /api/assessments/{id}`.
-2. **`ApiError.errors: Record<string, string[]>`** u `lib/api.ts` (= `errors` iz tijela odgovora 422, inače `{}`). UI po njemu zna da je 422 na `consumption.value` i poruku prikazuje ispod polja potrošnje.
+2. **`ApiError.errors: Record<string, string[]>`** u `lib/api.ts` (= `errors` iz tijela odgovora 422, inače `{}`). Konstruktor je `new ApiError(status: number, message: string, errors: Record<string, string[]> = {})`. UI po `errors` zna da je 422 na `consumption.value` i poruku prikazuje ispod polja potrošnje.
 
 **Ostalo iz ugovora (pinovi t151), plan ih samo koristi:**
 - `AssessResponse.stale` i `AssessResponse.fetched_at` (ZIU-2 iz plana `pvgis-assess`); zastarjeli rezultat se prikazuje kao posljednji podatak sa datumom.
-- `GET /api/assessments/{assessment}` → `AssessResponse` (`api.assessments.show`, ZIU-5) za `/procjena/{id}` poslije osvježavanja.
-- `AssessRequest.emapa_building_id?: number | null` (ZIU-1, dizajn spec §6.2): mapa ga upisuje u `useAssessmentStore.draft` za eMapa zgradu; ovaj tok ga šalje u `POST /api/assess` (`RoofTarget.emapaId`).
+- `GET /api/assessments/{assessment}` → `AssessResponse` (`api.assessments.show`, ZIU-5) za `/procjena/{id}` poslije osvježavanja. Stranica `/procjena/{assessment}` dobija prop `assessment: string` (UUID), bez vezivanja modela.
+- `AssessRequest.emapa_building_id?: number | null` (ZIU-1, dizajn spec §6.2): mapa ga upisuje u `useAssessmentStore.draft` za eMapa zgradu; ovaj tok ga šalje u `POST /api/assess` (`RoofTarget.emapaId`) **zajedno sa `polygon`** (obris eMape) — `polygon` je zabranjen samo uz `building_id` (odluka B3).
+- **Nagib i strana krova (odluka M13, SPEC §6.1 t.7, FR-14):** `tilt_deg` se šalje samo kad ga je korisnik izabrao (`tiltTouched`), a `aspect_deg` samo kad je korisnik okrenuo strelicu na mapi; inače oba idu kao `null` i server bira vrijednost i izvor (`param:default_tilt_sloped` / `pvgis`, `voltis` / `overture`). Mapa po M13 upisuje `draft.aspect_deg` samo kad je korisnik okrenuo strelicu (inače `null`), pa ovaj tok čita „korisnik je okrenuo" kao `draft.aspect_deg != null`; `useMapStore.aspectDeg` služi samo za prikaz strane krova na Detaljima.
 - `roof_type` iz `useAssessmentStore.draft` (upisuje ga mapa prije prelaska na `/procjena`) ima prednost nad `suggestRoofType`, i kad se krov promijeni (plan `2026-12-04-tok-map.md`, tačka 3).
+- Krov iz nacrta ima prednost nad trenutnim izborom na mapi: kad nacrt nosi krov (`building_id`, `emapa_building_id` ili `polygon`), a `useMapStore.selection` je druga zgrada (npr. „Izmijeni podatke" na starijoj procjeni), Detalji rade nad krovom iz nacrta (`resolveRoofTarget`, Task 3).
+- `AssessResponse.recommendation.variants: { side: 'istok' | 'zapad'; aspect_deg: number; kwh_year: Sourced<number> }[]` (odluka M15, R6; prazna lista kad R6 ne važi; računa `pvgis-assess`). Procjena ih prikazuje kad lista nije prazna (Task 7).
+- Store akcije (Faza A Task 10): `useMapStore.select(building)`, `setAspect(deg | null)`, `clear()` (briše izbor i `aspectDeg`), `finishDrawing(polygon)`; `useAssessmentStore.setDraft(patch)` je **plitko spajanje**, `reset()` briše i `draft` i `result`.
+- Testno okruženje (Faza A, odluka B2): `resources/js/test/setup.ts` uvozi `@testing-library/jest-dom/vitest`, radi `afterEach(cleanup)` i dodaje jsdom dodatke (`ResizeObserver`, `IntersectionObserver`, `matchMedia`, pointer capture, `scrollIntoView`). Tok ne pravi svoje dodatke za te stvari.
+- `VITE_USE_FIXTURES` prepoznaje i putanje sa parametrima (`/api/assessments/:assessment` → `assess.json`).
 - 422 na `consumption.value` za račun bez potvrđenih tarifa (T1): poruka ispod polja i dugme `Unesi u kWh`.
 - „Sačuvaj i prati" (dizajn spec §6.3, plan `2026-12-04-tok-auth-roofs.md`): prijavljen → `POST /api/roofs` sa `RoofStoreRequest = { assessment_id }`; gost → `/prijava?assessment=<uuid>`, a dalje (email, potvrda prijave, čuvanje krova, `/moj-krov`) vodi `auth-roofs`.
 - CO₂ je jedna vrijednost (IFI faktor), bez raspona.
@@ -33,13 +39,13 @@ Oba zahtjeva ovog toka orkestrator je prihvatio i upisao u Fazu A; Task 1 provje
 - Prije koda aktiviraj skill-ove `inertia-react-development`, `wayfinder-development` i `tailwindcss-development`.
 - Tekst za korisnika je na crnogorskom (latinica, ijekavica) i tačno kao u sekciji **Tekstovi** ispod; svi tekstovi žive u `features/assess/copy.ts`. Kod, imena i komentari su na engleskom.
 - Brojevi kroz `formatNumber` iz `@/lib/format` (`sr-Latn-ME`): kWh, €, kg, kWh po kWp i m² bez decimala osim površine (2 decimale: 159,93); kWp i kW najviše 1 decimala bez nule na kraju (3,9; 11) i emisioni faktor najviše 2 (0,83) kroz `formatCompact` (Task 2); stepeni bez decimala; rok povrata 1 decimala. Datum `formatDate` iz `@/lib/format`, vrijeme `formatTime` (Task 2), oba u `Europe/Podgorica`.
-- **Nema konstanti ni izmišljenih vrijednosti:** frontend ne računa proizvodnju, uštedu, najveću snagu krova ni pragove; svaki broj dolazi iz odgovora API-ja ili iz `GET /api/parameters`. `null` se prikazuje kao „—" uz stanje („čeka potvrdu tarife", „nepotvrđeno", „čeka parametar", „računa se u procjeni"), nikad kao 0. Dozvoljene UI konstante: ponuđeni nagibi 10/20/30/40°, klizač 0–60°, korak napretka 800 ms, pravila R1–R3 uvijek vidljiva u skraćenoj listi.
-- Uz svaki broj stoji `<SourceBadge>` (FR-14) kad je njegov `src` u rječniku `sources`; vrijednost koja čeka tarifu dobija oznaku „nepotvrđeno".
+- **Nema konstanti ni izmišljenih vrijednosti:** frontend ne računa proizvodnju, uštedu, najveću snagu krova ni pragove; svaki broj dolazi iz odgovora API-ja ili iz `GET /api/parameters`. `null` se prikazuje kao „—" uz stanje („čeka potvrdu tarife", „nepotvrđeno", „čeka parametar", „računa se u procjeni"), nikad kao 0. Podrazumijevani nagib i stranu krova bira server, pa ih forma ne šalje dok ih korisnik ne izabere (M13). Dozvoljene UI konstante: ponuđeni nagibi 10/20/30/40°, klizač 0–60°, korak napretka 800 ms, pravila R1–R3 uvijek vidljiva u skraćenoj listi, spisak ključeva tarifa koje traži konverter računa (`TARIFF_KEYS`, Task 4).
+- Uz svaki broj stoji `<SourceBadge>` (FR-14) kad je njegov `src` u rječniku izvora; vrijednost koja čeka tarifu dobija oznaku „nepotvrđeno". Rječnik izvora je stvaran (odluka M14): na Detaljima `roofSources(target, index)` = `sources` zgrade iz `GET /api/buildings/at` + izvori parametara + opisi `voltis`/`user` istim tekstom kao tok `map` (Task 4); na Procjeni `result.sources`. Test ne smije sam dodati izvor koji produkcija nema.
 - Pregledač zove samo naš API kroz `@/lib/api` (`apiGet`, `apiPost`). Putanje stranica i API-ja iz Wayfinder-a (`@/routes`, `.url()`), nikad ručno pisani URL. U planu `api.assess`, `assess.result`, `pack` … označavaju Wayfinder rutu tog imena (tačan uvoz po Task 1).
 - Tokeni: samo Tailwind klase iz tokena Faze A (`bg-sun-500`, `text-ink-950`, `bg-card`, `border-border`, `font-display`, `font-mono`, `rounded-lg`, `shadow-md` …); bez heks boja u komponentama.
-- Kretanje po `MOTION.md` §3.3: animira se samo `opacity` i `transform`; uz `prefers-reduced-motion` (`useReducedMotion()` iz `motion`) sve je odmah u krajnjem stanju, skelet ne pulsira; brojači imaju vizuelno skriven konačan tekst, a animirani prikaz `aria-hidden`.
+- Kretanje po `MOTION.md` §3.3: animira se samo `opacity` i `transform`; uz `prefers-reduced-motion` (`useReducedMotion()` iz `motion/react`) sve je odmah u krajnjem stanju, skelet ne pulsira; brojači imaju vizuelno skriven konačan tekst, a animirani prikaz `aria-hidden`.
 - Responzivno po okvirima 1440 i 390; mete dodira najmanje 44 × 44 px; forma radi samo tastaturom (radio grupe, `fieldset`/`legend`, greške preko `aria-describedby`).
-- Testovi: vitest + jsdom + `@testing-library/react` (`fireEvent`; `user-event` nije instaliran). Nijedan test ne ide na mrežu: `@/lib/api` i `router` iz `@inertiajs/react` se mockuju (`vi.mock`). Radix komponente u jsdom-u traže `installDomShims()` (Task 5).
+- Testovi: vitest + jsdom + `@testing-library/react` (`fireEvent`; `user-event` nije instaliran) + jest-dom matcher-i. Nijedan test ne ide na mrežu: `@/lib/api` i `router` iz `@inertiajs/react` se mockuju (`vi.mock`). jest-dom, čišćenje DOM-a poslije svakog testa i jsdom dodatke za Radix/motion daje setup Faze A (`resources/js/test/setup.ts`); tok ne pravi svoje dodatke ni `test-support/dom.ts`. Store-ovi se u testovima pune njihovim akcijama (`select`, `setAspect`, `finishDrawing`, `setDraft`), a prije svakog testa `useMapStore.getState().clear()` i `useAssessmentStore.getState().reset()`.
 - Rad nad primjerima: dok `pvgis-assess` nije spojen, ručna provjera ide sa `VITE_USE_FIXTURES=true` (Faza A `lib/api.ts`).
 
 **Pretpostavljena polja ugovora** (provjera u Task 1; ako se ime razlikuje, u kodu i testovima važi `contracts.ts`):
@@ -47,12 +53,12 @@ Oba zahtjeva ovog toka orkestrator je prihvatio i upisao u Fazu A; Task 1 provje
 | Tip / store | Polja koja plan koristi |
 |---|---|
 | `AssessRequest` | `building_id`, `emapa_building_id`, `polygon`, `roof_type`, `tilt_deg`, `aspect_deg`, `consumption {kind, value, values}`, `connection_kw`, `phases`, `has_discount`, `building_type`, `overrides {kwp, price_per_kwp, usable_factor, panel_wp_per_m2}` |
-| `AssessResponse` | `id`; `roof.{area_m2, usable_area_m2, max_kwp, aspect_deg, tilt_deg}` (`Sourced`), `roof.centroid`, `roof.in_montenegro`; `production.{kwp, kwh_year, kwh_month, specific_yield}`; `recommendation.{kwp, regime, pack_eligible, rules[{id, fired, title, explanation, basis}], warnings: string[]}`; `economics.{investment, savings_year, payback_years, co2_kg_year}`; `sources`; `fetched_at`, `stale`, `inputs: AssessRequest` |
-| `BuildingAtResponse` | `source`, `geometry` (uvijek `Polygon`), `area_m2`, `height_m`, `num_floors`, `roof_shape`, `roof_code`, `parcel {parcel_no, cadastral_municipality, municipality}` (Overture: `null`), `building_id`, `emapa_id`, `sources` |
+| `AssessResponse` | `id`; `roof.{area_m2, usable_area_m2, max_kwp, aspect_deg, tilt_deg}` (`Sourced`), `roof.centroid`, `roof.in_montenegro`; `production.{kwp, kwh_year, kwh_month, specific_yield}`; `recommendation.{kwp, regime, pack_eligible, rules[{id, fired, title, explanation, basis}], warnings: string[], variants: {side, aspect_deg, kwh_year}[]}`; `economics.{investment, savings_year, payback_years, co2_kg_year}` (van CG po odluci M11 bez vrijednosti — tačan oblik iz `contracts.ts`, Task 1); `sources`; `fetched_at`, `stale`, `inputs: AssessRequest` |
+| `BuildingAtResponse` | `source`, `geometry` (uvijek `Polygon`), `building_class` (Overture `class`; eMapa `null`), `area_m2: Sourced<number> \| null` (src `emapa` \| `voltis`), `height_m`, `num_floors: Sourced<number> \| null`, `roof_shape`, `roof_code`, `roof_direction_deg`, `parcel {id, parcel_no, cadastral_municipality, municipality}` (Overture: `null`; eMapa K.O. velikim slovima, npr. `PODGORICA III`), `building_id`, `emapa_id`, `sources` |
 | `ParametersResponse` | `parameters: ParameterItem[]`, `ParameterItem = { key, value: number \| null, unit, valid_from, valid_to, source: SourceInfo }` |
-| `ApiError` | `status`, `message`, `errors: Record<string, string[]>` |
-| `useMapStore` | `selection` (`{kind:'building', building}` \| `{kind:'drawn', polygon}` \| `null`), `aspectDeg` |
-| `useAssessmentStore` | `draft: Partial<AssessRequest>` (mapa upisuje `building_id`, `emapa_building_id`, `polygon`, `roof_type`, `aspect_deg`), `result: AssessResponse \| null`, `setDraft`, `setResult`, `reset` |
+| `ApiError` | `constructor(status: number, message: string, errors: Record<string, string[]> = {})`; polja `status`, `message`, `errors` |
+| `useMapStore` | `selection` (`{kind:'building', building}` \| `{kind:'drawn', polygon}` \| `null`), `aspectDeg`, `select(building)`, `setAspect(deg \| null)`, `clear()`, `finishDrawing(polygon)` |
+| `useAssessmentStore` | `draft: Partial<AssessRequest>` (mapa upisuje `building_id`, `emapa_building_id`, `polygon`, `roof_type`, a `aspect_deg` samo kad je korisnik okrenuo strelicu, inače `null`), `result: AssessResponse \| null`, `setDraft(patch)` (plitko spajanje), `setResult`, `reset()` (briše `draft` i `result`) |
 
 ## Tekstovi (`features/assess/copy.ts`)
 
@@ -62,7 +68,7 @@ Oba zahtjeva ovog toka orkestrator je prihvatio i upisao u Fazu A; Task 1 provje
 |---|---|
 | `stepper` | `Krov` · `Detalji` · `Procjena` |
 | `details.title` | `Detalji krova` |
-| `details.subtitle` | dijelovi spojeni sa ` · `: `K.O. {ko}` (ako ima parcelu), `krov {površina} m²` (ako je poznata), `gleda na {strana}` (ako je poznat azimut; ravan krov: `paneli gledaju na jug`); bez parcele i površine: `Nacrtani krov` za `drawn`, `Zgrada sa mape` za `overture` |
+| `details.subtitle` | dijelovi spojeni sa ` · `: `K.O. {ko}` (ako ima parcelu), `krov {površina} m²` (ako je poznata), `gleda na {strana}` (ako je poznat azimut; ravan krov: `paneli gledaju na jug`); bez parcele i površine: `Nacrtani krov` za `drawn`, inače `Zgrada sa mape`; K.O. ide kroz `formatPlaceName` (Task 3) |
 | `roofType` | naslov `Tip krova`; `Ravan` / `paneli na nosačima`; `Jednovodni` / `jedna kosa ploha`; `Dvovodni` / `dvije plohe, sljeme`; telefon: `Ravan`, `Jednovod.`, `Dvovodni`; greška `Izaberi tip krova.` |
 | `tilt` | naslov `Nagib krova`; pomoć `Izaberi sličicu najbližu svom krovu. Ne moraš znati tačan ugao.`; kartice `10°`/`blag`, `20°`/`umjeren`, `30°`/`najčešći`, `40°`/`strm`; klizač `ili unesi tačan nagib`; ravan krov: naslov `Nagib panela na nosačima`, pomoć `Ako ne izabereš, Voltis uzima najbolji nagib za tvoje mjesto (PVGIS).`, vrijednost `najbolji (PVGIS)`, dugme `Vrati na najbolji`; kosi krov bez podrazumijevanog nagiba: vrijednost `podrazumijevano (Voltis)` |
 | `consumption` | naslov `Potrošnja struje`; pomoć `Sa računa. Dovoljan je jedan od tri načina.`; segmenti `Godišnje (kWh)` · `Mjesečni račun (€)` · `12 mjeseci` (telefon `Godišnje` · `Račun €` · `12 mj.`); `Godišnja potrošnja` / `Zbir 12 računa ili podatak sa godišnjeg obračuna.`; `Prosječan mjesečni račun` / `Iznos sa računa, sa PDV-om.`; napomena kad tarife čekaju potvrdu `Iz računa još ne možemo izračunati kWh: tarife čekaju potvrdu. Ako možeš, upiši potrošnju u kWh.`; `Potrošnja po mjesecima` / `Prepiši kWh sa 12 posljednjih računa.`; greške `Upiši godišnju potrošnju u kWh, broj veći od 0.`, `Upiši iznos računa u eurima, broj veći od 0.`, `Upiši potrošnju za svih 12 mjeseci; zbir mora biti veći od 0.`; dugme `Unesi u kWh` (u režimu računa, uz napomenu o tarifama ili grešku servera); greška servera za `consumption.value` (422) se prikazuje doslovno, bez prevoda |
@@ -77,7 +83,9 @@ Oba zahtjeva ovog toka orkestrator je prihvatio i upisao u Fazu A; Task 1 provje
 | `result.header` | nadnaslov `Procjena · {datum} u {vrijeme}` (CSS `uppercase`); naslov `Procjena za tvoj krov`; podnaslov `Parcela {broj}, K.O. {ko} · ` (ako je poznata) + `{tip} krov, nagib {n}°, gleda na {strana}` (`ravan`/`jednovodni`/`dvovodni`); dugme `Izmijeni podatke` |
 | `result.hero` | `Preporučena snaga sistema`; jedinica `kWp`; ispod `kWp je snaga panela na punom suncu.`; čipovi `net_metering` → `neto mjerenje`, `pojednostavljeni postupak`; `net_billing` → `neto obračun`, `redovni postupak`; `out_of_scope` → `van obima Voltisa` |
 | `result.heroText` | ograničenje: bez ograničenja `Ovoliki sistem godišnje proizvede otprilike koliko potrošiš{ (X kWh)}` + (R3 `false`) ` i manji je od tvoje priključne snage (Y kW)` + `.`; R2 `true` → `Snaga je ograničena veličinom krova.`; R3 `true` → `Snaga je ograničena tvojom priključnom snagom (Y kW).`; `overrides.kwp` → `Ovo je snaga koju si sam izabrao.`; režim: `net_metering` → `Važi neto mjerenje: višak ide u mrežu i računa ti se, a obračun je jednom godišnje.`; `net_billing` → `explanation` pravila R5; `out_of_scope` → prvo upozorenje ili `Ovaj sistem je van obima Voltisa.` |
-| `result.tiles` | `Godišnja proizvodnja` kWh / `{x} kWh po kWp panela`; `Investicija` € / `oko {x} €/kWp` (bez vrijednosti `čeka cijenu`); `Godišnja ušteda` € / `sa PDV-om` (bez vrijednosti `čeka potvrdu tarife`); `Rok povrata` `god.` / `investicija ÷ ušteda` (bez vrijednosti `zavisi od uštede`); `Ušteda CO₂` `kg/god.` / `faktor {x} kg po kWh` |
+| `result.tiles` | `Godišnja proizvodnja` kWh / `{x} kWh po kWp panela`; `Investicija` € / `oko {x} €/kWp` (bez vrijednosti `čeka cijenu`); `Godišnja ušteda` € / `sa PDV-om` (bez vrijednosti `čeka potvrdu tarife`); `Rok povrata` `god.` / `investicija ÷ ušteda` (bez vrijednosti `zavisi od uštede`); `Ušteda CO₂` `kg/god.` / `faktor {x} kg po kWh`; krov van CG (`roof.in_montenegro === false`): opis svake ekonomske pločice bez vrijednosti je `ne važi van Crne Gore` |
+| `result.variants` | naslov `Istočna i zapadna varijanta`; redovi `Istok` / `Zapad` sa `{kWh} kWh godišnje` |
+| `sources` | opisi izvora koje pregledač sam dodaje, isti tekst kao tok `map`: `voltis` → `Voltis — proračun iz obrisa (naša metoda)` (link na stranicu Izvori), `user` → `Tvoj izbor na mapi` |
 | `result.chart` | `Proizvodnja po mjesecima` / `kWh · klimatski prosjek 2005–2023`; mjeseci `jan feb mar apr maj jun jul avg sep okt nov dec` (telefon `j f m a m j j a s o n d`); ispod, samo uz paket: `Ovih 12 vrijednosti ide i u CEDIS obrazac 153-DEV-001.` |
 | `result.rules` | `Zašto {kWp} kWp?` / `Aktivirana pravila ekspertnog sistema`; statusi `aktivirano`, `nije aktivirano`, `čeka parametar`; red osnova `Osnov · {basis}` (+ ` · čeka parametar` za `fired: null`); dugme `Prikaži svih {n} pravila` / `Prikaži manje`; upozorenja naslov `Upozorenja` |
 | `result.next` | `Sačuvaj i prati` / `Prijava emailom, bez lozinke. Svaki dan poredimo očekivano, izmjereno i stvarno.` / dugme `Sačuvaj i prati` (u toku `Čuvam…`; greška `Krov nije sačuvan. Pokušaj ponovo.`); `Pripremi dokumentaciju` / `Obrasci 153-DEV-001, 153-DEV-002 i Prilog 1, popunjeni tehničkim podacima ovog krova.` / dugme `Pripremi dokumentaciju`; zgrada: `Zgrada sa više stanova` / `explanation` pravila R12 |
@@ -92,7 +100,9 @@ Oba zahtjeva ovog toka orkestrator je prihvatio i upisao u Fazu A; Task 1 provje
 4. **PVGIS ne odgovara (503), throttle (429), 422 na potrošnji, dupli klik** — jedna poruka na crnogorskom (422 na `consumption.value` ispod polja potrošnje, uz `Unesi u kWh` za račun), unos ostaje, ide tačno jedan zahtjev; zastarjeli rezultat (`stale`) nosi datum. → Task 4, Task 6 i Task 8.
 5. **Krov van CG, zgrada sa više stanova, snaga iznad priključka** — nema dugmeta „Pripremi dokumentaciju"; za zgradu stoji objašnjenje R12. → Task 7 i Task 8.
 
-Dodatno pokriveno u zadacima: ravan krov ne šalje azimut sa mape (Task 3), izbor druge zgrade briše stari tip krova (Task 6), prazan mjesec u unosu po mjesecima (Task 3).
+6. **Nagib i strana krova koje korisnik nije dirao** — zahtjev nosi `tilt_deg: null` i `aspect_deg: null` (server bira i označava izvor); izabran nagib i okrenuta strelica idu kao `user`. → Task 3 i Task 6.
+
+Dodatno pokriveno u zadacima: ravan krov ne šalje azimut (Task 3), izbor druge zgrade briše stari tip krova (Task 6), „Izmijeni podatke" ostaje na krovu te procjene i kad je na mapi izabrana druga zgrada (Task 3 i Task 6), K.O. iz eMape velikim slovima se prikazuje kao „Podgorica III" (Task 3), prazan mjesec u unosu po mjesecima (Task 3).
 
 ---
 
@@ -102,10 +112,14 @@ Dodatno pokriveno u zadacima: ravan krov ne šalje azimut sa mape (Task 3), izbo
 
 - [ ] **Step 1:** `git merge-base --is-ancestor faza-a HEAD && git branch --show-current` → `stream/assess-ui`.
 - [ ] **Step 2:** `php artisan test --compact` → sve PASS ili SKIPPED; `npm run types:check && npm run test && npm run build` → prolaze.
-- [ ] **Step 3:** `sed -n '1,400p' resources/js/types/contracts.ts` — zapiši tačna imena polja tipova iz tabele „Pretpostavljena polja ugovora". `AssessResponse` ima `fetched_at`, `stale` i `inputs`; `AssessRequest` ima `emapa_building_id`; postoji `RoofStoreRequest` sa `assessment_id`; `ParametersResponse` je `{ parameters: ParameterItem[] }`; `ApiError` ima `errors`. Ako nešto od ovoga fali, idi na Step 8 (javi i stani). Svako odstupanje upiši na vrh svog radnog dnevnika i koristi imena iz `contracts.ts`.
-- [ ] **Step 4:** `ls resources/js/fixtures/ && grep -c '' resources/js/fixtures/{assess,assess.request,buildings-at.emapa,buildings-at.overture,parameters}.json` → svih pet postoji. `assess.json` sadrži `4994`, `1280.4`, `3900`, `4145` i 12 mjesečnih vrijednosti (`246` … `219`); `parameters.json` sadrži ključeve `price_per_kwp`, `default_tilt_sloped`, `usable_factor`, `panel_wp_per_m2`, `discount_rate_a`, `energy_price_vt` (ako fali neki, Task 4 test gradi `ParametersResponse` sam).
-- [ ] **Step 5:** `sed -n '1,200p' resources/js/stores/{map,assessment}.ts resources/js/lib/{api,format}.ts resources/js/components/source-badge.tsx` → postoje `useMapStore`, `useAssessmentStore`, `apiGet`, `apiPost`, `ApiError`, `formatNumber`, `formatDate`, `SourceBadge` sa potpisima iz Faze A Task 10. Zapiši kako `lib/api.ts` bira primjer u režimu `VITE_USE_FIXTURES`.
-- [ ] **Step 6:** `cat resources/js/pages/assess/{details,result}.tsx resources/js/app.tsx routes/web/pages.php` → ljušture postoje; zapiši kako stranica dobija layout i props (`result` dobija `assessment: string`) i da li `/procjena/{assessment}` koristi vezivanje modela. `ls resources/js/routes resources/js/routes/api` → postoje `map`, `assess.details`, `assess.result`, `pack`, `login`, `roofs.show`, `api.assess`, `api.parameters`, `api.roofs.store`, `api.assessments.show`.
+- [ ] **Step 3:** `sed -n '1,400p' resources/js/types/contracts.ts` — zapiši tačna imena polja tipova iz tabele „Pretpostavljena polja ugovora". `AssessResponse` ima `fetched_at`, `stale`, `inputs` i `recommendation.variants`; `AssessRequest` ima `emapa_building_id`; `BuildingAtResponse` ima `building_class`, a `area_m2` i `num_floors` su `Sourced<number> | null`; postoji `RoofStoreRequest` sa `assessment_id`; `ParametersResponse` je `{ parameters: ParameterItem[] }`; `ApiError` ima konstruktor `(status, message, errors = {})`. Zapiši i kako je tipizirana ekonomija van CG (odluka M11: `economics: … | null` ili polja `null`) — Task 7 se drži toga. Ako nešto od ovoga fali, idi na Step 8 (javi i stani). Svako odstupanje upiši na vrh svog radnog dnevnika i koristi imena iz `contracts.ts`.
+- [ ] **Step 4:** `ls resources/js/fixtures/ && grep -c '' resources/js/fixtures/{assess,assess.request,buildings-at.emapa,buildings-at.overture,parameters}.json` → svih pet postoji.
+  - `assess.request.json` je tačno pin Faze A: `building_id: null`, `emapa_building_id: 173393`, `polygon` = `outline_lonlat` (7 decimala), `roof_type: "gable"`, `tilt_deg: null`, `aspect_deg: null`, `consumption {kwh_year, 5000, null}`, `connection_kw: 11`, `phases: 3`, `has_discount: false`, `building_type: "house"`, sva četiri `overrides` `null`.
+  - `assess.json` (stvarni ishod za taj zahtjev, po primjeru plana `pvgis-assess`) sadrži `4994`, `1280.4`, `3900`, `4145` i 12 mjesečnih vrijednosti (`246` … `219`); `inputs` je jednak `assess.request.json`; `economics.savings_year.value` i `payback_years.value` su `null` (tarife čekaju izvor); `co2_kg_year.src` je `param:emission_factor_ifi`; `recommendation.variants` je `[]`; `fetched_at` je `2026-12-04T09:45:49Z`; ključevi `sources` uključuju `voltis` i `emapa`.
+  - `buildings-at.emapa.json` ima `parcel.cadastral_municipality: "PODGORICA III"`, `area_m2.src: "emapa"`, `sources` samo sa `emapa`; `buildings-at.overture.json` ima `building_class`, `num_floors` i `area_m2.src: "voltis"`.
+  - `parameters.json` sadrži ključeve `price_per_kwp` (vrijednost 1000), `default_tilt_sloped` (30), `usable_factor`, `panel_wp_per_m2`, `discount_rate_a`, sve ključeve iz `TARIFF_KEYS` (Task 4) i bar jedan `fixed_fee_monthly_le_*` (ako fali neki, Task 4 test gradi `ParametersResponse` sam).
+- [ ] **Step 5:** `sed -n '1,200p' resources/js/stores/{map,assessment}.ts resources/js/lib/{api,format}.ts resources/js/components/source-badge.tsx resources/js/test/setup.ts` → postoje `useMapStore` (`select`, `setAspect`, `clear`, `finishDrawing`), `useAssessmentStore` (`setDraft` plitko spaja, `reset` briše `draft` i `result`), `apiGet`, `apiPost`, `ApiError`, `formatNumber`, `formatDate`, `SourceBadge` sa potpisima iz Faze A Task 10; `setup.ts` uvozi `@testing-library/jest-dom/vitest`, ima `afterEach(cleanup)` i jsdom dodatke, a `vite.config.ts` ga ima u `test.setupFiles`. Zapiši kako `lib/api.ts` bira primjer u režimu `VITE_USE_FIXTURES`.
+- [ ] **Step 6:** `cat resources/js/pages/assess/{details,result}.tsx resources/js/app.tsx routes/web/pages.php` → ljušture postoje; zapiši kako stranica dobija layout i props (`result` dobija `assessment: string`, bez vezivanja modela). `ls resources/js/routes resources/js/routes/api` → postoje `map`, `assess.details`, `assess.result`, `pack`, `login`, `roofs.show`, `sources`, `api.assess`, `api.parameters`, `api.roofs.store`, `api.assessments.show`.
 - [ ] **Step 7:** `grep -n "auth" app/Http/Middleware/HandleInertiaRequests.php` → dijeli se `auth.user` (ili `null`). `ls resources/js/components/ui/` → postoje `button`, `toggle-group`, `slider`, `skeleton`, `badge`.
 - [ ] **Step 8:** `grep -rn "tok: assess-ui" tests/` → zapiši nalaze (očekuje se nijedan). Ako bilo koji korak 3–7 pokaže da nešto iz Faze A fali, stani i javi: `hc send t151 "tok assess-ui: Task 1, nedostaje <šta>"`.
 
@@ -199,14 +213,17 @@ it('draws a metric square as a square', () => {
 - Test: `resources/js/features/assess/lib/roof-target.test.ts`, `details-form.test.ts`, `session.test.ts`
 
 **Interfaces:**
-- Consumes: `parseLocaleNumber`, `formatInputNumber` (Task 2); tipovi `AssessRequest`, `AssessResponse`, `BuildingAtResponse`, `SourceInfo`; `useMapStore` (tip `selection`).
+- Consumes: `parseLocaleNumber`, `formatInputNumber` (Task 2); tipovi `AssessRequest`, `AssessResponse`, `BuildingAtResponse`, `SourceInfo`, `Sourced`; `useMapStore` (tip `selection`).
 - Produces:
   - `type RoofType = 'flat' | 'mono' | 'gable'`; `type BuildingType = 'house' | 'apartment_building' | 'other'`
-  - `type RoofTarget = { source: 'emapa' | 'overture' | 'drawn'; buildingId: string | null; emapaId: number | null; polygon: GeoJSON.Polygon | null; outline: [number, number][] | null; aspectDeg: number | null; areaM2: number | null; numFloors: number | null; roofShape: string | null; roofCode: string | null; parcel: { parcelNo: string; cadastralMunicipality: string; municipality: string } | null; sources: Record<string, SourceInfo> }`
-  - `roofTargetFromMap(selection: MapSelection, aspectDeg: number | null): RoofTarget | null` (`MapSelection` = tip `useMapStore.getState().selection`). eMapa → `polygon` = `geometry` (uvijek `Polygon`), `buildingId: null`, `emapaId` = `emapa_id`; Overture → `buildingId` = `building_id`, `polygon: null`, `emapaId: null`; nacrtan → `polygon`, `emapaId: null`. `outline` = prvi prsten geometrije u svakom slučaju; `roofCode` = `roof_code`.
-  - `roofTargetFromRequest(request: Partial<AssessRequest>): RoofTarget | null` — krov iz nacrta ili `inputs` kad nema ni mape ni sesije (link na drugom uređaju): `emapa_building_id` → `emapa`, inače `building_id` → `overture`, inače `polygon` → `drawn`, inače `null`; `polygon`/`outline` iz `polygon`, `aspectDeg = aspect_deg ?? null`, ostala polja `null`, `sources: {}`
+  - `type AspectSource = 'voltis' | 'user'`
+  - `type RoofTarget = { source: 'emapa' | 'overture' | 'drawn'; buildingId: string | null; emapaId: number | null; polygon: GeoJSON.Polygon | null; outline: [number, number][] | null; aspectDeg: number | null; aspectSrc: AspectSource | null; areaM2: number | null; areaSrc: string | null; numFloors: number | null; buildingClass: string | null; roofShape: string | null; roofCode: string | null; parcel: { parcelNo: string; cadastralMunicipality: string; municipality: string } | null; sources: Record<string, SourceInfo> }` — `aspectSrc: 'user'` znači da je korisnik okrenuo strelicu (samo tada `aspect_deg` ide u zahtjev); `'voltis'` je strana izračunata na mapi, samo za prikaz.
+  - `formatPlaceName(text: string): string` — isto pravilo kao `formatPlaceName` toka `map`: ako je tekst sav velikim slovima, svaka riječ (razdvojena razmakom) dobija veliko prvo slovo, ostatak malim (`toLocaleLowerCase('sr-Latn-ME')`), a rimski brojevi (`/^[IVXLC]+$/`) ostaju; inače nepromijenjen. `PODGORICA III` → `Podgorica III`, `ŽABLJAK` → `Žabljak`, `Herceg Novi` ostaje.
+  - `roofTargetFromMap(selection: MapSelection, aspectDeg: number | null): RoofTarget | null` (`MapSelection` = tip `useMapStore.getState().selection`). eMapa → `polygon` = `geometry` (uvijek `Polygon`), `buildingId: null`, `emapaId` = `emapa_id`; Overture → `buildingId` = `building_id`, `polygon: null`, `emapaId: null`; nacrtan → `polygon`, `emapaId: null`. `outline` = prvi prsten geometrije u svakom slučaju; `roofCode` = `roof_code`; `areaM2`/`areaSrc` = `area_m2?.value`/`area_m2?.src` (inače `null`); `numFloors` = `num_floors?.value ?? null`; `buildingClass` = `building_class`; `parcel` kroz `formatPlaceName` (K.O. i opština); `sources` = `building.sources` (nacrtan: `{}`); `aspectSrc` = `aspectDeg === null ? null : 'voltis'` (da li je korisnik okrenuo strelicu zna samo nacrt — vidi `resolveRoofTarget`).
+  - `roofTargetFromRequest(request: Partial<AssessRequest>): RoofTarget | null` — krov iz nacrta ili `inputs` kad nema ni mape ni sesije (link na drugom uređaju): `emapa_building_id` → `emapa`, inače `building_id` → `overture`, inače `polygon` → `drawn`, inače `null`; `polygon`/`outline` iz `polygon`, `aspectDeg = aspect_deg ?? null`, `aspectSrc = aspect_deg != null ? 'user' : null`, ostala polja `null`, `sources: {}`
+  - `resolveRoofTarget({ map, session, draft }: { map: RoofTarget | null; session: RoofTarget | null; draft: Partial<AssessRequest> }): RoofTarget | null` — koji krov Detalji obrađuju. `fromDraft = roofTargetFromRequest(draft)`; kad je `null` → `map ?? session`. Inače je osnova prvi od `map`, `session` za koji `sameRoof(x, fromDraft)`, a bez takvog `fromDraft` (nacrt ima prednost nad drugom zgradom na mapi). Strana krova iz nacrta: `draft.aspect_deg != null` → `aspectDeg = draft.aspect_deg`, `aspectSrc: 'user'`; inače ako je osnova imala `aspectSrc: 'user'` → `aspectDeg: null`, `aspectSrc: null`; inače strana osnove ostaje.
   - `suggestRoofType(target: RoofTarget): RoofType | null` — samo kad nacrt nema `roof_type` (pravilo kao `roofTypeHint` toka `map`): eMapa `roofCode` `g` → `gable`; Overture `roofShape`: `flat` → `flat`, `gabled` → `gable`, `skillion` → `mono`; ostalo i nacrtan krov → `null`
-  - `suggestBuildingType(target: RoofTarget): BuildingType` — `numFloors ≥ 3` → `apartment_building` (SPEC §7), inače `house`
+  - `suggestBuildingType(target: RoofTarget): BuildingType` — SPEC §7: Overture `buildingClass === 'apartments'` ili `numFloors ≥ 3` → `apartment_building`, inače `house` (korisnik potvrđuje u formi)
   - `sameRoof(a: RoofTarget | null, b: RoofTarget | null): boolean` — isti `emapaId`, isti `buildingId`, ili isti `JSON.stringify(polygon)`
   - `type ConsumptionKind = 'kwh_year' | 'bill_monthly_eur' | 'kwh_monthly'`; `type OverrideKey = 'kwp' | 'price_per_kwp' | 'usable_factor' | 'panel_wp_per_m2'`
   - `type DetailsForm = { roofType: RoofType | null; tiltDeg: number | null; tiltTouched: boolean; consumptionKind: ConsumptionKind; consumptionText: string; monthlyTexts: string[] /* 12 */; connectionText: string; phases: 1 | 3 | null; hasDiscount: boolean; buildingType: BuildingType; overrideTexts: Record<OverrideKey, string> /* usable_factor u procentima */ }`
@@ -216,10 +233,10 @@ it('draws a metric square as a square', () => {
   - `formFromRequest(draft: Partial<AssessRequest>, base: DetailsForm): DetailsForm` — prepisuje samo polja forme koja postoje u `draft` (`building_id`, `emapa_building_id`, `polygon`, `aspect_deg` pripadaju krovu i preskaču se); brojevi kroz `formatInputNumber`; `tiltTouched = draft.tilt_deg != null`
   - `type DetailsErrors = Partial<Record<'roofType' | 'consumption' | 'connection' | 'phases' | OverrideKey, string>>`
   - `validateDetailsForm(form: DetailsForm): DetailsErrors` (tekstovi iz `copy.ts`)
-  - `toAssessRequest(form: DetailsForm, target: RoofTarget): AssessRequest` — samo za formu bez grešaka; `emapa_building_id = target.emapaId`
-  - `toDraft(form: DetailsForm, target: RoofTarget | null): Partial<AssessRequest>` — samo polja koja se mogu pročitati, uz `building_id`, `emapa_building_id`, `polygon`, `aspect_deg` krova
+  - `toAssessRequest(form: DetailsForm, target: RoofTarget): AssessRequest` — samo za formu bez grešaka; `emapa_building_id = target.emapaId`; `tilt_deg = form.tiltTouched ? form.tiltDeg : null`; `aspect_deg = roofType !== 'flat' && target.aspectSrc === 'user' ? target.aspectDeg : null` (M13)
+  - `toDraft(form: DetailsForm, target: RoofTarget | null): Partial<AssessRequest>` — samo polja koja se mogu pročitati, uz `building_id`, `emapa_building_id`, `polygon` krova; `tilt_deg` i `aspect_deg` po istom pravilu kao `toAssessRequest` (uvijek prisutni, `null` kad ih korisnik nije postavio — `setDraft` plitko spaja, pa `null` briše staru vrijednost)
   - `session.ts`: `saveDetailsSession(state: { target: RoofTarget; form: DetailsForm | null }): void`, `loadDetailsSession(): { target: RoofTarget; form: DetailsForm | null } | null` (ključ `voltis-assess`, oblik `{ v: 1, target, form }`), `rememberAssessment(result: AssessResponse): void`, `recallAssessment(id: string): AssessResponse | null` (ključ `voltis-assess-result`, samo posljednja). Svako čitanje i pisanje u `try/catch`; neispravan JSON ili drugi `v` → `null`.
-  - `test-support/showcase.ts`: `showcaseTarget(): RoofTarget` (= `roofTargetFromMap` nad `@/fixtures/buildings-at.emapa.json`, azimut 54), `SHOWCASE_REQUEST: AssessRequest` (= `@/fixtures/assess.request.json` sa `emapa_building_id: 173393`, jer je showcase krov eMapa zgrada 173393; jednak zahtjevu iz Step 1), `SHOWCASE_RULES` (12 pravila: `fired` redom `[true, null, false, true, false, false, false, false, true, true, false, false]`; naslovi i objašnjenja R1–R4 i R10 sa ekrana `procjena-1440.png`, ostala `Pravilo Rn`), `showcaseAssessment(overrides?: DeepPartial<AssessResponse>): AssessResponse` (= `@/fixtures/assess.json` (već nosi `fetched_at: '2026-12-04T09:45:49Z'`, `stale: false`, `inputs`) + `SHOWCASE_RULES` + `inputs: SHOWCASE_REQUEST`; `overrides` se spajaju rekurzivno, a nizovi se zamjenjuju; `DeepPartial<T>` je definisan u istom fajlu), `showcaseParameterIndex(): ParameterIndex` (izvori `param:price_per_kwp`, `param:usable_factor`, `param:panel_wp_per_m2`, `param:discount_rate_a` sa `needs_source: true`, `param:default_tilt_sloped`, `emapa`, `voltis`, `pvgis`, `rules` sa `false`; vrijednosti `default_tilt_sloped: 30`, `price_per_kwp: 1000`, `usable_factor`, `panel_wp_per_m2`, `energy_price_vt`, `energy_price_nt` = `null`). Tip `ParameterIndex` uvozi iz `lib/parameters.ts` (Task 4) — do tada ga definiši tamo kao tip bez funkcija.
+  - `test-support/showcase.ts`: `showcaseTarget(): RoofTarget` (= `roofTargetFromMap` nad `@/fixtures/buildings-at.emapa.json`, azimut 54 izračunat na mapi, `aspectSrc: 'voltis'`), `SHOWCASE_REQUEST: AssessRequest` (= `@/fixtures/assess.request.json` bez izmjena: eMapa zgrada 173393 sa obrisom, `tilt_deg: null`, `aspect_deg: null` jer korisnik nije dirao nagib ni strelicu; jednak zahtjevu koji forma pravi u Step 1), `SHOWCASE_RULES` (12 pravila: `fired` redom `[true, null, false, true, false, false, false, false, true, true, false, false]`; naslovi i objašnjenja R1–R4 i R10 sa ekrana `procjena-1440.png`, ostala `Pravilo Rn`), `showcaseAssessment(overrides?: DeepPartial<AssessResponse>): AssessResponse` (= `@/fixtures/assess.json` (već nosi `fetched_at: '2026-12-04T09:45:49Z'`, `stale: false`, `inputs` = `SHOWCASE_REQUEST`, `variants: []`) + `SHOWCASE_RULES`; `overrides` se spajaju rekurzivno, a nizovi se zamjenjuju; `DeepPartial<T>` je definisan u istom fajlu). Indeks parametara testovi prave samo iz `@/fixtures/parameters.json` kroz `indexParameters` (Task 4) — ručno sastavljen indeks sa izvorima koje produkcija nema nije dozvoljen (M14).
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
@@ -229,27 +246,42 @@ import emapa from '@/fixtures/buildings-at.emapa.json';
 import overture from '@/fixtures/buildings-at.overture.json';
 it('takes the eMapa outline as the polygon to assess', () => {
   const t = roofTargetFromMap({ kind: 'building', building: emapa as BuildingAtResponse }, 54)!;
-  expect(t).toMatchObject({ source: 'emapa', buildingId: null, emapaId: 173393, roofCode: 'g', aspectDeg: 54, areaM2: 159.93 });
+  expect(t).toMatchObject({ source: 'emapa', buildingId: null, emapaId: 173393, roofCode: 'g', aspectDeg: 54, aspectSrc: 'voltis', areaM2: 159.93, areaSrc: 'emapa', buildingClass: null });
   expect(t.polygon?.type).toBe('Polygon');
-  expect(t.parcel?.parcelNo).toBe('2090/144');
+  expect(t.parcel).toEqual({ parcelNo: '2090/144', cadastralMunicipality: 'Podgorica III', municipality: 'Podgorica' });
+  expect(Object.keys(t.sources)).toEqual(['emapa']);
   expect(t.outline).toHaveLength(6);
 });
+it('formats place names written in capitals', () => {
+  expect(['PODGORICA III', 'ŽABLJAK', 'BIJELO POLJE', 'Herceg Novi'].map(formatPlaceName))
+    .toEqual(['Podgorica III', 'Žabljak', 'Bijelo Polje', 'Herceg Novi']);
+});
 it('sends the Overture id instead of a polygon', () => {
-  const t = roofTargetFromMap({ kind: 'building', building: overture as BuildingAtResponse }, null)!;
-  expect(t.source).toBe('overture');
-  expect(t.buildingId).toBe((overture as BuildingAtResponse).building_id);
-  expect(t.polygon).toBeNull();
-  expect(t.emapaId).toBeNull();
+  const b = overture as BuildingAtResponse;
+  const t = roofTargetFromMap({ kind: 'building', building: b }, null)!;
+  expect(t).toMatchObject({ source: 'overture', buildingId: b.building_id, polygon: null, emapaId: null, aspectSrc: null,
+    areaSrc: 'voltis', numFloors: b.num_floors!.value, buildingClass: b.building_class });
 });
 it('keeps a drawn polygon and returns null without selection', () => {
   const polygon = SHOWCASE_REQUEST.polygon!;
-  expect(roofTargetFromMap({ kind: 'drawn', polygon }, 10)).toMatchObject({ source: 'drawn', polygon, buildingId: null, areaM2: null, parcel: null });
+  expect(roofTargetFromMap({ kind: 'drawn', polygon }, 10)).toMatchObject({ source: 'drawn', polygon, buildingId: null, areaM2: null, parcel: null, sources: {} });
   expect(roofTargetFromMap(null, null)).toBeNull();
 });
 it('rebuilds a roof from saved inputs', () => {
-  expect(roofTargetFromRequest(SHOWCASE_REQUEST)).toMatchObject({ source: 'emapa', emapaId: 173393, polygon: SHOWCASE_REQUEST.polygon, aspectDeg: 54, areaM2: null });
+  expect(roofTargetFromRequest(SHOWCASE_REQUEST)).toMatchObject({ source: 'emapa', emapaId: 173393, polygon: SHOWCASE_REQUEST.polygon, aspectDeg: null, aspectSrc: null, areaM2: null });
+  expect(roofTargetFromRequest({ ...SHOWCASE_REQUEST, aspect_deg: 70 })).toMatchObject({ aspectDeg: 70, aspectSrc: 'user' });
   expect(roofTargetFromRequest({ building_id: 'ovt-1', polygon: null })).toMatchObject({ source: 'overture', buildingId: 'ovt-1', outline: null });
   expect(roofTargetFromRequest({ consumption: SHOWCASE_REQUEST.consumption })).toBeNull();
+});
+it('lets the roof of the draft win over another building on the map', () => {
+  const other = roofTargetFromMap({ kind: 'building', building: overture as BuildingAtResponse }, 10)!;
+  expect(resolveRoofTarget({ map: other, session: null, draft: SHOWCASE_REQUEST })).toMatchObject({ source: 'emapa', emapaId: 173393, aspectDeg: null, aspectSrc: null });
+  expect(resolveRoofTarget({ map: other, session: showcaseTarget(), draft: SHOWCASE_REQUEST })).toEqual(showcaseTarget());
+  expect(resolveRoofTarget({ map: showcaseTarget(), session: null, draft: { ...SHOWCASE_REQUEST, aspect_deg: 70 } }))
+    .toMatchObject({ areaM2: 159.93, aspectDeg: 70, aspectSrc: 'user' });
+  const rotated = { ...showcaseTarget(), aspectDeg: 70, aspectSrc: 'user' as const };
+  expect(resolveRoofTarget({ map: null, session: rotated, draft: SHOWCASE_REQUEST })).toMatchObject({ aspectDeg: null, aspectSrc: null });
+  expect(resolveRoofTarget({ map: other, session: showcaseTarget(), draft: {} })).toBe(other);
 });
 it.each([['flat', 'flat'], ['gabled', 'gable'], ['skillion', 'mono'], ['hipped', null], [null, null]])(
   'suggests Overture %s → %s', (shape, type) => expect(suggestRoofType({ ...showcaseTarget(), source: 'overture', roofShape: shape })).toBe(type));
@@ -258,27 +290,33 @@ it('suggests a gable roof for eMapa code g only', () => {
   expect(suggestRoofType({ ...showcaseTarget(), roofCode: null })).toBeNull();
   expect(suggestRoofType({ ...showcaseTarget(), source: 'drawn' })).toBeNull();
 });
-it('suggests an apartment building from 3 floors', () => {
+it('suggests an apartment building from the Overture class or 3 floors', () => {
   expect(suggestBuildingType({ ...showcaseTarget(), numFloors: 3 })).toBe('apartment_building');
-  expect(suggestBuildingType({ ...showcaseTarget(), numFloors: 2 })).toBe('house');
-  expect(suggestBuildingType({ ...showcaseTarget(), numFloors: null })).toBe('house');
+  expect(suggestBuildingType({ ...showcaseTarget(), numFloors: 1, buildingClass: 'apartments' })).toBe('apartment_building');
+  expect(suggestBuildingType({ ...showcaseTarget(), numFloors: 2, buildingClass: 'house' })).toBe('house');
+  expect(suggestBuildingType({ ...showcaseTarget(), numFloors: null, buildingClass: null })).toBe('house');
 });
 
 // details-form.test.ts
 const filled = (): DetailsForm => ({ ...emptyDetailsForm(showcaseTarget(), 30), roofType: 'gable', tiltDeg: 30,
   consumptionText: '5.000', connectionText: '11', phases: 3 });
-it('builds the showcase request', () => {
-  expect(toAssessRequest(filled(), showcaseTarget())).toEqual({
-    building_id: null, emapa_building_id: 173393, polygon: showcaseTarget().polygon, roof_type: 'gable', tilt_deg: 30, aspect_deg: 54,
-    consumption: { kind: 'kwh_year', value: 5000, values: null }, connection_kw: 11, phases: 3,
-    has_discount: false, building_type: 'house',
-    overrides: { kwp: null, price_per_kwp: null, usable_factor: null, panel_wp_per_m2: null },
-  });
+it('builds the showcase request without the default tilt or the map aspect', () => {
+  expect(filled().tiltDeg).toBe(30); // prikazan podrazumijevani nagib, korisnik ga nije dirao
+  expect(toAssessRequest(filled(), showcaseTarget())).toEqual(SHOWCASE_REQUEST);
+  expect(toDraft(filled(), showcaseTarget())).toMatchObject({ tilt_deg: null, aspect_deg: null, emapa_building_id: 173393 });
+});
+it('sends the tilt and the side only when the user set them', () => {
+  const touched = detailsFormReducer(filled(), { type: 'tilt', value: 30 });
+  const rotated = { ...showcaseTarget(), aspectDeg: 70, aspectSrc: 'user' as const };
+  expect(toAssessRequest(touched, rotated)).toMatchObject({ tilt_deg: 30, aspect_deg: 70 });
+  expect(toDraft(touched, rotated)).toMatchObject({ tilt_deg: 30, aspect_deg: 70 });
+  expect(toAssessRequest(filled(), rotated)).toMatchObject({ tilt_deg: null, aspect_deg: 70 });
 });
 it('does not send the map aspect or a default tilt for a flat roof', () => {
   const form = detailsFormReducer(filled(), { type: 'resetTilt', defaultTiltSloped: 30 });
   const flat = detailsFormReducer(form, { type: 'roofType', value: 'flat', defaultTiltSloped: 30 });
-  expect(toAssessRequest(flat, showcaseTarget())).toMatchObject({ roof_type: 'flat', tilt_deg: null, aspect_deg: null });
+  const rotated = { ...showcaseTarget(), aspectDeg: 70, aspectSrc: 'user' as const };
+  expect(toAssessRequest(flat, rotated)).toMatchObject({ roof_type: 'flat', tilt_deg: null, aspect_deg: null });
 });
 it('keeps a tilt the user picked when the roof type changes', () => {
   const picked = detailsFormReducer(filled(), { type: 'tilt', value: 20 });
@@ -316,7 +354,11 @@ it('rejects a monthly entry with an empty month', () => {
 it('round-trips a request through the form', () => {
   const form = formFromRequest(SHOWCASE_REQUEST, emptyDetailsForm(showcaseTarget(), 30));
   expect(form.consumptionText).toBe('5.000');
+  expect(form.tiltTouched).toBe(false);
   expect(toAssessRequest(form, showcaseTarget())).toEqual(SHOWCASE_REQUEST);
+  const chosen = { ...SHOWCASE_REQUEST, tilt_deg: 20, aspect_deg: 70 };
+  const target = resolveRoofTarget({ map: showcaseTarget(), session: null, draft: chosen })!;
+  expect(toAssessRequest(formFromRequest(chosen, emptyDetailsForm(target, 30)), target)).toEqual(chosen);
 });
 it('resets the roof type for another building but keeps household data', () => {
   const other = { ...showcaseTarget(), buildingId: 'x', emapaId: null, polygon: null, source: 'overture' as const, roofShape: 'flat' };
@@ -347,7 +389,7 @@ it('survives blocked or corrupt storage', () => {
 ```
 
 - [ ] **Step 2: Pokreni — FAIL** — `npx vitest run resources/js/features/assess/lib`.
-- [ ] **Step 3: Implementiraj potpise iz Interfaces.** Pravila reducer-a: `roofType` — `flat` → `tiltDeg = tiltTouched ? tiltDeg : null`, `mono`/`gable` → `tiltDeg = tiltTouched ? tiltDeg : defaultTiltSloped`; `tilt` — `Math.round`, ograniči na 0–60, `tiltTouched = true`; `resetTilt` — `tiltTouched = false`, nagib kao za trenutni tip; `defaults` — postavi nagib samo kad je tip kosi, `!tiltTouched` i `tiltDeg === null`; `retarget` — `roofType = action.roofType ?? suggestRoofType(target)` (`roofType` je `roof_type` iz nacrta mape), nagib kao poslije `resetTilt`, `buildingType = suggestBuildingType(target)`, ostala polja ostaju. `toAssessRequest`: `aspect_deg = roofType === 'flat' ? null : target.aspectDeg`, `emapa_building_id = target.emapaId`, `building_id = target.buildingId`, `polygon = target.polygon`. Validacija nadjačavanja: `kwp`, `price_per_kwp`, `panel_wp_per_m2` prazno ili > 0; `usable_factor` prazno ili 1–100.
+- [ ] **Step 3: Implementiraj potpise iz Interfaces.** Pravila reducer-a: `roofType` — `flat` → `tiltDeg = tiltTouched ? tiltDeg : null`, `mono`/`gable` → `tiltDeg = tiltTouched ? tiltDeg : defaultTiltSloped`; `tilt` — `Math.round`, ograniči na 0–60, `tiltTouched = true`; `resetTilt` — `tiltTouched = false`, nagib kao za trenutni tip; `defaults` — postavi nagib samo kad je tip kosi, `!tiltTouched` i `tiltDeg === null`; `retarget` — `roofType = action.roofType ?? suggestRoofType(target)` (`roofType` je `roof_type` iz nacrta mape), nagib kao poslije `resetTilt`, `buildingType = suggestBuildingType(target)`, ostala polja ostaju. `toAssessRequest` i `toDraft`: `tilt_deg = tiltTouched ? tiltDeg : null`, `aspect_deg = roofType !== 'flat' && target.aspectSrc === 'user' ? target.aspectDeg : null` (M13: prikazan podrazumijevani nagib i strana izračunata na mapi se ne šalju), `emapa_building_id = target.emapaId`, `building_id = target.buildingId`, `polygon = target.polygon`. Validacija nadjačavanja: `kwp`, `price_per_kwp`, `panel_wp_per_m2` prazno ili > 0; `usable_factor` prazno ili 1–100.
 - [ ] **Step 4: Pokreni — PASS**.
 - [ ] **Step 5: Commit** — `git add resources/js/features/assess && git commit -m "feat(assess-ui): roof target, details form model and session storage"`
 
@@ -356,15 +398,18 @@ it('survives blocked or corrupt storage', () => {
 ### Task 4: Podaci — parametri, slanje procjene i učitavanje rezultata
 
 **Files:**
-- Create: `resources/js/features/assess/lib/parameters.ts`, `resources/js/features/assess/lib/submit.ts`, `resources/js/features/assess/lib/assessment.ts`
-- Test: `resources/js/features/assess/lib/parameters.test.ts`, `submit.test.ts`, `assessment.test.ts`
+- Create: `resources/js/features/assess/lib/parameters.ts`, `resources/js/features/assess/lib/sources.ts`, `resources/js/features/assess/lib/submit.ts`, `resources/js/features/assess/lib/assessment.ts`
+- Test: `resources/js/features/assess/lib/parameters.test.ts`, `sources.test.ts`, `submit.test.ts`, `assessment.test.ts`
 
 **Interfaces:**
-- Consumes: `apiGet`, `apiPost`, `ApiError` (`@/lib/api`); `useAssessmentStore`; `rememberAssessment`, `recallAssessment` (Task 3); Wayfinder `api.parameters`, `api.assess`, `api.assessments.show`.
+- Consumes: `apiGet`, `apiPost`, `ApiError` (`@/lib/api`); `useAssessmentStore`; `RoofTarget`, `rememberAssessment`, `recallAssessment`, `copy` (Task 3); Wayfinder `api.parameters`, `api.assess`, `api.assessments.show`, `sources` (stranica Izvori).
 - Produces:
   - `type ParameterIndex = { sources: Record<string, SourceInfo>; values: Record<string, number | null> }`
   - `indexParameters(response: ParametersResponse): ParameterIndex` — za svaki `response.parameters[i]`: `sources['param:<key>'] = item.source`, `values[key] = item.value`
   - `useParameters(): { index: ParameterIndex; status: 'loading' | 'ready' | 'failed' }` — jedan `apiGet` po učitavanju stranice (promise keširan na nivou modula, `resetParametersCache()` za testove); greška → prazan indeks i `failed`
+  - `TARIFF_KEYS = ['energy_price_vt', 'energy_price_nt', 'network_fee_vt', 'network_fee_nt', 'network_losses_fee', 'oie_fee', 'oie_free_kwh_month', 'vat_rate', 'consumption_nt_share'] as const` — ključevi koje `ConsumptionConverter` čita za račun u € (plan `economics`, Task 5 Step 3: `PRICE_KEYS` + `oie_free_kwh_month`, `vat_rate`, `consumption_nt_share`)
+  - `tariffsPending(index: ParameterIndex, connectionKw: number | null): boolean` — `true` kad bilo koji ključ iz `TARIFF_KEYS` nema vrijednost (`null` ili ga nema), ili kad nema vrijednosti fiksna naknada stepena: među ključevima `/^fixed_fee_monthly_le_(\d+)(?:_(\d+))?kw$/` (`34_5` = 34,5) uzmi najmanju granicu ≥ `connectionKw` — nema je ili je `null` → `true`; dok `connectionKw` nije upisan, svi takvi ključevi moraju imati vrijednost (i bar jedan postoji). Isto pravilo kao konverter, pa forma ne nudi račun koji server odbija sa 422 T1.
+  - `sources.ts`: `VOLTIS_SOURCE: SourceInfo` (`label` = `copy.sources.voltis`, `url` = Wayfinder `sources.url()`, `date: null`, `needs_source: false`), `USER_SOURCE: SourceInfo` (`label` = `copy.sources.user`, `url: null`, `date: null`, `needs_source: false`), `roofSources(target: RoofTarget, index: ParameterIndex): Record<string, SourceInfo>` = `{ voltis: VOLTIS_SOURCE, user: USER_SOURCE, ...index.sources, ...target.sources }` (izvor iz odgovora API-ja pregazi opis iz pregledača; isti tekst i redosljed kao `mergeSources` toka `map`)
   - `class AssessFailure extends Error { constructor(public kind: 'invalid' | 'throttled' | 'unavailable' | 'failed', message: string, public fieldErrors: Record<string, string> = {}) }` — `fieldErrors` = prva poruka po ključu iz `ApiError.errors`
   - `submitAssessment(request: AssessRequest): Promise<AssessResponse>` — `apiPost`; uspjeh → `useAssessmentStore.getState().setResult(result)` i `rememberAssessment(result)`; `ApiError` 422 → `invalid` sa porukom servera i `fieldErrors`, 429 → `throttled`, 503 → `unavailable`, ostalo i greška mreže → `failed`
   - `loadAssessment(id: string): Promise<AssessResponse | null>` — redom: `useAssessmentStore.result` sa istim `id`, `recallAssessment(id)`, `apiGet` na `api.assessments.show`; 404 → `null`; ostale greške → `AssessFailure('failed')`. Rezultat iz API-ja ide u store i sesiju.
@@ -390,6 +435,33 @@ it('fetches parameters once and survives a failure', async () => {
   renderHook(() => useParameters());
   expect(apiGet).toHaveBeenCalledTimes(1);
 });
+it('waits for every tariff the bill converter needs', () => {
+  expect(tariffsPending(indexParameters(parameters as ParametersResponse), 11)).toBe(true); // tarife čekaju izvor
+  const fees = { fixed_fee_monthly_le_8kw: 2, fixed_fee_monthly_le_16kw: 3, fixed_fee_monthly_le_34_5kw: 4 };
+  const confirmed: ParameterIndex = { sources: {}, values: { ...Object.fromEntries(TARIFF_KEYS.map((k) => [k, 0.1])), ...fees } };
+  const without = (key: string): ParameterIndex => ({ sources: {}, values: { ...confirmed.values, [key]: null } });
+  expect(tariffsPending(confirmed, 11)).toBe(false);
+  expect(tariffsPending(without('vat_rate'), 11)).toBe(true);
+  expect(tariffsPending(without('consumption_nt_share'), 11)).toBe(true);
+  expect(tariffsPending(without('fixed_fee_monthly_le_16kw'), 11)).toBe(true);
+  expect(tariffsPending(without('fixed_fee_monthly_le_16kw'), 6)).toBe(false);
+  expect(tariffsPending(confirmed, 34.5)).toBe(false);
+  expect(tariffsPending(confirmed, 40)).toBe(true); // nema stepena — konverter vraća null
+  expect(tariffsPending(without('fixed_fee_monthly_le_8kw'), null)).toBe(true);
+});
+
+// sources.test.ts
+it('describes roof numbers with the real building sources', () => {
+  const index = indexParameters(parameters as ParametersResponse);
+  const all = roofSources(showcaseTarget(), index);
+  expect(all.emapa).toEqual((emapa as BuildingAtResponse).sources.emapa);
+  expect(all['param:panel_wp_per_m2']).toEqual(index.sources['param:panel_wp_per_m2']);
+  expect(all.voltis).toBe(VOLTIS_SOURCE);
+  expect(all.user).toBe(USER_SOURCE);
+  expect(VOLTIS_SOURCE.url).toBe(sourcesPage.url()); // import { sources as sourcesPage } iz Wayfinder-a
+  const fromApi = (overture as BuildingAtResponse).sources.voltis;
+  expect(roofSources(roofTargetFromMap({ kind: 'building', building: overture as BuildingAtResponse }, 10)!, index).voltis).toEqual(fromApi);
+});
 
 // submit.test.ts
 it('stores a successful assessment', async () => {
@@ -412,7 +484,7 @@ it('keeps the server message for invalid input and maps network errors', async (
 });
 it('keeps the field of a 422', async () => {
   const tooSmall = 'Preporučena snaga je manja od 0,1 kWp, pa Voltis ne preporučuje sistem.';
-  vi.mocked(apiPost).mockRejectedValueOnce(Object.assign(new ApiError(422, tooSmall), { errors: { 'consumption.value': [tooSmall, 'druga'] } }));
+  vi.mocked(apiPost).mockRejectedValueOnce(new ApiError(422, tooSmall, { 'consumption.value': [tooSmall, 'druga'] }));
   await expect(submitAssessment(SHOWCASE_REQUEST)).rejects.toMatchObject({ kind: 'invalid', fieldErrors: { 'consumption.value': tooSmall } });
 });
 
@@ -442,7 +514,7 @@ Putanje u očekivanjima su ono što vrati Wayfinder `.url()`; ako se razlikuju, 
 - [ ] **Step 2: Pokreni — FAIL** — `npx vitest run resources/js/features/assess/lib`.
 - [ ] **Step 3: Implementiraj potpise iz Interfaces.** `useAssessment`: `useEffect` na `id` sa zastavicom otkazivanja; `retry` ponovo pokreće učitavanje.
 - [ ] **Step 4: Pokreni — PASS**.
-- [ ] **Step 5: Commit** — `git add resources/js/features/assess/lib && git commit -m "feat(assess-ui): parameters index, assessment submit and loading"`
+- [ ] **Step 5: Commit** — `git add resources/js/features/assess/lib && git commit -m "feat(assess-ui): parameters index, tariff check, roof sources, assessment submit and loading"`
 
 ---
 
@@ -637,7 +709,7 @@ it('takes the roof type the map chose, also for another building', () => {
 it('shows a 422 on consumption at the field and offers kWh', async () => {
   const t1 = 'Iznos računa još ne možemo pretvoriti u kWh jer tarife nijesu potvrđene. Unesi potrošnju u kWh.';
   selectShowcase();
-  vi.mocked(apiPost).mockRejectedValueOnce(Object.assign(new ApiError(422, t1), { errors: { 'consumption.value': [t1] } }));
+  vi.mocked(apiPost).mockRejectedValueOnce(new ApiError(422, t1, { 'consumption.value': [t1] }));
   render(<Details />);
   fillShowcase();
   fireEvent.click(screen.getByRole('radio', { name: /Mjesečni račun/ }));

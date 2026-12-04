@@ -4,7 +4,7 @@
 
 **Goal:** Prijava bez lozinke (link na email, 15 min, jednokratan), čuvanje krova iz procjene uz prvo povlačenje serija, čitanje i brisanje sopstvenih krovova, brisanje naloga i stranica `/prijava` po dizajnu.
 
-**Architecture:** `MagicLinkBroker` pravi korisnika i token (u bazi samo SHA-256), šalje `MagicLinkMail` i atomično troši token (`UPDATE … RETURNING`). Krov se uvijek pravi **iz procjene** (`assessment_id`), ne iz brojeva koje šalje pregledač: `RoofFromAssessment` čita `assessments.inputs`, `horizon` i `kwp`, normalizuje obris u jedan poligon, imenuje krov (`RoofLabeler`), vezuje procjenu i pušta `FetchHourlySeries`. Neprijavljen korisnik nosi `assessment_id` kroz link u emailu (`?assessment=<uuid>`), pa se krov sačuva poslije prijave i kad se link otvori u drugom pregledaču. Krovovi se uvijek traže preko vlasnika (`$user->roofs()`), pa je tuđi krov 404. `RoofPresenter` pravi `roof.json`/`roofs.json` sa `Sourced` brojevima i `sources` rječnikom.
+**Architecture:** `MagicLinkBroker` pravi korisnika i token (u bazi samo SHA-256), šalje `MagicLinkMail` i atomično troši token (`UPDATE … RETURNING`). Krov se uvijek pravi **iz procjene** (`assessment_id`), ne iz brojeva koje šalje pregledač: `RoofFromAssessment` čita `assessments.inputs`, `horizon` i `kwp`, normalizuje obris u jedan poligon, imenuje krov (`RoofLabeler`), vezuje procjenu i pušta `FetchHourlySeries`. Neprijavljen korisnik nosi `assessment_id` kroz link u emailu (`?assessment=<uuid>`), pa se krov sačuva poslije prijave i kad se link otvori u drugom pregledaču. Krovovi se uvijek traže preko vlasnika (`$user->roofs()`), pa je tuđi krov 404. `RoofPresenter` pravi `roof.json`/`roofs.json` sa `Sourced` veličinama (izvori nagiba i strane iz `assessments.roof_geometry`) i `sources` rječnikom.
 
 **Tech Stack:** PHP 8.4, Laravel 13 (session auth, Mailable u redu poslova, Form Request, Policy), Inertia 3 (`Inertia::flash`), PostgreSQL 18 + PostGIS, Pest 5 (`Mail::fake`, `Queue::fake`, `travelTo`); React 19 + TypeScript, Wayfinder, zustand store-ovi Faze A, vitest + Testing Library.
 
@@ -20,6 +20,17 @@ Orkestrator je prihvatio svih 5 tačaka i upisao ih u Fazu A, README i dizajn sp
 4. **Procjena** (Faza A Task 4): `assessments.inputs` je tačno tijelo `AssessRequest`, `assessments.horizon` = `{terrain: 36, buildings: 36|null, combined: 36}`, `assessments.kwp > 0`.
 5. **Tok „Sačuvaj i prati"** (dizajn spec §6.3): prijavljen → `POST /api/roofs`; neprijavljen → `/prijava?assessment=<uuid>`, link u emailu nosi `?assessment`, potvrda prijave sačuva krov i vodi na `/moj-krov`.
 
+## Ispravke po pregledu planova (4.12.2026)
+
+Po `docs/superpowers/plans/review/2026-12-04-odluke.md` (red `auth-roofs` i centralne odluke Faze A):
+
+- **B3 — procjena eMapa zgrade:** `inputs` ima i `emapa_building_id`, a `polygon` je dozvoljen uz njega (zabranjen samo uz `building_id`). Obris: `inputs.polygon`, inače `buildings.geom` za `inputs.building_id`, inače `buildings_emapa.geom` za `inputs.emapa_building_id`; `emapa_building_id` krova dolazi iz `inputs` kad postoji (Odluke, Task 5).
+- **B5 — primjeri i `expectMatchesContract`:** Prilog A ima `forecast_fetched_at`/`satellite_fetched_at` `null` (stvarni ishod odmah poslije čuvanja), `connection_kw` i `phases` ostaju goli brojevi kao u primjeru Faze A; nagib i strana nose izvore stvarnog ishoda za `assess.request.json` (korisnik ih nije dirao); `roofs.json` ima i drugi element, krov bez procjene (`kwh_year: null`), jer svaki element niza u odgovoru mora odgovarati bar jednom elementu primjera. Pravila helpera su u Global Constraints.
+- **B6 — priprema ugovornih testova** je u Fazi A Task 9; tok samo skida `skip` (Task 1 Step 5, Task 9 Step 1).
+- **M3/M13 — izvori nagiba i strane:** `roof.json` ih uzima iz `assessments.roof_geometry.{tilt_deg,aspect_deg}.src` (oblik iz plana `pvgis-assess`; `user` samo kad je korisnik poslao vrijednost), ne pogađa ih iz `inputs` (Task 4).
+- **MINOR — „svaki broj je `Sourced`"** usklađeno sa Prilogom A (Global Constraints). **MINOR — obris od više dijelova:** čuva se dio najbliži tački procjene, ne najveći, da sačuvani krov bude onaj za koji je PVGIS računao (Odluke, Task 5).
+- **Pinovi Faze A koje tok koristi:** `api.account.destroy` je u `routes/api/roofs.php`, rute monitoringa u `routes/api/monitoring.php` (M24); jest-dom i `cleanup` dolaze iz `resources/js/test/setup.ts` (B2); `ApiError(status, message, errors = {})` (M2); `types/auth.ts` `User = {id, email, name: string | null}`; zaglavlje Faze A ima „Odjava" (forma `POST /auth/logout`), a brisanje krova i naloga zove ekran Moj krov toka `monitoring-ui` (M16) — ovaj tok pravi samo rute.
+
 ## Odluke ovog plana
 
 - **Token:** `Str::random(64)` (samo slova i cifre) ide u link; u bazi `hash('sha256', $token)` (64 heks znaka = `char(64)`). Važi `MagicLinkBroker::TTL_MINUTES = 15`; troši se jednom naredbom `update … set used_at = ? where token_hash = ? and used_at is null and expires_at > ? returning user_id` sa vremenom iz PHP-a (`CarbonImmutable::now()`), ne `now()` iz baze — zato `travelTo()` u testovima važi i za bazu, a dva istovremena klika ne mogu oba proći. Raniji, neiskorišćeni linkovi ostaju važeći do isteka (dugme „Pošalji ponovo").
@@ -28,7 +39,7 @@ Orkestrator je prihvatio svih 5 tačaka i upisao ih u Fazu A, README i dizajn sp
 - **Prijava:** `Auth::login($user, remember: true)` + `session()->regenerate()`. Odjava: `logout`, `invalidate`, `regenerateToken`, redirect `/`.
 - **Mail** je `ShouldQueue`, markdown šablon; lokalno `MAIL_MAILER=log` (SPEC §17).
 - **Greške pri prijavi** idu kao Inertia flash: `error` (link ne važi) na `/prijava`, `warning` (prijava uspjela, krov nije sačuvan) na `/moj-krov`.
-- **Krov iz procjene:** polja `roof_type`, `connection_kw`, `phases`, `building_type`, `has_discount` iz `inputs`; `tilt_deg`, `aspect_deg`, `kwp` iz kolona procjene; `horizon_json` = `horizon.combined`; obris iz `inputs.polygon` (Polygon ili MultiPolygon → najveći dio), inače iz `buildings.geom` za `inputs.building_id` (najveći dio, i `building_id` se upisuje); `area_m2` = `Geo::areaM2()` sačuvanog obrisa; `grid_cell` = `GridCell::forPoint` centroida; `emapa_building_id` = `buildings_emapa` čiji obris sadrži `ST_PointOnSurface` krova.
+- **Krov iz procjene:** polja `roof_type`, `connection_kw`, `phases`, `building_type`, `has_discount` iz `inputs`; `tilt_deg`, `aspect_deg`, `kwp` iz kolona procjene; `horizon_json` = `horizon.combined`; obris redom: `inputs.polygon` (i uz `emapa_building_id` — to je obris koji je korisnik vidio ili nacrtao), inače `buildings.geom` za `inputs.building_id`, inače `buildings_emapa.geom` za `inputs.emapa_building_id`; od MultiPolygon-a ostaje dio najbliži tački procjene (`assessments.lng`/`lat`; dio koji je sadrži ima udaljenost 0), pri istoj udaljenosti veći po površini; `area_m2` = `Geo::areaM2()` sačuvanog obrisa; `grid_cell` = `GridCell::forPoint` centroida; `building_id` = `inputs.building_id`; `emapa_building_id` = `inputs.emapa_building_id`, a kad ga nema, `buildings_emapa` čiji obris sadrži `ST_PointOnSurface` krova.
 - **Ponovljeno čuvanje:** procjena je zaključana (`lockForUpdate`) u transakciji. Ista procjena, isti korisnik → isti krov (200, bez novog posla). Procjena čiji krov pripada drugom korisniku → novi krov i kopija procjene (`replicate()`) vezana za njega; tuđa procjena ostaje netaknuta.
 - **Naziv krova** (`RoofLabeler`, redom): eMapa parcela koja sadrži tačku krova → „Parcela {parcel_no}, {municipality}"; eMapa objekat koji je sadrži → isto iz njegovih polja; najbliža adresa iz `addresses` do `RoofLabeler::ADDRESS_RADIUS_M = 50` m → „{street} {house_no}, {settlement}"; inače „Krov {n}" (n = broj krovova korisnika sa ovim). Prag je pravilo prikaza, ne tarifa ni fizički faktor, pa nije u `parameters`.
 - **Brisanje krova** briše krov, `hourly_series`, `actual_production`, `calibrations` (kaskada iz šeme); njegove procjene ostaju kao anonimne (`roof_id = null`, šema `nullOnDelete`). **Brisanje naloga** briše i procjene vezane za krovove korisnika (sadrže lokaciju i potrošnju), pa korisnika (kaskada: krovovi, serije, paketi, tokeni) i odjavljuje. Krov sa `is_showcase` i nalog koji ga ima se ne brišu (403).
@@ -37,11 +48,12 @@ Orkestrator je prihvatio svih 5 tačaka i upisao ih u Fazu A, README i dizajn sp
 ## Global Constraints
 
 - Tok mijenja samo: `app/Http/Controllers/Auth/`, `app/Http/Requests/Auth/`, `app/Http/Requests/Roofs/`, `app/Services/Auth/`, `app/Services/SavedRoofs/`, `resources/js/features/auth/`, `app/Http/Controllers/Api/Roofs/`, `app/Http/Controllers/Api/Account/`, `app/Policies/`, `app/Mail/`, `resources/views/mail/`, `routes/api/roofs.php`, `routes/web/auth.php`, `resources/js/pages/auth/`, `tests/Feature/Auth/`, `tests/Feature/Roofs/`, plus skidanje `->skip('tok: auth-roofs')` u `tests/Feature/Contract/` (Task 9). Modele, migracije, seed-ove, factory klase, `app/Support`, `app/Contracts`, `app/Jobs`, `bootstrap/`, `config/`, `lang/`, `resources/js/{types,fixtures,stores,lib,layouts,components}/` i `routes/web/pages.php` samo čita; potrebna izmjena → `hc send t151`.
-- Imena ruta, putanje i middleware iz Faze A Task 9 ostaju: `auth.magic-link` (`throttle:magic-link`, `guest`), `auth.consume` (`guest`), `auth.logout` (`auth`), `api.roofs.{index,store,show,destroy}` i `api.account.destroy` (`auth`). Stranica `/prijava` je komponenta `auth/login`.
+- Imena ruta, putanje i middleware iz Faze A Task 9 ostaju: `auth.magic-link` (`throttle:magic-link`, `guest`), `auth.consume` (`guest`), `auth.logout` (`auth`), `api.roofs.{index,store,show,destroy}` i `api.account.destroy` (`auth`). Stranica `/prijava` je komponenta `auth/login`. Fajlovi ruta po Fazi A: `api.roofs.*` i `api.account.destroy` u `routes/api/roofs.php`, `auth.*` u `routes/web/auth.php`; `api.roofs.forecast|daily|production` su u `routes/api/monitoring.php` (tok `monitoring-api`) i ovaj tok ih ne dira.
 - Nijedan test ne izlazi na mrežu (`Http::preventStrayRequests()` je globalno); mail `Mail::fake()`, poslovi `Queue::fake()`, vrijeme `travelTo()`. Svaki test koji čuva krov ima `Queue::fake()` — u `.env.testing` je `QUEUE_CONNECTION=sync`, pa bi `FetchHourlySeries` inače stvarno krenuo. Testovi koji čitaju parametre pokreću `$this->seed(ParametersSeeder::class)`. Vrijednosti iz `real` kolona se porede sa `toEqualWithDelta`.
 - Tekst za korisnike tačno kako piše u ovom planu (crnogorski, ijekavica); kod, logovi i izuzeci na engleskom. Brojevi u UI-ju kroz `formatNumber` (`sr-Latn-ME`: 3,9; 4.994).
 - Na serveru samo email, lokacija krova i proizvodnja (SPEC §14); token nikad u bazi ni u logu u čistom obliku.
-- Svaki broj u `roof.json`/`roofs.json` je `Sourced` (`Sourced::of`), a odgovor nosi `sources` (`Sources::collect`) za sve korišćene ključeve.
+- Svaka izmjerena ili izračunata veličina u `roof.json`/`roofs.json` (`area_m2`, `tilt_deg`, `aspect_deg`, `kwp`, `kwh_year`, `specific_yield`, `calibration.k`) je `Sourced` (`Sourced::of`), a odgovor nosi `sources` (`Sources::collect`) za sve korišćene ključeve. Goli brojevi su samo `id`, `centroid`, `connection_kw` i `phases` (unos korisnika prepisan iz procjene), tačno kao u Prilogu A.
+- `expectMatchesContract` (Faza A Task 9): `int`/`float` su isti tip; `null` u primjeru dozvoljava bilo šta; `null` u odgovoru prolazi samo gdje je primjer `null`; `sources` se poredi samo po obliku vrijednosti, ne po skupu ključeva; prazan niz prolazi; svaki element niza u odgovoru mora odgovarati obliku bar jednog elementa niza u primjeru (zato `roofs.json` ima i krov bez procjene). Odgovor krova **bez procjene** se ne poredi sa `roof.json` (`assessment` je u primjeru objekat, a nije niz), a `*_fetched_at` sa vremenom prolazi (u primjeru `null`).
 - Frontend URL-ove pravi preko Wayfinder-a (`@/actions/…`, `@/routes/…`); HTTP preko `apiPost` iz `@/lib/api`.
 - PHPStan (`phpstan.neon`) prolazi: array shape u PHPDoc-u, `final` klase, tipovi parametara i povratnih vrijednosti.
 
@@ -52,6 +64,7 @@ Orkestrator je prihvatio svih 5 tačaka i upisao ih u Fazu A, README i dizajn sp
 3. **Dvostruki klik na „Sačuvaj i prati"** (isti `assessment_id` dvaput) — jedan krov, jedan `FetchHourlySeries`, drugi odgovor 200 sa istim `id`. → test u Task 5.
 4. **Tuđ, nepostojeći, nenumerički ili prevelik ID krova** (`abc`, `-1`, `1e3`, `99999999999999999999`) — 404, nikad 403 ili 500 (bigint prekoračenje). → testovi u Task 4.
 5. **Brisanje krova sa naslovne strane ili demo naloga** — 403 sa porukom; inače bi landing ostao bez podataka. → testovi u Task 7.
+6. **Procjena eMapa zgrade** (`emapa_building_id` + nacrtan `polygon`, i bez `polygon`) — krov se sačuva (201), obris je onaj iz zahtjeva ili iz `buildings_emapa`, `emapa_building_id` iz zahtjeva; nikad 422 „Ova procjena ne može da se sačuva kao krov." → testovi u Task 5.
 
 ---
 
@@ -69,13 +82,14 @@ ls app/Models/{User,MagicLinkToken,Roof,Assessment,Calibration,DocumentPack}.php
    app/Http/Controllers/Api/Roofs/RoofController.php app/Http/Controllers/Api/Account/AccountController.php \
    routes/api/roofs.php routes/web/auth.php resources/js/pages/auth/login.tsx \
    resources/js/fixtures/{roof,roofs,magic-link}.json resources/js/lib/api.ts resources/js/stores/assessment.ts \
-   tests/Support/Contract.php database/seeders/ParametersSeeder.php
+   tests/Support/Contract.php database/seeders/ParametersSeeder.php \
+   database/factories/AssessmentFactory.php resources/js/test/setup.ts resources/js/types/auth.ts
 ```
 
-Expected: svi postoje, i `resources/js/fixtures/roof.request.json`. `php artisan db:table roofs` ima `label`. `User` ima `email` u `$fillable`. `apiPost` prima punu putanju (ne dodaje `/api`) i baca `ApiError` sa `status` i `message`. `package.json` ima `lucide-react` (inače ikonice u Task 8 kao inline SVG). Razlika → `hc send t151 "tok auth-roofs: <fajl> se razlikuje od plana: <šta>"` i čekaj.
-- [ ] **Step 3: Rute** — `php artisan route:list --path=auth` i `--path=api/roofs`, `--path=api/account` → imena i middleware iz Global Constraints.
+Expected: svi postoje, i `resources/js/fixtures/roof.request.json`. `php artisan db:table roofs` ima `label`. `User` ima `email` u `$fillable`. `apiPost` prima punu putanju (ne dodaje `/api`) i baca `ApiError` (konstruktor `(status: number, message: string, errors = {})`). `types/auth.ts` ima `User = { id: number; email: string; name: string | null }`. `AssessmentFactory` ima stanje `showcase()`, a `roof_geometry` iz factory klase ima `tilt_deg` i `aspect_deg` kao `Sourced` (`{value, src}`, oblik iz plana `pvgis-assess`). `package.json` ima `lucide-react` (inače ikonice u Task 8 kao inline SVG). Razlika → `hc send t151 "tok auth-roofs: <fajl> se razlikuje od plana: <šta>"` i čekaj.
+- [ ] **Step 3: Rute** — `php artisan route:list --path=auth` i `--path=api/roofs`, `--path=api/account` → imena i middleware iz Global Constraints; `grep -n "account" routes/api/roofs.php` → ruta `api.account.destroy` je tu.
 - [ ] **Step 4: Testovi Faze A prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` → sve PASS ili SKIPPED.
-- [ ] **Step 5: Zapiši stanje za Task 9** — `grep -rn "tok: auth-roofs" tests` → ugovorni testovi u `tests/Feature/Contract/` (nijedan red u `ContainerTest.php` — tok ne implementira interfejs iz `app/Contracts`). Uporedi ključeve primjera sa Prilogom A: `jq -r '[paths(scalars) | map(tostring) | join(".")] | .[]' resources/js/fixtures/roof.json` (isto za `roofs.json`, `magic-link.json`); razlika → `hc send t151` i čekaj.
+- [ ] **Step 5: Zapiši stanje za Task 9** — `grep -rn "tok: auth-roofs" tests` → ugovorni testovi u `tests/Feature/Contract/` (nijedan red u `ContainerTest.php` — tok ne implementira interfejs iz `app/Contracts`). Uporedi ključeve primjera sa Prilogom A: `jq -r '[paths(scalars) | map(tostring) | join(".")] | .[]' resources/js/fixtures/roof.json` (isto za `roofs.json`, `magic-link.json`); `jq '.forecast_fetched_at, .satellite_fetched_at' resources/js/fixtures/roof.json` → `null` `null`; `jq '[.roofs[].kwh_year == null]' resources/js/fixtures/roofs.json` → `[false, true]`. Pripremu tih testova piše Faza A (B6) i tok je ne mijenja; provjeri da: POST pravi procjenu (`Assessment::factory()->showcase()`) i ima `Queue::fake()`; show i index imaju krov vlasnika **sa vezanom procjenom** (bez nje su `assessment` i `kwh_year` `null`, a primjer ima objekat → pad po pravilima helpera); destroy i account brišu krov **bez** `is_showcase` (showcase → 403 po Odlukama). Bilo koja razlika → `hc send t151 "tok auth-roofs: priprema ugovornog testa <ime>: <šta>"` i čekaj.
 
 ---
 
@@ -209,20 +223,21 @@ Voltis
   - `RoofPolicy::view(User $user, Roof $roof): bool` (vlasnik); `RoofPolicy::delete(User $user, Roof $roof): Response` — vlasnik i `! is_showcase`, inače `Response::deny('Krov sa naslovne strane se ne može obrisati.')`. Laravel ga nalazi po imenu.
   - `RoofPresenter::query(User $user): HasMany` — `$user->roofs()` sa `select('roofs.*')`, `Geo::selectGeoJson('geom', 'geometry_geojson')`, `ST_Y(ST_Centroid(geom)) as centroid_lat`, `ST_X(ST_Centroid(geom)) as centroid_lng`, `with(['calibration', 'assessments'])`.
   - `RoofPresenter::detail(Roof $roof, int $position): array` — oblik `roof.json` (Prilog A); `RoofPresenter::summary(Roof $roof, int $position): array` — jedan element `roofs.json`; `RoofPresenter::withSources(array $payload): array` — skupi sve `src` vrijednosti iz `$payload` (rekurzivno) i doda `sources` = `Sources::collect(<jedinstveni ključevi>)`.
-  - Pravila vrijednosti: `label` = `$roof->label ?? "Krov {$position}"`; posljednja procjena = najnoviji `created_at`; `area_m2` src `voltis`; `tilt_deg` src `user` kad `inputs.tilt_deg !== null`, `pvgis` kad je procjena bez njega, `voltis` bez procjene; `aspect_deg` src `user` kad `inputs.aspect_deg !== null`, inače `voltis`; `kwp` src `user` kad `inputs.overrides.kwp !== null`, `rules` uz procjenu, `voltis` bez nje; `assessment` = `null` bez procjene; `calibration` uvijek postoji i ima tačno `{k: Sourced::of(<calibrations.k ili null>, 'voltis'), computed_at}` (oba `null`-vrijednosti bez reda u `calibrations`); vremena `toIso8601ZuluString()` ili `null`; `centroid` = `[lat, lng]` sa 5 decimala.
+  - Pravila vrijednosti: `label` = `$roof->label ?? "Krov {$position}"`; posljednja procjena = najnoviji `created_at`; `area_m2` src `voltis`; vrijednosti `tilt_deg`/`aspect_deg` su kolone krova, a src = `roof_geometry.tilt_deg.src` / `roof_geometry.aspect_deg.src` posljednje procjene (oblik iz plana `pvgis-assess`: `user` samo kad je korisnik poslao vrijednost, inače npr. `param:default_tilt_sloped`, `pvgis`, `overture`, `voltis`), `voltis` bez procjene ili bez tog ključa; `kwp` src `user` kad `inputs.overrides.kwp !== null`, `rules` uz procjenu, `voltis` bez nje (isto pravilo kao `production.kwp` u `pvgis-assess`); `assessment` = `null` bez procjene; `calibration` uvijek postoji i ima tačno `{k: Sourced::of(<calibrations.k ili null>, 'voltis'), computed_at}` (oba `null`-vrijednosti bez reda u `calibrations`); vremena `toIso8601ZuluString()` ili `null`; `centroid` = `[lat, lng]` sa 5 decimala.
   - `RoofController::index(Request $request, RoofPresenter $presenter): JsonResponse` — krovovi po `id`; `RoofController::show(Request $request, string $roof, RoofPresenter $presenter): JsonResponse` — `findOrFail` kroz `query()`, `Gate::authorize('view', …)`, `position` = broj krovova korisnika sa `id <= $roof`.
   - Rute `api.roofs.show` i `api.roofs.destroy`: `->where('roof', '[0-9]{1,18}')`.
   - `Tests\Feature\Roofs\RoofsFixtures` (statičke metode; koriste ih Task 4–7):
     - `realData(): array` (dekodiran `docs/design/data/real-data.json`); `outline(): array` — GeoJSON `Polygon` iz `roof.outline_lonlat`; `terrain(): array` — `horizon.terrain_36_from_north_cw`;
-    - `assessment(array $changes = [], ?Roof $roof = null): Assessment` — `Assessment::factory()->create(...)` sa: `inputs` = `{building_id: null, polygon: outline(), roof_type: 'gable', tilt_deg: 30, aspect_deg: 54, consumption: {kind: 'kwh_year', value: 5000, values: null}, connection_kw: 11, phases: 3, has_discount: false, building_type: 'house', overrides: {kwp: null, price_per_kwp: null, usable_factor: null, panel_wp_per_m2: null}}`, `horizon` = `{terrain: terrain(), buildings: null, combined: terrain()}`, `kwp` 3.9, `tilt_deg` 30, `aspect_deg` 54, `lat` 42.43226, `lng` 19.27724, `kwh_year` 4994, `kwh_month` = `pvgis.kwh_month`, `specific_yield` 1280.4, `in_montenegro` true, `fetched_at` 2026-12-04T09:45:49Z, `roof_id` = `$roof?->id`; `$changes` su dot ključevi (`'inputs.polygon' => null`) primijenjeni sa `data_set` prije upisa;
+    - `assessment(array $changes = [], ?Roof $roof = null): Assessment` — atributi = `Assessment::factory()->raw(['roof_id' => $roof?->id])` (oblici `roof_geometry`, `economics`, `rules_fired` iz factory klase — M3), preko njih ove vrijednosti, pa `$changes`, pa `Assessment::factory()->create($atributi)`: `inputs` = `{building_id: null, emapa_building_id: null, polygon: outline(), roof_type: 'gable', tilt_deg: 30, aspect_deg: 54, consumption: {kind: 'kwh_year', value: 5000, values: null}, connection_kw: 11, phases: 3, has_discount: false, building_type: 'house', overrides: {kwp: null, price_per_kwp: null, usable_factor: null, panel_wp_per_m2: null}}` (ključevi redom kao `AssessInputData::toArray` u `pvgis-assess`), `roof_geometry.tilt_deg` = `{value: 30.0, src: 'user'}`, `roof_geometry.aspect_deg` = `{value: 54.0, src: 'user'}`, `horizon` = `{terrain: terrain(), buildings: null, combined: terrain()}`, `kwp` 3.9, `tilt_deg` 30, `aspect_deg` 54, `lat` 42.43226, `lng` 19.27724, `kwh_year` 4994, `kwh_month` = `pvgis.kwh_month`, `specific_yield` 1280.4, `in_montenegro` true, `fetched_at` 2026-12-04T09:45:49Z; `$changes` su dot ključevi (`'inputs.polygon' => null`) primijenjeni sa `data_set`;
     - `insertBuilding(string $id, array $geometry): void`, `insertParcel(int $id, string $parcelNo, string $municipality, array $geometry): void`, `insertEmapaBuilding(int $id, array $geometry): void` (`parcel_no` '2090/144', `cadastral_municipality` 'Podgorica III', `municipality` 'Podgorica', `area_m2` 159.93), `insertAddress(string $label, string $settlement, string $street, ?string $houseNo, float $lat, float $lng): void` — `DB::table` upis, geometrija preko `Geo` (`multi(fromGeoJson())`, `point()`).
     - `roofFromAssessment(User $user, ?Assessment $assessment = null): Roof` — `app(RoofFromAssessment::class)->save($user, ($assessment ?? self::assessment())->id)->roof`; dodaje se u Task 5 (testovi Task 4 koriste `Roof::factory()`).
 
 - [ ] **Step 1: Napiši testove koji padaju** (`beforeEach`: `$this->seed(ParametersSeeder::class)`)
   - `RoofReadTest`:
-    - `it('lists only my roofs in id order')` — korisnik sa `Roof::factory()->showcase()` i još jednim `Roof::factory()->create(['label' => null])` (naslov „Krov 2"), drugi korisnik sa jednim krovom → `getJson('/api/roofs')` 200, `json('roofs')` ima 2 elementa po rastućem `id`; prvi: `kwp.value` 3.9, `kwp.src` `voltis`, `kwh_year` `null`, drugi: `label === 'Krov 2'`; `centroid` ≈ `[42.43226, 19.27724]` (± 0.00005); `json('sources')` ima ključ `voltis`.
+    - `it('lists only my roofs in id order')` — korisnik sa `Roof::factory()->showcase()` i još jednim `Roof::factory()->create(['label' => null])` (naslov „Krov 2"), drugi korisnik sa jednim krovom → `getJson('/api/roofs')` 200, `json('roofs')` ima 2 elementa po rastućem `id`; prvi: `kwp.value` 3.9, `kwp.src` `voltis`, `kwh_year` `null`, drugi: `label === 'Krov 2'`; `centroid` ≈ `[42.43226, 19.27724]` (± 0.00005); `json('sources')` ima ključ `voltis`; `expectMatchesContract($response, 'roofs.json')` (oba krova su bez procjene i odgovaraju drugom elementu primjera).
     - `it('shows a roof with its latest assessment and calibration')` — showcase krov korisnika; dvije procjene za njega (`RoofsFixtures::assessment(['created_at' => '2026-12-01T00:00:00Z'], $roof)` i `assessment(['kwh_year' => 5100, 'created_at' => '2026-12-03T00:00:00Z'], $roof)`); `calibrations` red `k 0.92`, `window_days 20`, `deviation_before_pct 12.5`, `deviation_after_pct 3.1`, `computed_at 2026-12-04T03:00:00Z` → `json('assessment.kwh_year')` = `{value: 5100, unit: 'kWh', src: 'pvgis'}`, `json('assessment.id')` = novija, `json('tilt_deg.src') === 'user'`, `json('kwp.src') === 'rules'`, `json('calibration.k.value') == 0.92` (delta 0.001), `json('calibration.k.src') === 'voltis'`, `json('calibration.computed_at') === '2026-12-04T03:00:00Z'`, `array_keys(json('calibration')) === ['k', 'computed_at']`; `json('sources')` ima `pvgis`, `user`, `rules`, `voltis`; `expectMatchesContract($response, 'roof.json')`.
-    - `it('shows a seeded roof without an assessment')` — showcase krov bez procjena i kalibracije → `assessment` `null`, `kwp.src` `voltis`, `calibration` = `{k: {value: null, src: 'voltis'}, computed_at: null}`, `area_m2.value` 159.93 ± 2 %, `grid_cell` `'42.4375_19.2875'`, `geometry.type` `'Polygon'`, `label === 'Podgorica, kod ugla Dositeja Obradovića i Aerodromske'`.
+    - `it('takes tilt and aspect sources from the assessment')` — krov korisnika (`Roof::factory()->for($user)`) i procjena za njega sa `['inputs.tilt_deg' => null, 'inputs.aspect_deg' => null, 'roof_geometry.tilt_deg' => ['value' => 30.0, 'src' => 'param:default_tilt_sloped'], 'roof_geometry.aspect_deg' => ['value' => 54.0, 'src' => 'voltis']]` → `json('tilt_deg.src') === 'param:default_tilt_sloped'`, `json('aspect_deg.src') === 'voltis'`, `json('sources')` ima ključ `param:default_tilt_sloped`; `expectMatchesContract($response, 'roof.json')`.
+    - `it('shows a seeded roof without an assessment')` — showcase krov bez procjena i kalibracije (bez `expectMatchesContract` — vidi Global Constraints) → `assessment` `null`, `tilt_deg.src` i `aspect_deg.src` `voltis`, `kwp.src` `voltis`, `calibration` = `{k: {value: null, src: 'voltis'}, computed_at: null}`, `area_m2.value` 159.93 ± 2 %, `grid_cell` `'42.4375_19.2875'`, `geometry.type` `'Polygon'`, `label === 'Podgorica, kod ugla Dositeja Obradovića i Aerodromske'`.
     - `it('reports when each layer was refreshed')` — `forecast_fetched_at` 2026-12-04T09:45:49Z, `satellite_fetched_at` `null` → `json('forecast_fetched_at') === '2026-12-04T09:45:49Z'`, `json('satellite_fetched_at') === null`.
   - `RoofOwnershipTest`:
     - `it('hides other users roofs')` — `actingAs($me)->getJson("/api/roofs/{$othersRoof->id}")` → 404 (brisanje tuđeg krova testira Task 7).
@@ -261,9 +276,9 @@ Voltis
 Algoritam `save()` (redosljed koji potpisi ne određuju):
 1. `DB::transaction`: `Assessment::whereKey($id)->lockForUpdate()->firstOrFail()`.
 2. Ako `roof_id` pokazuje na krov ovog korisnika → `SavedRoof($roof, false)`.
-3. `Validator::make([...($assessment->inputs ?? []), 'horizon' => $assessment->horizon['combined'] ?? null, 'kwp' => …, 'tilt_deg' => …, 'aspect_deg' => …], [...])`: `roof_type` in `flat,mono,gable`; `building_type` in `house,apartment_building,other`; `phases` in `1,3`; `connection_kw` numeric `> 0`; `has_discount` boolean; `horizon` niz od tačno 36 brojeva; `kwp` `> 0`; `tilt_deg` 0–90; `aspect_deg` −180–180. Pad → `UnsavableAssessment` sa prvom porukom.
-4. Obris: `inputs.polygon` tipa `Polygon`/`MultiPolygon` → najveći dio iz `ST_Dump(Geo::fromGeoJson(...))` po `ST_Area(geom::geography)`; inače `inputs.building_id` → isto nad `buildings.geom` tog reda; inače, ili drugi tip geometrije, ili `QueryException` iz PostGIS-a → `UnsavableAssessment`. Jednim `selectOne` nad tim izrazom uzmi `ST_AsGeoJSON`, `ST_Area(ST_Transform(g, 32634))`, centroid i `ST_PointOnSurface`.
-5. Upis krova: geometrija `Geo::fromGeoJson(<GeoJSON iz koraka 4>)`, ostala polja iz Odluka, `label` = `RoofLabeler::label(<tačka na površini>, $user->roofs()->count() + 1)`, `is_showcase` false.
+3. `Validator::make([...($assessment->inputs ?? []), 'horizon' => $assessment->horizon['combined'] ?? null, 'kwp' => …, 'tilt_deg' => …, 'aspect_deg' => …], [...])`: `roof_type` in `flat,mono,gable`; `building_type` in `house,apartment_building,other`; `phases` in `1,3`; `connection_kw` numeric `> 0`; `has_discount` boolean; `emapa_building_id` nullable integer; `horizon` niz od tačno 36 brojeva; `kwp` `> 0`; `tilt_deg` 0–90; `aspect_deg` −180–180. Pad → `UnsavableAssessment` sa prvom porukom.
+4. Obris (redom, prvi koji postoji): `inputs.polygon` tipa `Polygon`/`MultiPolygon` (i kad uz njega stoji `emapa_building_id`); inače `inputs.building_id` → `buildings.geom` tog reda; inače `inputs.emapa_building_id` → `buildings_emapa.geom` tog reda. Od izabrane geometrije ostaje jedan dio iz `ST_Dump(...)`: `order by ST_Distance(dio::geography, ST_SetSRID(ST_MakePoint(<assessments.lng>, <assessments.lat>), 4326)::geography), ST_Area(dio::geography) desc limit 1`. Nijedan izvor, nepostojeći red, drugi tip geometrije ili `QueryException` iz PostGIS-a → `UnsavableAssessment`. Jednim `selectOne` nad tim izrazom uzmi `ST_AsGeoJSON`, `ST_Area(ST_Transform(g, 32634))`, centroid i `ST_PointOnSurface`.
+5. Upis krova: geometrija `Geo::fromGeoJson(<GeoJSON iz koraka 4>)`, ostala polja iz Odluka (`building_id` i `emapa_building_id` iz `inputs`; `emapa_building_id` bez njega po tački na površini), `label` = `RoofLabeler::label(<tačka na površini>, $user->roofs()->count() + 1)`, `is_showcase` false.
 6. Procjena bez krova → `roof_id` = novi krov; procjena sa tuđim krovom → `replicate()` sa `roof_id` = novi krov.
 7. Poslije transakcije, samo za novi krov: `FetchHourlySeries::dispatch()`.
 
@@ -300,9 +315,11 @@ Ostali testovi u `SaveRoofTest.php`:
 - `it('returns the same roof when the assessment is saved twice')` — dva ista POST-a → 201 pa 200, isti `id`; `Roof::count() === 1`; `Queue::assertPushed(FetchHourlySeries::class, 1)`.
 - `it('saves a copy when another user already saved the assessment')` — A sačuva, B sačuva istu → B 201; `Assessment::count() === 2`; originalna procjena i dalje ima `roof_id` krova A; kopija ima `roof_id` krova B i `kwh_year` 4994.
 - `it('takes the outline from the overture building')` — `RoofsFixtures::insertBuilding('08b1e5a3d4c2ffff0200', RoofsFixtures::outline())`; procjena sa `'inputs.polygon' => null`, `'inputs.building_id' => '08b1e5a3d4c2ffff0200'` → 201; `building_id === '08b1e5a3d4c2ffff0200'`; `area_m2` 159.93 ± 2 %.
-- `it('keeps the largest part of a multipolygon outline')` — `inputs.polygon` = `MultiPolygon` od obrisa i kvadrata stranice 0,00002° sa donjim lijevim uglom u 19.26 / 42.44 → `area_m2` 159.93 ± 2 %, `grid_cell` `'42.4375_19.2875'`.
-- `it('links the eMapa building under the roof')` — `insertEmapaBuilding(173393, RoofsFixtures::outline())` → `emapa_building_id === 173393`.
-- `it('refuses an assessment that cannot become a roof', ...)->with([...])` — izmjene procjene: `['inputs.polygon' => null]`; `['inputs.polygon' => null, 'inputs.building_id' => 'nepostoji']`; `['inputs.polygon' => ['type' => 'Point', 'coordinates' => [19.27, 42.43]]]`; `['inputs.polygon' => ['type' => 'Polygon', 'coordinates' => [[[19.27, 42.43]]]]]`; `['horizon.combined' => array_slice(RoofsFixtures::terrain(), 0, 35)]`; `['kwp' => 0]`; `['inputs.roof_type' => 'dome']` → 422, `json('errors.assessment_id.0') === 'Ova procjena ne može da se sačuva kao krov.'`; `Roof::count() === 0`; `Queue::assertNothingPushed()`.
+- `it('keeps the part of a multipolygon outline under the assessed point')` — `inputs.polygon` = `MultiPolygon` od obrisa i kvadrata stranice 0,001° (≈ 9.000 m², veći od obrisa) sa donjim lijevim uglom u 19.26 / 42.44; tačka procjene 42.43226 / 19.27724 je u obrisu → `area_m2` 159.93 ± 2 %, `grid_cell` `'42.4375_19.2875'`.
+- `it('takes the outline from the eMapa building')` — `insertEmapaBuilding(173393, RoofsFixtures::outline())`; procjena sa `'inputs.polygon' => null, 'inputs.emapa_building_id' => 173393` → 201; `emapa_building_id === 173393`, `building_id` `null`, `area_m2` 159.93 ± 2 %.
+- `it('keeps the drawn outline of an eMapa building')` — `insertEmapaBuilding(173393, <kvadrat stranice 0,001° sa donjim lijevim uglom u 19.26 / 42.44>)`; procjena sa `'inputs.emapa_building_id' => 173393` (obris ostaje `outline()`) → 201; `area_m2` 159.93 ± 2 %; `emapa_building_id === 173393` (iz `inputs`, iako eMapa obris ne sadrži krov).
+- `it('links the eMapa building under the roof')` — bez `emapa_building_id` u procjeni, `insertEmapaBuilding(173393, RoofsFixtures::outline())` → `emapa_building_id === 173393`.
+- `it('refuses an assessment that cannot become a roof', ...)->with([...])` — izmjene procjene: `['inputs.polygon' => null]`; `['inputs.polygon' => null, 'inputs.building_id' => 'nepostoji']`; `['inputs.polygon' => null, 'inputs.emapa_building_id' => 999999]`; `['inputs.polygon' => ['type' => 'Point', 'coordinates' => [19.27, 42.43]]]`; `['inputs.polygon' => ['type' => 'Polygon', 'coordinates' => [[[19.27, 42.43]]]]]`; `['horizon.combined' => array_slice(RoofsFixtures::terrain(), 0, 35)]`; `['kwp' => 0]`; `['inputs.roof_type' => 'dome']` → 422, `json('errors.assessment_id.0') === 'Ova procjena ne može da se sačuva kao krov.'`; `Roof::count() === 0`; `Queue::assertNothingPushed()`.
 - `it('validates the assessment id', ...)->with([[[]], [['assessment_id' => 'abc']], [['assessment_id' => '0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61']]])` → 422 sa `errors.assessment_id`.
 - `it('requires a session to save')` — gost → 401.
 
@@ -411,12 +428,12 @@ Tekst (tačno; dizajn `prijava-email-*`, `prijava-provjeri-email-*`):
 
 Izgled: od `lg` dvije kolone 50/50 — lijevo bijela površina, sadržaj širine 448 px, vertikalno centriran, lijevi razmak 96 px; desno `login-hero-1440.jpg` (`object-cover`, `aria-hidden`), karta dolje lijevo (pozadina `ink-900` 80 %, okvir `ink-700`, natpis mono sa razmakom slova). Ispod `lg`: slika u traci visine 150 px iznad forme (`login-hero-390.jpg`), bez karte. Kvadrat ikonice 48 px: korak `email` `sun-100`/`sun-700` (pismo), korak `sent` `success-soft`/`success` (pismo sa kvačicom). Naslov `font-display`; dugme `primary`, puna širina, visina 48 px; info okvir `ink-100`; ikonica štita uz napomenu o privatnosti. Fokus prvo na polje emaila; greška polja vezana `aria-describedby`, poruke greške `role="alert"`.
 
-- [ ] **Step 1: Napiši testove koji padaju** (`vi.mock('@/lib/api', async (orig) => ({ ...(await orig()), apiPost: vi.fn() }))`; `vi.useFakeTimers()` gdje treba)
+- [ ] **Step 1: Napiši testove koji padaju** (`vi.mock('@/lib/api', async (orig) => ({ ...(await orig()), apiPost: vi.fn() }))`; `vi.useFakeTimers()` gdje treba; jest-dom matcher-i, `cleanup` i jsdom dodaci dolaze iz `resources/js/test/setup.ts` Faze A — tok ne pravi svoje; greške se prave sa `new ApiError(status, message, errors)`)
   - `login-flow.test.tsx`:
     - `it('sends the email with the pending assessment and asks to check the inbox')` — `apiPost` vraća primjer `magic-link.json`; unos `ime@primjer.me`, klik „Pošalji link za prijavu" → `apiPost` pozvan sa `('/auth/magic-link', { email: 'ime@primjer.me', assessment_id: '0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61' })`; vidi se „Provjeri email" i „Poslali smo link za prijavu na ime@primjer.me. Otvori ga na ovom uređaju."
     - `it('lets the user resend after 60 seconds')` — poslije slanja dugme „Pošalji ponovo za 60 s" je `disabled`; `vi.advanceTimersByTime(60_000)` → „Pošalji ponovo" omogućeno; klik → `apiPost` pozvan drugi put.
     - `it('goes back to the form with the same email')` — „Promijeni email" → polje ima `ime@primjer.me`.
-    - `it('shows why sending failed', ...)` — `ApiError` 422 sa porukom `Polje email adresa mora biti ispravna email adresa.` → ta poruka uz polje; 429 → „Previše pokušaja. Sačekaj minut pa pokušaj ponovo."; 500 → „Slanje nije uspjelo. Pokušaj ponovo za koji trenutak."
+    - `it('shows why sending failed', ...)` — `new ApiError(422, 'Polje email adresa mora biti ispravna email adresa.', { email: ['Polje email adresa mora biti ispravna email adresa.'] })` → ta poruka uz polje; 429 → „Previše pokušaja. Sačekaj minut pa pokušaj ponovo."; 500 → „Slanje nije uspjelo. Pokušaj ponovo za koji trenutak."
     - `it('shows an expired link message')` — `flashError` = „Link za prijavu je istekao ili je već iskorišćen. Pošalji novi." → `getByRole('alert')` ima taj tekst.
     - `it('describes the roof being saved')` — `<PendingRoofCard kwp={3.9} kwhYear={4994} />` → „3,9 kWp · 4.994 kWh godišnje · PVGIS".
   - `continue-signed-in.test.ts`:
@@ -436,7 +453,7 @@ Izgled: od `lg` dvije kolone 50/50 — lijevo bijela površina, sadržaj širine
 
 **Files:** – (provjera; ispravke samo u fajlovima toka; u `tests/Feature/Contract/` samo skidanje `->skip('tok: auth-roofs')`)
 
-- [ ] **Step 1: Ugovorni testovi toka** — skini `->skip('tok: auth-roofs')` sa testova iz Task 1 Step 5 i pokreni ih: `php artisan test --compact tests/Feature/Contract` → PASS. Test koji pada zbog sopstvene pripreme (npr. `POST /api/roofs` bez procjene) se ne mijenja dalje od skidanja `skip`-a → `hc send t151 "tok auth-roofs: ugovorni test <ime> pada: <razlog>"` i čekaj.
+- [ ] **Step 1: Ugovorni testovi toka** — skini `->skip('tok: auth-roofs')` sa testova iz Task 1 Step 5 i pokreni ih: `php artisan test --compact tests/Feature/Contract` → PASS. Pripremu je napisala Faza A (B6): POST sa `Assessment::factory()->showcase()` (procjena je vezana za tuđi showcase krov, pa ide grana „kopija procjene" → 201), show/index/destroy/account sa krovom vlasnika. Test koji pada zbog pripreme, a ne zbog odgovora toka, se ne mijenja dalje od skidanja `skip`-a → `hc send t151 "tok auth-roofs: ugovorni test <ime> pada zbog pripreme: <razlog>; treba <minimalna izmjena>"` i čekaj.
 - [ ] **Step 2: Cijeli put lokalno** — ako je `series` spojen u `main` (`git log main --merges --oneline | grep series`), prvo `git merge main`. Zatim:
 
 ```bash
@@ -467,7 +484,9 @@ Otvori `https://voltis-auth-roofs.test/prijava?assessment=<id>`, pošalji `ime@p
 { "assessment_id": "0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61" }
 ```
 
-`roof.json` (krov 2090/144; brojevi iz `real-data.json`, kalibracija još ne postoji):
+Vrijednosti su stvarni ishod (B5): krov 2090/144 sačuvan iz procjene po `assess.request.json` (korisnik nije dirao nagib ni stranu krova) odmah poslije čuvanja — slojevi serija još nijesu povučeni (`*_fetched_at` `null`), kalibracija ne postoji.
+
+`roof.json` (krov 2090/144; brojevi iz `real-data.json`):
 
 ```jsonc
 {
@@ -479,14 +498,14 @@ Otvori `https://voltis-auth-roofs.test/prijava?assessment=<id>`, pošalji `ime@p
   "centroid": [42.43226, 19.27724],
   "grid_cell": "42.4375_19.2875",
   "area_m2": { "value": 159.93, "unit": "m²", "src": "voltis" },
-  "tilt_deg": { "value": 30, "src": "user" },
-  "aspect_deg": { "value": 54, "src": "user" },
+  "tilt_deg": { "value": 30, "src": "param:default_tilt_sloped" },
+  "aspect_deg": { "value": 54, "src": "voltis" },
   "kwp": { "value": 3.9, "unit": "kWp", "src": "rules" },
   "connection_kw": 11,
   "phases": 3,
   "has_discount": false,
-  "forecast_fetched_at": "2026-12-04T09:45:49Z",
-  "satellite_fetched_at": "2026-12-04T09:45:49Z",
+  "forecast_fetched_at": null,
+  "satellite_fetched_at": null,
   "created_at": "2026-12-04T09:50:00Z",
   "assessment": {
     "id": "0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61",
@@ -495,11 +514,11 @@ Otvori `https://voltis-auth-roofs.test/prijava?assessment=<id>`, pošalji `ime@p
     "fetched_at": "2026-12-04T09:45:49Z"
   },
   "calibration": { "k": { "value": null, "src": "voltis" }, "computed_at": null },
-  "sources": { /* Sources::info za: voltis, user, rules, pvgis */ }
+  "sources": { /* Sources::info za: voltis, param:default_tilt_sloped, rules, pvgis */ }
 }
 ```
 
-`assessment` je `null` za krov bez procjene (demo krovovi); TS tip: `RoofResponse['assessment']: {…} | null`. Puni blok kalibracije (dani unosa, granice `k`, odstupanja) je u `daily.json` toka `monitoring-api`, ne ovdje.
+`assessment` je `null` za krov bez procjene (demo krovovi); TS tip: `RoofResponse['assessment']: {…} | null`. `connection_kw` i `phases` su goli brojevi (unos korisnika prepisan iz procjene, Global Constraints). `forecast_fetched_at`/`satellite_fetched_at` dobijaju vrijeme kad `FetchHourlySeries` upiše prvi sloj; `null` u primjeru dozvoljava i vrijeme. Puni blok kalibracije (dani unosa, granice `k`, odstupanja) je u `daily.json` toka `monitoring-api`, ne ovdje.
 
 `roofs.json`:
 
@@ -511,17 +530,30 @@ Otvori `https://voltis-auth-roofs.test/prijava?assessment=<id>`, pošalji `ime@p
       "label": "Parcela 2090/144, Podgorica",
       "roof_type": "gable",
       "centroid": [42.43226, 19.27724],
-      "tilt_deg": { "value": 30, "src": "user" },
-      "aspect_deg": { "value": 54, "src": "user" },
+      "tilt_deg": { "value": 30, "src": "param:default_tilt_sloped" },
+      "aspect_deg": { "value": 54, "src": "voltis" },
       "kwp": { "value": 3.9, "unit": "kWp", "src": "rules" },
       "kwh_year": { "value": 4994, "unit": "kWh", "src": "pvgis" },
-      "forecast_fetched_at": "2026-12-04T09:45:49Z",
-      "satellite_fetched_at": "2026-12-04T09:45:49Z",
+      "forecast_fetched_at": null,
+      "satellite_fetched_at": null,
       "created_at": "2026-12-04T09:50:00Z"
+    },
+    {
+      "id": 9,
+      "label": "Skupština Crne Gore, Podgorica",
+      "roof_type": "flat",
+      "centroid": [42.43988, 19.26045],
+      "tilt_deg": { "value": 0, "src": "voltis" },
+      "aspect_deg": { "value": 0, "src": "voltis" },
+      "kwp": { "value": 10, "unit": "kWp", "src": "voltis" },
+      "kwh_year": null,
+      "forecast_fetched_at": "2026-12-04T09:25:00Z",
+      "satellite_fetched_at": "2026-12-04T09:25:00Z",
+      "created_at": "2026-12-01T08:00:00Z"
     }
   ],
   "sources": { /* kao u roof.json, za ključeve iz liste */ }
 }
 ```
 
-`kwh_year` je `null` za krov bez procjene.
+Drugi element je krov bez procjene (demo krov 1 iz seed-a, dizajn spec §9): `kwh_year` je `null`, a izvori nagiba, strane i snage `voltis`. Stoji u primjeru jer po pravilu helpera svaki element niza u odgovoru mora odgovarati obliku bar jednog elementa primjera; prvi element ostaje krov 2090/144 (`id` 8), pa testovi koji uzimaju `roofs[0]` ne mijenjaju vrijednosti.

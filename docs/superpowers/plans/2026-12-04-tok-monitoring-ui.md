@@ -38,7 +38,9 @@ Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 1
 - **Slike:** sličica krova je isječak iz `docs/design/export/moj-krov-1440.png` (jedina kopija te slike van `voltis.pen`), ista za sve krovove; slika praznog stanja je `docs/design/generated-3.png` (obje „naš rad", `docs/design/ASSETS.md` §2).
 - **Izvor ne odgovara:** raspored ostaje isti; žuta poruka iznad, čip sa žutom tačkom, na kartici prognoze oznaka „Zastarjelo" i stubići na 50 %. „Pokušaj sada" ponovo učitava podatke (UI ne može pokrenuti posao).
 - **Osvježavanje:** krov i prognoza se ponovo učitavaju na 10 min dok je kartica pregledača vidljiva; kad se `fetched_at` promijeni, tačka čipa jednom pulsira (MOTION §3.4).
-- **Jedan dan se upisuje odmah** (`dry_run: false`, bez pregleda); kad taj dan već ima unos, ispod polja piše „Već uneseno: 3,2 kWh. Novi unos ga zamjenjuje."; red odgovora `unchanged` ili `error` daje poruku umjesto uspjeha. CSV uvijek ide kroz pregled (`dry_run: true`), pa upis.
+- **I jedan dan ide kroz pregled prije upisa** (FR-12, SPEC §10, §12.1): „Pregledaj unos" šalje `dry_run: true` i prikazuje red pregleda (datum, kWh, stanje istim tekstom kao CSV); tek „Upiši dan" šalje isti dan sa `dry_run: false`. Red `unchanged` ili `error` daje poruku i nema dugmeta za upis; izmjena datuma ili broja briše pregled. Kad taj dan već ima unos, ispod polja piše „Već uneseno: 3,2 kWh. Novi unos ga zamjenjuje.". Dizajn ima samo dugme „Upiši dan" — međustanje pregleda je dodato u istoj kartici, izgledom kao red CSV pregleda. CSV takođe ide kroz pregled (`dry_run: true`), pa upis.
+- **Brisanje krova i naloga je na ekranu Moj krov** (odluka orkestratora M16; SPEC §9, §10): sekcija „Brisanje podataka" na dnu `/moj-krov/{roof}` („Obriši ovaj krov", „Obriši nalog") i na `/moj-krov` kad se prikazuje lista ili prazno stanje (samo „Obriši nalog"). Svako brisanje traži potvrdu u dijalogu; poslije brisanja krova → `/moj-krov`, poslije brisanja naloga → `/`. Odjava je u meniju korisnika u zaglavlju (Faza A), ovaj tok je ne pravi. Dizajn nema ovu sekciju; izgled iz tokena i shadcn `Dialog`/`Button`.
+- **Značka izvora uz svaki broj iz izvora** (FR-14, odluka M14): vidi Global Constraints. Brojevi koje korisnik upravo upisuje (polje unosa, redovi CSV pregleda, „zamjenjuje raniji unos (3,2 kWh)") i brojači („Upisano 13 dana", „uneseno 0 od 14 dana" — dio „0") nemaju značku: to je sam unos, ne podatak iz izvora.
 - **Sažet CSV pregled:** prikazuju se svi redovi sa greškom ili izmjenom i prvi ostali redovi do ukupno 5, redom iz fajla; „… još N redova" otvara sve. Veličinu fajla provjerava server (422 sa porukom), UI je samo prikaže.
 - **Formatiranje datuma je lokalno u toku** (`features/monitoring/format.ts`): dizajn traži „4.12." i „3.12.2026." bez razmaka, a `lib/format.formatDate` Faze A daje `d. M. yyyy.`.
 
@@ -49,10 +51,17 @@ Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 1
 - Tekst za korisnike na crnogorskom (ijekavica); tačni tekstovi su u koracima. Stručni pojam „faktor k" stoji samo uz objašnjenje (SPEC §12.1, dizajn spec §12.2).
 - „Nema konstanti u kodu" (SPEC §0.4): 14 dana i granice 0,6–1,1 dolaze iz `daily.calibration` (`min_days`, `k_min`, `k_max`), nikad iz koda.
 - „Nema izmišljenih vrijednosti" (SPEC §0.3): `null` se prikazuje kao „—" ili stanje, nikad kao 0; linije se ne spajaju preko praznih dana.
-- Svaki broj iz izvora ima `<SourceBadge src sources>` (FR-14) tamo gdje ga dizajn ima: ukupno danas/sjutra (`total_kwh.src`), očekivano/izmjereno na unosu (`daily.layers.expected.src`, `daily.layers.measured.src`), faktor k (`calibration.k.src`).
+- **Svaki broj iz izvora ima `<SourceBadge src sources>`** (FR-14), i gdje ga dizajn nema:
+  - podnaslov krova (zaglavlje i kartica liste): kWp (`kwp.src`), nagib (`tilt_deg.src`), strana (`aspect_deg.src`), `sources` krova / liste;
+  - satna prognoza: stubići (`total_kwh.src` izabranog dana, uz jedinicu „kWh po satu"; kad je `calibration_k.value !== null` i `calibration_k.src`), ukupno danas/sjutra (`total_kwh.src`);
+  - dnevni grafikon: svaki sloj u legendi (`daily.layers.expected|measured|actual.src`), napomena o danu u toku (`layers.measured.src`);
+  - kalibracija: k (`calibration.k.src`), odstupanje prije/poslije (`deviation_before_pct.src`, `deviation_after_pct.src`), prozor u danima (`calibration.k.src` — `window_days` nema svoj `src`, računa ga isti posao), granice (`k_min.src`, `k_max.src`), potrebni dani (`min_days.src`);
+  - unos jednog dana: očekivano/izmjereno (`layers.expected.src`, `layers.measured.src`), „Već uneseno" (`layers.actual.src`).
+  Komponentni testovi zamjenjuju `SourceBadge` sa `sourceBadgeMock` (Task 2) i provjeravaju `data-src` svake značke; sam izgled značke testira Faza A.
 - Vrijeme: API daje UTC; sve oznake, „danas", „sjutra" i „sada" se računaju u `Europe/Podgorica` preko `Intl` sa `timeZone`, nikad iz vremenske zone pregledača (dizajn spec §4).
 - Brojevi `sr-Latn-ME` (9,95; 1.280). Boje samo iz tokena (Tailwind klase iz Faze A; u Recharts-u `var(--color-…)`), bez heks vrijednosti u kodu.
-- Linkovi i API putanje samo preko Wayfinder-a: stranice `@/routes/roofs` (`index`, `show`, `production`), `@/routes` (`map`, `login`, `pack`); API `@/routes/api/roofs` (`index`, `show`, `forecast`, `daily`, `production`).
+- Linkovi i API putanje samo preko Wayfinder-a: stranice `@/routes/roofs` (`index`, `show`, `production`), `@/routes` (`map`, `login`, `pack`, `home`); API `@/routes/api/roofs` (`index`, `show`, `forecast`, `daily`, `production`, `destroy`), `@/routes/api/account` (`destroy`).
+- Testovi: jest-dom matcher-i, `afterEach(cleanup)` i jsdom dodaci (`ResizeObserver`, `IntersectionObserver`, `matchMedia`, pointer capture, `scrollIntoView`) dolaze iz `resources/js/test/setup.ts` Faze A — tok ih ne pravi i ne poziva `cleanup` sam. Store-ovi i `ApiError` po potpisima Faze A Task 10 (`useChatStore`: `open` početno `false`, `setOpen`, `reset`; `ApiError(status, message, errors = {})`).
 - Animacije po MOTION §3.4 samo nad `opacity`/`transform`/`pathLength`; uz `prefers-reduced-motion` (`useReducedMotion()` iz `motion`) krajnje stanje odmah, Recharts `isAnimationActive={false}`.
 - Raspored: sadržaj `max-w-[1120px]`, na 1440 px kao `moj-krov-1440.png`; na 390 px kao `*-390.png` (jedna kolona, bez sličice, bez dugmeta „Dokumentacija" u zaglavlju, glavno dugme preko cijele širine).
 
@@ -62,7 +71,8 @@ Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 1
 2. **Novi krov bez ijednog podatka** (`*_fetched_at: null`, prazni `hours`, dani sa svim `null`) — bez `NaN`, bez praznog grafikona bez objašnjenja; čipovi „čeka prvo povlačenje". → testovi u Task 3 i Task 6.
 3. **Unos sa decimalnim zarezom** („3,2", „ 10,84 ", „1.234,5") — korisnik u CG piše zarez; dvosmislen unos se odbija porukom, ne tumači. → test u Task 8.
 4. **Istekla sesija ili tuđi krov** (API 401 / 404) — 401 vodi na `/prijava`, 404 prikazuje „Ovaj krov ne postoji ili nije tvoj." umjesto beskonačnog skeleta. → testovi u Task 6.
-5. **Dvostruki klik na „Upiši"** — samo jedan zahtjev; dugme je onemogućeno dok zahtjev traje. → testovi u Task 8 i Task 9.
+5. **Dvostruki klik na „Pregledaj", „Upiši" ili „Da, obriši"** — samo jedan zahtjev; dugme je onemogućeno dok zahtjev traje. → testovi u Task 8, Task 9 i Task 10.
+6. **Upis bez pregleda ili brisanje bez potvrde** — nijedan `dry_run: false` prije prikazanog pregleda, nijedan `DELETE` prije potvrde u dijalogu; odbijeno brisanje (403 za krov sa naslovne strane) ostavlja dijalog otvoren sa porukom servera. → testovi u Task 8 i Task 10.
 
 ---
 
@@ -72,17 +82,20 @@ Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 1
 
 - [ ] **Step 1: Grana i stanje** — `git branch --show-current` = `stream/monitoring-ui`; `git merge-base --is-ancestor faza-a HEAD && echo faza-a-ok`; `git status --short` prazno.
 - [ ] **Step 2: Testovi Faze A** — `php artisan test --compact` → sve PASS ili SKIPPED (`tok: …`).
-- [ ] **Step 3: Wayfinder** — `php artisan wayfinder:generate --with-form --no-interaction`, pa `grep -cE "export const (index|show|forecast|daily|production) " resources/js/routes/api/roofs/index.ts` → `5`; `grep -cE "export const (index|show|production) " resources/js/routes/roofs/index.ts` → `3`; `grep -cE "export const (map|login|pack) " resources/js/routes/index.ts` → `3`.
-- [ ] **Step 4: Frontend** — `npm run test`, `npm run types:check`, `npm run build` prolaze.
+- [ ] **Step 3: Wayfinder** — `php artisan wayfinder:generate --with-form --no-interaction`, pa `grep -cE "export const (index|show|forecast|daily|production|destroy) " resources/js/routes/api/roofs/index.ts` → `6`; `grep -cE "export const destroy " resources/js/routes/api/account/index.ts` → `1`; `grep -cE "export const (index|show|production) " resources/js/routes/roofs/index.ts` → `3`; `grep -cE "export const (map|login|pack|home) " resources/js/routes/index.ts` → `4`.
+- [ ] **Step 4: Frontend** — `npm run test`, `npm run types:check`, `npm run build` prolaze; `ls resources/js/test/setup.ts` postoji i `grep -c "jest-dom" resources/js/test/setup.ts` ≥ `1`.
 - [ ] **Step 5: Ugovor je kakav plan očekuje**
 
 ```bash
-grep -cE "export type (RoofResponse|RoofsResponse|ForecastResponse|DailyResponse|ProductionPreviewResponse|ProductionRequest)\b" resources/js/types/contracts.ts   # 6
+for t in RoofResponse RoofsResponse ForecastResponse DailyResponse ProductionPreviewResponse ProductionRequest; do
+  grep -qE "\b(type|interface) $t\b" resources/js/types/contracts.ts && echo ok || echo "nema $t"
+done   # 6 × ok (svejedno je da li je type ili interface)
+grep -E "constructor\(" resources/js/lib/api.ts   # (status: number, message: string, errors … = {})
 node -e '
 const j=(f)=>require("./resources/js/fixtures/"+f+".json");
 const f=j("forecast"),d=j("daily"),p=j("production-preview"),r=j("roof"),rs=j("roofs");
-console.log(f.days[0].day,f.days[0].hours.length,f.days[0].best_hours.start,d.days.length,d.days[12].measured_until,d.calibration.min_days.value,p.rows.length,p.summary.new,r.id,r.assessment.id,rs.roofs.length)'
-# 2026-12-04 24 2026-12-04T10:00:00Z 14 2026-12-04T09:00:00Z 14 13 11 8 0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61 1
+console.log(f.days[0].day,f.days[0].hours.length,f.days[0].best_hours.start,d.days.length,d.days[12].measured_until,d.calibration.min_days.value,d.layers.actual.src,p.rows.length,p.summary.new,r.id,r.kwp.src,r.forecast_fetched_at,r.assessment.id,rs.roofs.length)'
+# 2026-12-04 24 2026-12-04T10:00:00Z 14 2026-12-04T09:00:00Z 14 user 13 11 8 rules null 0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61 1
 ```
 
 Ako bilo šta odstupa: **stani** i `hc send t151 "tok monitoring-ui: primjeri se razlikuju od plana (<šta>), čekam odluku"`.
@@ -108,9 +121,9 @@ Ako bilo šta odstupa: **stani** i `hc send t151 "tok monitoring-ui: primjeri se
   - `instantDayMonth(iso: string): string` (`'4.12.'`); `instantFullDate(iso: string): string` (`'3.12.2026.'`); `instantTime(iso: string): string` (`'10:45'`); `instantHour(iso: string): string` (`'11'`)
   - `plural(n: number, forms: { one: string; few: string; other: string }): string` — `Intl.PluralRules('sr-Latn-ME')`, vraća samo oblik riječi
   - `aspectLabel(aspectDeg: number): string` — sektor `Math.floor((aspect + 22.5) / 45)` (mod 8) → `jug, jugozapad, zapad, sjeverozapad, sjever, sjeveroistok, istok, jugoistok`
-  - `roofSubtitle(roof: RoofFacts): string`
-- Produces (`types.ts`): `ResourceState<T> = { data: T | null; error: Error | null; loading: boolean; reload: () => void }`; `DailyRangeDays = 14 | 30`; aliasi nad tipovima Faze A: `ForecastDay = ForecastResponse['days'][number]`, `DailyDay = DailyResponse['days'][number]`, `DailyCalibration = DailyResponse['calibration']`, `PreviewRow = ProductionPreviewResponse['rows'][number]`, `RoofSummary = RoofsResponse['roofs'][number]`, `RoofFacts = Pick<RoofSummary, 'kwp' | 'roof_type' | 'tilt_deg' | 'aspect_deg'>`.
-- Produces (`test-utils.tsx`): `NOW = new Date('2026-12-04T09:45:49Z')`; `fixNow(at?: Date): void` (`vi.useFakeTimers({ toFake: ['Date'] })` + `vi.setSystemTime`); `stubBrowserApis(): void` (`ResizeObserver` i `window.matchMedia` stubovi za jsdom); `inertiaModuleMock` (`Link` → `<a href>`, `Head` → `null`, `router: { visit: vi.fn() }`, `usePage: vi.fn(() => ({ url: '/moj-krov', props: {}, flash: {} }))`); `mockApiGet(byPath: Record<string, unknown>): void` (vrijednost tipa `Error` se baca); `apiError(status: number, message: string): ApiError` — pravi grešku konstruktorom iz `@/lib/api` (Faza A: `{ status, message, errors }`, `errors` za ne-422 `{}`; potpis konstruktora pročitaj u `lib/api.ts`); tipizovani primjeri `roofFixture: RoofResponse`, `roofsFixture: RoofsResponse`, `forecastFixture: ForecastResponse`, `dailyFixture: DailyResponse`, `previewFixture: ProductionPreviewResponse` (uvoz iz `@/fixtures/*.json` sa `as`); `dailyWithActual(): DailyResponse` — kopija `dailyFixture` sa `actual_kwh` 22.11. 3,6; 23.11. 3,0; 24.11. 10,9; 25.11. 2,7; 26.11. 1,4; 28.11. 1,8; 29.11. 6,1; 30.11. 10,8; 1.12. 11,1; 2.12. 11,0; 3.12. 10,9 (varijanta dizajna; 27.11. bez unosa).
+  - `roofFactParts(roof: RoofFacts): { kwp: string; shape: string; aspect: string | null }` — dijelovi podnaslova krova, svaki se prikazuje sa svojom značkom izvora (Task 6)
+- Produces (`types.ts`): `ResourceState<T> = { data: T | null; error: Error | null; loading: boolean; reload: () => void }`; `DailyRangeDays = 14 | 30`; aliasi nad tipovima Faze A: `ForecastDay = ForecastResponse['days'][number]`, `DailyDay = DailyResponse['days'][number]`, `DailyCalibration = DailyResponse['calibration']`, `PreviewRow = ProductionPreviewResponse['rows'][number]`, `RoofSummary = RoofsResponse['roofs'][number]`, `RoofFacts = Pick<RoofResponse, 'kwp' | 'roof_type' | 'tilt_deg' | 'aspect_deg'>`, `RoofHeading = Pick<RoofResponse, 'id' | 'label' | 'kwp' | 'roof_type' | 'tilt_deg' | 'aspect_deg'>` — i `RoofResponse` i `RoofSummary` se mogu dodijeliti ovim tipovima (zajednička polja), pa ih koriste i zaglavlje (`Show` šalje `RoofResponse`) i kartica liste (`RoofSummary`).
+- Produces (`test-utils.tsx`): `NOW = new Date('2026-12-04T09:45:49Z')`; `fixNow(at?: Date): void` (`vi.useFakeTimers({ toFake: ['Date'] })` + `vi.setSystemTime`); `inertiaModuleMock` (`Link` → `<a href>`, `Head` → `null`, `router: { visit: vi.fn() }`, `usePage: vi.fn(() => ({ url: '/moj-krov', props: {}, flash: {} }))`); `sourceBadgeMock` (`{ SourceBadge: ({ src }: { src: string }) => <span data-testid="source-badge" data-src={src} /> }`, za `vi.mock('@/components/source-badge', async () => (await import('./test-utils')).sourceBadgeMock)`); `badgeSources(root: HTMLElement = document.body): string[]` — `data-src` svih znački ispod `root`, redom u DOM-u; `mockApiGet(byPath: Record<string, unknown>): void` (vrijednost tipa `Error` se baca); `apiError(status: number, message: string): ApiError` = `new ApiError(status, message)` (potpis Faze A: `constructor(status, message, errors = {})`); tipizovani primjeri `roofFixture: RoofResponse`, `roofsFixture: RoofsResponse`, `forecastFixture: ForecastResponse`, `dailyFixture: DailyResponse`, `previewFixture: ProductionPreviewResponse` (uvoz iz `@/fixtures/*.json` sa `as`; `roofFixture`/`roofsFixture` imaju `*_fetched_at: null`); `syncedRoof: RoofResponse` = `{ ...roofFixture, forecast_fetched_at: '2026-12-04T09:45:49Z', satellite_fetched_at: '2026-12-04T09:45:49Z' }` i `syncedRoofs: RoofsResponse` (isto za svaki krov liste) — krov poslije prvog povlačenja; `dailyWithActual(): DailyResponse` — kopija `dailyFixture` sa `actual_kwh` 22.11. 3,6; 23.11. 3,0; 24.11. 10,9; 25.11. 2,7; 26.11. 1,4; 28.11. 1,8; 29.11. 6,1; 30.11. 10,8; 1.12. 11,1; 2.12. 11,0; 3.12. 10,9 (varijanta dizajna; 27.11. bez unosa). Bez sopstvenih jsdom dodataka i `cleanup` poziva (setup Faze A).
 
 - [ ] **Step 1: Napiši test koji pada** (`format.test.ts`)
 
@@ -118,7 +131,7 @@ Ako bilo šta odstupa: **stani** i `hc send t151 "tok monitoring-ui: primjeri se
 import { describe, expect, it } from 'vitest';
 import { roofFixture } from './test-utils';
 import { addDays, aspectLabel, dayMonthLabel, formatDecimal, fullDateLabel, instantDayMonth, instantFullDate,
-    instantHour, instantTime, kwhText, localDate, plural, roofSubtitle } from './format';
+    instantHour, instantTime, kwhText, localDate, plural, roofFactParts } from './format';
 
 describe('format', () => {
     it('formats decimals the Montenegrin way', () => {
@@ -161,10 +174,10 @@ describe('format', () => {
         expect(aspectLabel(180)).toBe('sjever');
         expect(aspectLabel(-180)).toBe('sjever');
     });
-    it('describes the roof in one line', () => {
-        expect(roofSubtitle(roofFixture)).toBe('3,9 kWp · dvovodni krov, nagib 30°, gleda na jugozapad');
-        expect(roofSubtitle({ ...roofFixture, roof_type: 'flat', tilt_deg: { value: 0, src: 'user' } }))
-            .toBe('3,9 kWp · ravan krov, nagib 0°');
+    it('describes the roof in parts that each carry a source', () => {
+        expect(roofFactParts(roofFixture)).toEqual({ kwp: '3,9 kWp', shape: 'dvovodni krov, nagib 30°', aspect: 'gleda na jugozapad' });
+        expect(roofFactParts({ ...roofFixture, roof_type: 'flat', tilt_deg: { value: 0, src: 'user' } }))
+            .toEqual({ kwp: '3,9 kWp', shape: 'ravan krov, nagib 0°', aspect: null });
     });
 });
 ```
@@ -173,7 +186,7 @@ describe('format', () => {
 
 - [ ] **Step 3: Implementiraj `format.ts`, `types.ts`, `test-utils.tsx`**
   - Datumi i sati iz `Intl.DateTimeFormat(..., { timeZone: 'Europe/Podgorica', hourCycle: 'h23' }).formatToParts` i sastavljanje dijelova (`Intl` za `sr-Latn-ME` daje „4. 12." sa razmakom — dizajn ga nema). `localDate` preko `en-CA` formata. `addDays` računa nad `Date.UTC(y, m - 1, d + days)`.
-  - `roofSubtitle`: `{kWp} kWp · {tip} krov, nagib {tilt}°[, gleda na {aspectLabel}]`; tip: `flat` → `ravan`, `mono` → `jednovodni`, `gable` → `dvovodni`; „gleda na …" izostaje kad je nagib 0. `kWp` sa `formatDecimal(v, 0, 1)`, nagib cio broj.
+  - `roofFactParts`: `kwp` = `'{kWp} kWp'` (`formatDecimal(v, 0, 1)`), `shape` = `'{tip} krov, nagib {tilt}°'` (nagib cio broj; tip: `flat` → `ravan`, `mono` → `jednovodni`, `gable` → `dvovodni`), `aspect` = `'gleda na {aspectLabel}'` ili `null` kad je nagib 0. Prikaz u jednom redu je `{kwp} · {shape}[, {aspect}]` (Task 6).
 - [ ] **Step 4: Pokreni — PASS**
 - [ ] **Step 5: Commit** — `git add resources/js/features/monitoring && git commit -m "feat(monitoring-ui): Podgorica-time formatting and test helpers"`
 
@@ -252,7 +265,7 @@ it('keeps unique keys on the 25-hour day', () => {
 
 (25. 10. 2026. u 03:00 CEST sat se vraća na 02:00 CET; početak `2026-10-24T22:00:00Z` je ponoć, indeks 8 = `2026-10-25T06:00:00Z` = 7 h CET.)
 
-`hourly-forecast-card.test.tsx` (`stubBrowserApis()` u `beforeAll`, `afterEach(cleanup)`, `vi.mock('@inertiajs/react', async () => (await import('./test-utils')).inertiaModuleMock)`):
+`hourly-forecast-card.test.tsx` (`vi.mock('@inertiajs/react', async () => (await import('./test-utils')).inertiaModuleMock)`, `vi.mock('@/components/source-badge', async () => (await import('./test-utils')).sourceBadgeMock)`; jsdom dodaci i `cleanup` iz setup-a Faze A):
 
 ```ts
 it('shows best hours and day totals', () => {
@@ -273,6 +286,11 @@ it('switches to tomorrow', () => {
 it('says when the forecast is corrected by k', () => {
     render(<HourlyForecastCard forecast={{ ...forecastFixture, calibration_k: { value: 0.92, src: 'voltis' } }} now={NOW} />);
     screen.getByText('kWh po satu · korigovano faktorom k');
+    expect(badgeSources()).toEqual(['open-meteo-forecast', 'voltis', 'open-meteo-forecast', 'open-meteo-forecast']);
+});
+it('cites a source for the bars and both totals', () => {
+    render(<HourlyForecastCard forecast={forecastFixture} now={NOW} />);
+    expect(badgeSources()).toEqual(['open-meteo-forecast', 'open-meteo-forecast', 'open-meteo-forecast']);   // stubići, danas, sjutra
 });
 it('marks a stale forecast', () => {
     const refreshed_at = { ...forecastFixture.refreshed_at, forecast: '2026-12-03T13:25:00Z' };
@@ -291,7 +309,7 @@ it('explains an empty day instead of drawing nothing', () => {
 - [ ] **Step 2: Pokreni — FAIL** — `npm run test -- resources/js/features/monitoring/hourly resources/js/features/monitoring/freshness` → „Failed to resolve import".
 
 - [ ] **Step 3: Implementiraj** (izgled `moj-krov-1440.png`, `moj-krov-390.png`, `stanje-izvor-nedostupan-1440.png`)
-  - Kartica: naslov „Prognoza proizvodnje po satima"; podnaslov „kWh po satu · još nije prilagođeno tvom krovu" (`calibration_k.value === null`) ili „kWh po satu · korigovano faktorom k"; kad je `isStale(refreshed_at.forecast, now)`: podnaslov „podatak od {instantFullDate} u {instantTime}" i oznaka „Zastarjelo" (`bg-warning-soft text-warning`, mono, velika slova kroz CSS). `SegmentedControl` „Danas" / „Sjutra" (dan bez podataka je `disabled` osim izabranog).
+  - Kartica: naslov „Prognoza proizvodnje po satima"; podnaslov „kWh po satu · još nije prilagođeno tvom krovu" (`calibration_k.value === null`) ili „kWh po satu · korigovano faktorom k", a odmah iza teksta značka sloja stubića `<SourceBadge src={izabraniDan.total_kwh.src} sources={forecast.sources} />` i, kad je k primijenjen, `<SourceBadge src={calibration_k.src} … />` (redosljed u DOM-u: stubići, k, danas, sjutra); kad je `isStale(refreshed_at.forecast, now)`: podnaslov „podatak od {instantFullDate} u {instantTime}" i oznaka „Zastarjelo" (`bg-warning-soft text-warning`, mono, velika slova kroz CSS). `SegmentedControl` „Danas" / „Sjutra" (dan bez podataka je `disabled` osim izabranog).
   - Grafikon (Recharts `BarChart`, numerička `XAxis` nad `x`, `domain [-0.5, n - 0.5]`, oznake iz `label`; visina 240 px, na < 640 px 200 px): `Bar` sa `Cell` boje `past` `var(--color-ink-200)`, `future` `var(--color-ink-300)`, `best` `var(--color-sun-500)`; oznaka ose najboljeg sata `font-semibold` `var(--color-sun-700)`; `ReferenceArea` `best.x1–x2` `var(--color-sun-100)`; `ReferenceLine x={nowX}` `var(--color-ink-900)`. Zastarjelo → stubići `fillOpacity 0.5`. Bez podataka: „Prognoza stiže u roku od sat vremena od čuvanja krova."; podaci postoje, a svi su 0: „Za ovaj dan se ne očekuje proizvodnja.".
   - Desni panel (ispod grafikona na telefonu): „Najbolji sati za potrošnju" (ikonica sunca, `bg-accent`), veliko `best.label` (`font-display`), „Uključi bojler, veš-mašinu ili punjenje auta u ovom periodu."; bez `best`: „Za ovaj dan nema izraženih sunčanih sati.". Redovi „Danas ukupno" / „Sjutra ukupno" sa `kwhText(total_kwh.value)` (mono) i `<SourceBadge src={total_kwh.src} sources={forecast.sources} />`.
   - `<figure>` sa sr-only `<figcaption>`: „Prognoza za {dayMonthLabel}: ukupno {kwhText}, najbolji sati {best.label}." (bez najboljih sati: samo do „ukupno …").
@@ -320,6 +338,7 @@ it('explains an empty day instead of drawing nothing', () => {
     - `missingActualDays`: kad `hasActual`, datumi prije današnjeg, od prvog datuma sa `actual` naovamo, bez `actual`;
     - `hasAnyData` = bar jedna tačka ima neku vrijednost.
   - `<DailyChartCard roofId={number} daily={DailyResponse} range={DailyRangeDays} onRangeChange={(r: DailyRangeDays) => void} now={Date} />`
+- Consumes (dodatno): `SourceBadge` (`@/components/source-badge`).
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
@@ -364,9 +383,13 @@ it('knows when there is nothing yet', () => {
 });
 ```
 
-`daily-chart-card.test.tsx` (isti `beforeAll`/`afterEach`/mock kao Task 3):
+`daily-chart-card.test.tsx` (isti `vi.mock` za `@inertiajs/react` i `@/components/source-badge` kao Task 3):
 
 ```ts
+it('cites a source for every layer and the day in progress', () => {
+    render(<DailyChartCard roofId={8} daily={dailyFixture} range={14} onRangeChange={vi.fn()} now={NOW} />);
+    expect(badgeSources()).toEqual(['open-meteo-forecast', 'open-meteo-satellite', 'user', 'open-meteo-satellite']);   // legenda × 3, napomena o 4.12.
+});
 it('invites the first entry while there is none', () => {
     render(<DailyChartCard roofId={8} daily={dailyFixture} range={14} onRangeChange={vi.fn()} now={NOW} />);
     screen.getByText('Očekivano, izmjereno, stvarno');
@@ -394,9 +417,9 @@ it('asks for the 30 day range', () => {
 - [ ] **Step 2: Pokreni — FAIL** — `npm run test -- resources/js/features/monitoring/daily`
 
 - [ ] **Step 3: Implementiraj** (izgled `moj-krov-1440.png`, varijanta `moj-krov-varijanta-primjer-1440.png`; oznaka „PRIMJER" iz dizajna se ne prikazuje)
-  - Zaglavlje: „Očekivano, izmjereno, stvarno", „kWh dnevno", `SegmentedControl` „14 dana" / „30 dana". Legenda (HTML, ne Recharts): „očekivano (prognoza)" isprekidano `series-expected`, „izmjereno (satelit)" puno `series-measured`, „stvarno (tvoj unos)" `series-actual` ili prigušeno „stvarno (još nema unosa)".
+  - Zaglavlje: „Očekivano, izmjereno, stvarno", „kWh dnevno", `SegmentedControl` „14 dana" / „30 dana". Legenda (HTML, ne Recharts): „očekivano (prognoza)" isprekidano `series-expected`, „izmjereno (satelit)" puno `series-measured`, „stvarno (tvoj unos)" `series-actual` ili prigušeno „stvarno (još nema unosa)"; iza svake stavke `<SourceBadge src={daily.layers.<sloj>.src} sources={daily.sources} />` (i uz prigušeno „stvarno").
   - Recharts `LineChart` (280 px; 220 px na < 640 px), `XAxis dataKey="label"` sa najviše 7 oznaka na desktopu i 5 na telefonu, `YAxis` cijeli brojevi: `expected` `strokeDasharray="6 4"`; `measured` puna; `measuredLink` `strokeDasharray="2 4"` iste boje; `measuredPartial` samo tačka (šuplji krug r 5, bijela ispuna); `actual` sa tačkama r 3; sve `connectNulls={false}`, bez tačaka osim navedenih. Kad je `!hasAnyData`: umjesto grafikona „Još nema dnevnih podataka. Prvi stižu u roku od sat vremena.".
-  - Ispod: `todayNote`; kad `hasActual` i ima `missingActualDays`: „Za {d.M.} nema unosa stvarne proizvodnje." (dva dana: „Za 27.11. i 29.11. …"; više: „Za 27.11., 29.11. i još N {plural dan} …") + link „Unesi" na `production.url(roofId, { query: { dan: <posljednji nedostajući> } })`; kad nema unosa: kutija `bg-accent` „Još nema unosa stvarne proizvodnje" / „Linija „stvarno" se pojavljuje kad uneseš prvi dan. Dovoljno je očitati dnevnu proizvodnju sa invertera." / dugme-link „Unesi proizvodnju" (`production.url(roofId)`).
+  - Ispod: `todayNote` + `<SourceBadge src={daily.layers.measured.src} … />`; kad `hasActual` i ima `missingActualDays`: „Za {d.M.} nema unosa stvarne proizvodnje." (dva dana: „Za 27.11. i 29.11. …"; više: „Za 27.11., 29.11. i još N {plural dan} …") + link „Unesi" na `production.url(roofId, { query: { dan: <posljednji nedostajući> } })`; kad nema unosa: kutija `bg-accent` „Još nema unosa stvarne proizvodnje" / „Linija „stvarno" se pojavljuje kad uneseš prvi dan. Dovoljno je očitati dnevnu proizvodnju sa invertera." / dugme-link „Unesi proizvodnju" (`production.url(roofId)`).
   - sr-only `<table>` (Datum, Očekivano, Izmjereno, Stvarno; `kwhText`), jedan red po tački.
   - Pokret: `animationDuration={700}`, `animationBegin` 0 / 120 / 240 (očekivano, izmjereno, stvarno), `animationEasing="ease-out"`; kutija poziva ulazi poslije (`opacity`, `y 8 → 0`, 250 ms, kašnjenje 940 ms).
 - [ ] **Step 4: Pokreni — PASS**
@@ -445,12 +468,12 @@ it('explains a ready factor', () => {
 });
 ```
 
-`calibration-card.test.tsx`: stanje `collecting` prikazuje „Kalibracija ovog krova", „Koliko se tvoj krov razlikuje od modela.", „Nema dovoljno podataka", „Faktor k poredi tvoju stvarnu proizvodnju sa satelitskim mjerenjem i tako prilagođava prognozu tvom krovu. Treba najmanje 14 dana unosa.", „uneseno 0 od 14 dana", „granice k: 0,6–1,1" i link „Unesi proizvodnju" sa `href` `/moj-krov/8/unos`; stanje `ready` prikazuje „0,92" (sr-only), „Krov daje oko 8 % manje od modela. Faktor se računa naspram satelita, da greška prognoze ne uđe u njega.", „Odstupanje prije kalibracije" / „9,1 %", „Odstupanje poslije" / „2,4 %", „Prozor" / „21 dan", „Granice faktora" / „0,6–1,1", „Sljedeći račun" / „noćas u 03:00"; stanje `pending` prikazuje „Dovoljno podataka — faktor se računa noćas u 03:00.".
+`calibration-card.test.tsx`: stanje `collecting` prikazuje „Kalibracija ovog krova", „Koliko se tvoj krov razlikuje od modela.", „Nema dovoljno podataka", „Faktor k poredi tvoju stvarnu proizvodnju sa satelitskim mjerenjem i tako prilagođava prognozu tvom krovu. Treba najmanje 14 dana unosa.", „uneseno 0 od 14 dana", „granice k: 0,6–1,1" i link „Unesi proizvodnju" sa `href` `/moj-krov/8/unos`, a `badgeSources()` = `['param:calibration_min_days', 'param:calibration_k_min', 'param:calibration_k_max']`; stanje `ready` prikazuje „0,92" (sr-only), „Krov daje oko 8 % manje od modela. Faktor se računa naspram satelita, da greška prognoze ne uđe u njega.", „Odstupanje prije kalibracije" / „9,1 %", „Odstupanje poslije" / „2,4 %", „Prozor" / „21 dan", „Granice faktora" / „0,6–1,1", „Sljedeći račun" / „noćas u 03:00", a `badgeSources()` = `['voltis', 'voltis', 'voltis', 'voltis', 'param:calibration_k_min', 'param:calibration_k_max']` (k, prije, poslije, prozor, granice); stanje `pending` prikazuje „Dovoljno podataka — faktor se računa noćas u 03:00.". Mock-ovi kao Task 3.
 
 - [ ] **Step 2: Pokreni — FAIL** — `npm run test -- resources/js/features/monitoring/calibration`
 - [ ] **Step 3: Implementiraj** (izgled desna kartica u `moj-krov-1440.png` i `moj-krov-varijanta-primjer-1440.png`)
-  - `collecting`/`pending`: „k = —" (mono), traka napretka (`bg-ink-200` sa `bg-sun-500`, `scaleX` = `progress`, 300 ms pri promjeni), red „uneseno {entered} od {required} dana" i „granice k: {boundsLabel}", dugme-link sa obrubom „+ Unesi proizvodnju".
-  - `ready`: „k =" + veliki broj (`font-display`, `CountUp` od 1,00 do `k`, 600 ms) + `<SourceBadge src={calibration.k.src} sources={sources} />`; `summary` + „ Faktor se računa naspram satelita, da greška prognoze ne uđe u njega."; pet redova (labela lijevo, vrijednost mono desno), posljednji „Sljedeći račun" / `CALIBRATION_RUN_TEXT`.
+  - `collecting`/`pending`: „k = —" (mono), traka napretka (`bg-ink-200` sa `bg-sun-500`, `scaleX` = `progress`, 300 ms pri promjeni), red „uneseno {entered} od {required} dana" + `<SourceBadge src={min_days.src} />` i „granice k: {boundsLabel}" + `<SourceBadge src={k_min.src} />` `<SourceBadge src={k_max.src} />`, dugme-link sa obrubom „+ Unesi proizvodnju". U `pending` značka uz `min_days` ostaje, granice se ne prikazuju.
+  - `ready`: „k =" + veliki broj (`font-display`, `CountUp` od 1,00 do `k`, 600 ms) + `<SourceBadge src={calibration.k.src} sources={sources} />`; `summary` + „ Faktor se računa naspram satelita, da greška prognoze ne uđe u njega."; pet redova (labela lijevo, vrijednost mono desno + značka): „Odstupanje prije kalibracije" (`deviation_before_pct.src`), „Odstupanje poslije" (`deviation_after_pct.src`), „Prozor" (`k.src`), „Granice faktora" (`k_min.src`, `k_max.src`), posljednji „Sljedeći račun" / `CALIBRATION_RUN_TEXT` (bez značke — raspored posla, ne broj iz izvora). Vrijednost „—" (nema broja) nema značku.
 - [ ] **Step 4: Pokreni — PASS**
 - [ ] **Step 5: Commit** — `feat(monitoring-ui): calibration card`
 
@@ -460,17 +483,18 @@ it('explains a ready factor', () => {
 
 **Files:**
 - Create: `resources/js/features/monitoring/api.ts`, `resources/js/features/monitoring/use-api-resource.ts`
-- Create: `resources/js/features/monitoring/components/{roof-header,freshness-chips,stale-banner}.tsx`
+- Create: `resources/js/features/monitoring/components/{roof-header,roof-facts,freshness-chips,stale-banner}.tsx`
 - Create: `resources/js/features/monitoring/assets/roof-thumb.png`
 - Modify: `resources/js/pages/monitoring/show.tsx` (ljuštura Faze A)
 - Test: `resources/js/features/monitoring/use-api-resource.test.tsx`, `resources/js/features/monitoring/show-page.test.tsx`
 
 **Interfaces:**
-- Consumes: `apiGet`, `apiPost`, `ApiError` (`@/lib/api`); `index`, `show`, `forecast`, `daily`, `production` (`@/routes/api/roofs`); `index`, `show`, `production` (`@/routes/roofs`); `login`, `pack` (`@/routes`); `freshnessChip`, `staleSince` (Task 3); kartice iz Task 3–5; `dailyRange` (Task 4).
+- Consumes: `apiGet`, `apiPost`, `ApiError` (`@/lib/api`); `index`, `show`, `forecast`, `daily`, `production` (`@/routes/api/roofs`); `index`, `show`, `production` (`@/routes/roofs`); `login`, `pack` (`@/routes`); `freshnessChip`, `staleSince` (Task 3); kartice iz Task 3–5; `dailyRange` (Task 4); `roofFactParts`, `RoofHeading` (Task 2); `SourceBadge`.
 - Produces:
   - `api.ts`: `fetchRoofs(): Promise<RoofsResponse>`; `fetchRoof(roofId: number): Promise<RoofResponse>`; `fetchForecast(roofId: number): Promise<ForecastResponse>`; `fetchDaily(roofId: number, from: string, to: string): Promise<DailyResponse>` (`apiGet(daily.url(roofId), { from, to })`); `postProduction(roofId: number, body: ProductionRequest): Promise<ProductionPreviewResponse>`.
   - `useApiResource<T>(load: () => Promise<T>, deps: unknown[], options?: { refreshMs?: number }): ResourceState<T>` — pri promjeni `deps` učitava ponovo; greška pri ponovnom učitavanju čuva stare `data`; `refreshMs` ponavlja samo dok je `document.visibilityState === 'visible'`; `ApiError` sa `status === 401` → `router.visit(login.url())`.
-  - `<RoofHeader roof={RoofSummary} eyebrow={string} actions={ReactNode} />`, `<FreshnessChips forecastAt={string | null} satelliteAt={string | null} now={Date} />`, `<StaleBanner forecastAt={string | null} satelliteAt={string | null} now={Date} onRetry={() => void} />` (ne renderuje ništa kad `staleSince` vrati `null`).
+  - `<RoofFacts roof={RoofFacts} sources={Record<string, SourceInfo>} />` — `<p data-testid="roof-facts">` sa `{kwp}` + značka `kwp.src` · `{shape}` + značka `tilt_deg.src` [`, {aspect}` + značka `aspect_deg.src`]; tekst ostaje u direktnim tekstualnim čvorovima `<p>` (značke su između), pa `toHaveTextContent` vidi jedan red.
+  - `<RoofHeader roof={RoofHeading} sources={Record<string, SourceInfo>} eyebrow={string} actions={ReactNode} />` (tip je `Pick<RoofResponse, …>`, ne `RoofSummary` — `Show` šalje `RoofResponse`), `<FreshnessChips forecastAt={string | null} satelliteAt={string | null} now={Date} />`, `<StaleBanner forecastAt={string | null} satelliteAt={string | null} now={Date} onRetry={() => void} />` (ne renderuje ništa kad `staleSince` vrati `null`).
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
@@ -480,17 +504,18 @@ it('explains a ready factor', () => {
 - `it('sends an expired session to login')` — `load` baca `apiError(401, 'Unauthenticated')`; `router.visit` pozvan sa `'/prijava'`.
 - `it('refreshes only while visible')` — `vi.useFakeTimers()`, `refreshMs: 600000`; `advanceTimersByTime(600000)` → 2 poziva; `document.visibilityState` = `'hidden'` (`Object.defineProperty`) → poslije još 600000 i dalje 2.
 
-`show-page.test.tsx` (`fixNow()`, `stubBrowserApis()`, `vi.mock('@/lib/api', async (orig) => ({ ...(await orig()), apiGet: vi.fn(), apiPost: vi.fn() }))`, mock `@inertiajs/react`):
+`show-page.test.tsx` (`fixNow()`, `vi.mock('@/lib/api', async (orig) => ({ ...(await orig()), apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }))`, mock `@inertiajs/react` i `@/components/source-badge` kao Task 3):
 
 ```ts
-const api = (roof: unknown = roofFixture, forecast: unknown = forecastFixture, daily: unknown = dailyFixture) =>
+const api = (roof: unknown = syncedRoof, forecast: unknown = forecastFixture, daily: unknown = dailyFixture) =>
     mockApiGet({ '/api/roofs/8': roof, '/api/roofs/8/forecast': forecast, '/api/roofs/8/daily': daily });
 beforeEach(() => api());
 
 it('renders the monitored roof', async () => {
     render(<Show roof={8} />);
     await screen.findByText('Parcela 2090/144, Podgorica');
-    screen.getByText('3,9 kWp · dvovodni krov, nagib 30°, gleda na jugozapad');
+    expect(screen.getByTestId('roof-facts')).toHaveTextContent('3,9 kWp · dvovodni krov, nagib 30°, gleda na jugozapad');
+    expect(badgeSources(screen.getByTestId('roof-facts'))).toEqual(['rules', 'user', 'user']);
     screen.getByText('prognoza · osvježeno 4.12. u 10:45');
     screen.getByText('satelit · osvježeno 4.12. u 10:45');
     await screen.findByText('11–14 h');
@@ -505,13 +530,13 @@ it('loads 30 days on request', async () => {
     await waitFor(() => expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/api/roofs/8/daily', { from: '2026-11-06', to: '2026-12-05' }));
 });
 it('hides Dokumentacija without an assessment', async () => {
-    api({ ...roofFixture, assessment: null });
+    api({ ...syncedRoof, assessment: null });
     render(<Show roof={8} />);
     await screen.findByText('Parcela 2090/144, Podgorica');
     expect(screen.queryByRole('link', { name: 'Dokumentacija' })).toBeNull();
 });
 it('warns when the forecast source is stale', async () => {
-    api({ ...roofFixture, forecast_fetched_at: '2026-12-03T13:25:00Z' });
+    api({ ...syncedRoof, forecast_fetched_at: '2026-12-03T13:25:00Z' });
     render(<Show roof={8} />);
     await screen.findByText('Open-Meteo trenutno ne odgovara');
     screen.getByText('Prikazujemo posljednji podatak od 3.12.2026. u 14:25. Pokušavamo ponovo svakog sata i ništa ne izmišljamo.');
@@ -519,7 +544,7 @@ it('warns when the forecast source is stale', async () => {
 });
 it('waits for the first fetch of a new roof', async () => {
     const empty = { ...forecastFixture.days[0], hours: [], best_hours: null, total_kwh: { value: null, unit: 'kWh', src: 'open-meteo-forecast' } };
-    api({ ...roofFixture, forecast_fetched_at: null, satellite_fetched_at: null, assessment: null },
+    api({ ...roofFixture, assessment: null },   // primjer: *_fetched_at su null
         { ...forecastFixture, refreshed_at: { forecast: null, satellite: null }, days: [empty, { ...empty, day: '2026-12-05' }] },
         { ...dailyFixture, days: dailyFixture.days.map((d) => ({ ...d, expected_kwh: null, measured_kwh: null, in_progress: false, measured_until: null })) });
     render(<Show roof={8} />);
@@ -542,7 +567,7 @@ it('says when the roof is not yours', async () => {
 
 - [ ] **Step 4: Implementiraj** (izgled `moj-krov-1440.png`, `moj-krov-390.png`, gornji dio `stanje-izvor-nedostupan-1440.png`)
   - `Show({ roof })`: `<Head title="Moj krov" />`; `roofState = useApiResource(() => fetchRoof(id), [id], { refreshMs: 600000 })`, `forecastState` isto, `range` (`useState<DailyRangeDays>(14)`), `dailyState = useApiResource(() => fetchDaily(id, …dailyRange(range, new Date())), [id, range])`. `now = new Date()` pri svakom renderu.
-  - Zaglavlje (`RoofHeader`): sličica `roof-thumb.png` (148 × 92, `rounded-md`, skrivena < 640 px), eyebrow „Moj krov · Praćenje" (mono, velika slova kroz CSS), H1 `label` (`font-display`), `roofSubtitle`; akcije: primarno „+ Unesi proizvodnju" (`Link` na `production.url(id)`), sa obrubom „Dokumentacija" (`pack.url(assessment.id)`, samo kad `assessment` postoji, skriveno < 640 px). Na telefonu primarno dugme preko cijele širine ispod naslova.
+  - Zaglavlje (`RoofHeader`, `sources` = `roof.sources`): sličica `roof-thumb.png` (148 × 92, `rounded-md`, skrivena < 640 px), eyebrow „Moj krov · Praćenje" (mono, velika slova kroz CSS), H1 `label` (`font-display`), `<RoofFacts>`; akcije: primarno „+ Unesi proizvodnju" (`Link` na `production.url(id)`), sa obrubom „Dokumentacija" (`pack.url(assessment.id)`, samo kad `assessment` postoji, skriveno < 640 px). Na telefonu primarno dugme preko cijele širine ispod naslova.
   - `FreshnessChips` (`forecast_fetched_at`, `satellite_fetched_at` krova): dva mono čipa iz `freshnessChip` — tačka `fresh` `bg-success`, `stale` `bg-sun-500`, `waiting` `bg-ink-300`. Kad se trenutak promijeni dok je stranica otvorena, tačka jednom `scale 1 → 1,6 → 1` (400 ms).
   - `StaleBanner` (iznad čipova; `bg-warning-soft`, ikonica sata): „Open-Meteo trenutno ne odgovara" / „Prikazujemo posljednji podatak od {instantFullDate(staleSince)} u {instantTime(staleSince)}. Pokušavamo ponovo svakog sata i ništa ne izmišljamo." / dugme „Pokušaj sada" → `reload` sva tri resursa.
   - Raspored: kartica prognoze preko cijele širine (`ResourceBoundary` + `HourlyForecastCard`); ispod `lg:grid-cols-[1fr_360px] gap-6`: `DailyChartCard` i `CalibrationCard` (obje iz `dailyState`; `calibration = daily.calibration`, `sources = daily.sources`). Kartice `bg-card rounded-lg border shadow-sm p-6`.
@@ -561,8 +586,8 @@ it('says when the roof is not yours', async () => {
 - Test: `resources/js/features/monitoring/index-page.test.tsx`
 
 **Interfaces:**
-- Consumes: `fetchRoofs`, `useApiResource` (Task 6); `RoofHeader`, `FreshnessChips` (Task 6); `useChatStore` (`@/stores/chat`, akcija `setOpen`); `usePage` (`@inertiajs/react`, `flash.warning`); `map` (`@/routes`), `show` (`@/routes/roofs`).
-- Produces: `<RoofCard roof={RoofSummary} now={Date} />`, `<EmptyState />`.
+- Consumes: `fetchRoofs`, `useApiResource` (Task 6); `RoofFacts`, `FreshnessChips` (Task 6); `useChatStore` (`@/stores/chat`, akcije `setOpen`, `reset`; `open` početno `false`); `usePage` (`@inertiajs/react`, `flash.warning`); `map` (`@/routes`), `show` (`@/routes/roofs`).
+- Produces: `<RoofCard roof={RoofSummary} sources={Record<string, SourceInfo>} now={Date} />`, `<EmptyState />`.
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
@@ -597,29 +622,30 @@ it('stays to show a login warning', async () => {
     expect(inertiaModuleMock.router.visit).not.toHaveBeenCalled();
 });
 it('lists several roofs', async () => {
-    const second = { ...roofsFixture.roofs[0], id: 9, label: 'Krov 2' };
-    mockApiGet({ '/api/roofs': { ...roofsFixture, roofs: [roofsFixture.roofs[0], second] } });
+    const second = { ...syncedRoofs.roofs[0], id: 9, label: 'Krov 2' };
+    mockApiGet({ '/api/roofs': { ...syncedRoofs, roofs: [syncedRoofs.roofs[0], second] } });
     render(<Index />);
     await screen.findByText('Moji krovovi');
-    expect(screen.getByRole('link', { name: /Krov 2/ }).getAttribute('href')).toBe('/moj-krov/9');
+    expect(screen.getByRole('link', { name: /Krov 2/ })).toHaveAttribute('href', '/moj-krov/9');
     expect(screen.getAllByText('prognoza · osvježeno 4.12. u 10:45')).toHaveLength(2);
+    expect(screen.getAllByTestId('roof-facts').map((p) => badgeSources(p))).toEqual([['rules', 'user', 'user'], ['rules', 'user', 'user']]);
 });
 ```
 
-(`beforeEach`: `fixNow()`, `inertiaModuleMock.router.visit.mockReset()`, `inertiaModuleMock.usePage.mockReturnValue({ url: '/moj-krov', props: {}, flash: {} })`, `useChatStore.getState().reset()`.)
+(`beforeEach`: `fixNow()`, `inertiaModuleMock.router.visit.mockReset()`, `inertiaModuleMock.usePage.mockReturnValue({ url: '/moj-krov', props: {}, flash: {} })`, `useChatStore.getState().reset()`; mock-ovi `@inertiajs/react`, `@/components/source-badge` kao Task 3, `@/lib/api` kao Task 6.)
 
 - [ ] **Step 2: Pokreni — FAIL** — `npm run test -- resources/js/features/monitoring/index-page.test.tsx`
 - [ ] **Step 3: Slika** — `sips -s format jpeg -s formatOptions 80 -Z 1120 docs/design/generated-3.png --out resources/js/features/monitoring/assets/empty-roof.jpg`
 - [ ] **Step 4: Implementiraj** (izgled `stanje-prazno-1440.png`, `stanje-prazno-390.png`)
   - `Index()`: `<Head title="Moj krov" />`; `useApiResource(fetchRoofs, [])`; `flash.warning` → poruka `role="alert"` (`bg-warning-soft`) iznad sadržaja; 0 krovova → `EmptyState`; 1 krov bez `flash.warning` → `router.visit(show.url(id), { replace: true })` u efektu (do tada skelet); inače eyebrow „Moj krov", H1 „Moji krovovi", mreža `RoofCard` (1 kolona, `md:grid-cols-2`).
   - `EmptyState`: slika `empty-roof.jpg` (560 × 230, `object-cover`, `rounded-lg`; na telefonu puna širina), ikonica kuće sa plusom u `bg-accent` kvadratu, H2 „Još nemaš sačuvan krov" (`font-display`), tekst iznad, dugmad „Procijeni krov na mapi →" (primarno, `Link` na `map.url()`) i „Pitaj Voltis asistenta" (sa obrubom, ikonica oblačića; `useChatStore.getState().setOpen(true)` pa `router.visit(map.url())`). Na telefonu dugmad jedno ispod drugog, puna širina.
-  - `RoofCard`: cijela kartica je `Link` na `show.url(id)`; sličica, `label`, `roofSubtitle`, `FreshnessChips`.
+  - `RoofCard` (`relative` kartica): sličica, `label` kao `Link` na `show.url(id)` koji se proteže preko cijele kartice (`after:absolute after:inset-0`), `<RoofFacts roof sources={roofs.sources} />` (`relative z-10`, da su značke — dugmad sa popoverom — klikabilne i nijesu unutar `<a>`), `FreshnessChips`.
 - [ ] **Step 5: Pokreni — PASS**
 - [ ] **Step 6: Commit** — `feat(monitoring-ui): roof list and empty state`
 
 ---
 
-### Task 8: Unos jednog dana (`/moj-krov/{roof}/unos`)
+### Task 8: Unos jednog dana sa pregledom (`/moj-krov/{roof}/unos`)
 
 **Files:**
 - Create: `resources/js/features/monitoring/production-input.ts`
@@ -628,11 +654,12 @@ it('lists several roofs', async () => {
 - Test: `resources/js/features/monitoring/production-input.test.ts`, `resources/js/features/monitoring/single-day-form.test.tsx`, `resources/js/features/monitoring/production-page.test.tsx`
 
 **Interfaces:**
-- Consumes: `fetchRoof`, `fetchDaily`, `postProduction`, `useApiResource` (Task 6); `localDate`, `addDays`, `kwhText`, `formatDecimal`, `plural`, `dayMonthLabel` (Task 2); `CALIBRATION_RUN_TEXT` (Task 5); `show` (`@/routes/roofs`); `ApiError`.
+- Consumes: `fetchRoof`, `fetchDaily`, `postProduction`, `useApiResource` (Task 6); `localDate`, `addDays`, `kwhText`, `formatDecimal`, `fullDateLabel`, `dayMonthLabel`, `plural` (Task 2); `CALIBRATION_RUN_TEXT` (Task 5); `SourceBadge`; `show` (`@/routes/roofs`); `ApiError`.
 - Produces:
   - `parseKwh(input: string): { ok: true; value: number } | { ok: false; error: 'empty' | 'not_a_number' | 'negative' }`
   - `KWH_INPUT_MESSAGES: Record<'empty' | 'not_a_number' | 'negative' | 'future', string>`
   - `SINGLE_DAY_ROW_MESSAGES: Partial<Record<ProductionError, string>>` (`ProductionError` = `NonNullable<PreviewRow['error']>`)
+  - `rowStatusText(row: PreviewRow): string` — stanje reda pregleda; isti tekst koriste jedan dan (ovaj zadatak) i CSV (Task 9)
   - `initialEntryDay(search: string, now: Date): string` — `?dan=YYYY-MM-DD` ako je ispravan i ≤ danas, inače juče
   - `<WriteResultMessage written={number} roofId={number} />`
   - `<SingleDayForm roofId={number} now={Date} initialDay={string} onWritten={(r: ProductionPreviewResponse) => void} />`
@@ -661,71 +688,130 @@ it('starts on yesterday or the requested day', () => {
     expect(initialEntryDay('?dan=2026-12-09', NOW)).toBe('2026-12-03');
     expect(initialEntryDay('?dan=27.11.2026', NOW)).toBe('2026-12-03');
 });
+it('describes each preview row', () => {
+    const rows = previewFixture.rows;
+    expect(rowStatusText(rows[0])).toBe('novo');
+    expect(rowStatusText(rows[2])).toBe('zamjenjuje raniji unos (3,2 kWh)');
+    expect(rowStatusText(rows[6])).toBe('greška: prazna vrijednost, red se preskače');
+    expect(rowStatusText({ ...rows[0], status: 'unchanged' })).toBe('isto kao raniji unos');
+    expect(rowStatusText({ ...rows[0], status: 'error', error: 'exceeds_capacity' })).toBe('greška: više nego što sistem može dati za dan (Wh umjesto kWh?), red se preskače');
+});
 ```
 
-`single-day-form.test.tsx` (`mockApiGet({ '/api/roofs/8/daily': dailyFixture })`, `vi.mocked(apiPost)`):
+`single-day-form.test.tsx` (`mockApiGet({ '/api/roofs/8/daily': dailyFixture })`, `vi.mocked(apiPost)`; mock-ovi `@inertiajs/react`, `@/components/source-badge` kao Task 3, `@/lib/api` kao Task 6):
 
 ```ts
-const manualRow = (changes: Partial<PreviewRow>): ProductionPreviewResponse => ({ dry_run: false, source: 'manual', written: 1,
-    rows: [{ line: null, input: null, day: '2026-12-03', kwh: 3.2, status: 'new', previous_kwh: null, error: null, ...changes }],
-    summary: { new: 1, replace: 0, unchanged: 0, error: 0 } });
+const manualResponse = (changes: Partial<PreviewRow> = {}, dryRun = true): ProductionPreviewResponse => {
+    const row: PreviewRow = { line: null, input: null, day: '2026-12-03', kwh: 3.2, status: 'new', previous_kwh: null, error: null, ...changes };
+    const count = (status: PreviewRow['status']) => (row.status === status ? 1 : 0);
+    return { dry_run: dryRun, source: 'manual', rows: [row],
+        summary: { new: count('new'), replace: count('replace'), unchanged: count('unchanged'), error: count('error') },
+        written: !dryRun && (row.status === 'new' || row.status === 'replace') ? 1 : 0 };
+};
+const typeKwh = (value: string) => fireEvent.change(screen.getByLabelText('Proizvodnja tog dana'), { target: { value } });
 
 it('compares with expected and measured for the chosen day', async () => {
     render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={vi.fn()} />);
     await screen.findByText('10,84 kWh');
     screen.getByText('11,8 kWh');
+    expect(badgeSources()).toEqual(['open-meteo-forecast', 'open-meteo-satellite']);
     expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/api/roofs/8/daily', { from: '2026-12-03', to: '2026-12-03' });
 });
-it('writes one day once, even on a double click', async () => {
-    let resolve!: (v: ProductionPreviewResponse) => void;
-    vi.mocked(apiPost).mockReturnValue(new Promise((r) => { resolve = r; }));
+it('previews the day before writing it, one request per step', async () => {
+    let resolvePreview!: (v: ProductionPreviewResponse) => void;
+    vi.mocked(apiPost)
+        .mockReturnValueOnce(new Promise((r) => { resolvePreview = r; }))
+        .mockResolvedValueOnce(manualResponse({}, false));
     const onWritten = vi.fn();
     render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={onWritten} />);
-    fireEvent.change(screen.getByLabelText('Proizvodnja tog dana'), { target: { value: '3,2' } });
-    const button = screen.getByRole('button', { name: 'Upiši dan' });
-    fireEvent.click(button);
-    fireEvent.click(button);
+    typeKwh('3,2');
+    const preview = screen.getByRole('button', { name: 'Pregledaj unos' });
+    fireEvent.click(preview);
+    fireEvent.click(preview);
+    expect(preview).toBeDisabled();
     expect(vi.mocked(apiPost)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(apiPost)).toHaveBeenCalledWith('/api/roofs/8/production', { day: '2026-12-03', kwh: 3.2, dry_run: false });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    resolve(manualRow({}));
-    await waitFor(() => expect(onWritten).toHaveBeenCalled());
+    expect(vi.mocked(apiPost)).toHaveBeenCalledWith('/api/roofs/8/production', { day: '2026-12-03', kwh: 3.2, dry_run: true });
+    resolvePreview(manualResponse());
+    await screen.findByText('novo');
+    screen.getByText('3.12.2026.');
+    screen.getByText('3,2 kWh');
+    expect(onWritten).not.toHaveBeenCalled();
+    const write = screen.getByRole('button', { name: 'Upiši dan' });
+    fireEvent.click(write);
+    fireEvent.click(write);
+    await waitFor(() => expect(onWritten).toHaveBeenCalledWith(expect.objectContaining({ written: 1 })));
+    expect(vi.mocked(apiPost)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(apiPost)).toHaveBeenLastCalledWith('/api/roofs/8/production', { day: '2026-12-03', kwh: 3.2, dry_run: false });
+});
+it('shows a replacement in the preview', async () => {
+    vi.mocked(apiPost).mockResolvedValueOnce(manualResponse({ kwh: 3.0, status: 'replace', previous_kwh: 3.2 }));
+    render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={vi.fn()} />);
+    typeKwh('3,0');
+    fireEvent.click(screen.getByRole('button', { name: 'Pregledaj unos' }));
+    await screen.findByText('zamjenjuje raniji unos (3,2 kWh)');
+    screen.getByRole('button', { name: 'Upiši dan' });
+});
+it('drops the preview when the value changes', async () => {
+    vi.mocked(apiPost).mockResolvedValueOnce(manualResponse());
+    render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={vi.fn()} />);
+    typeKwh('3,2');
+    fireEvent.click(screen.getByRole('button', { name: 'Pregledaj unos' }));
+    await screen.findByText('novo');
+    typeKwh('3,4');
+    expect(screen.queryByText('novo')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Upiši dan' })).toBeNull();
+    screen.getByRole('button', { name: 'Pregledaj unos' });
 });
 it('explains bad input without sending', () => {
     render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Proizvodnja tog dana'), { target: { value: '1.234,5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Upiši dan' }));
+    typeKwh('1.234,5');
+    fireEvent.click(screen.getByRole('button', { name: 'Pregledaj unos' }));
     screen.getByText('Upiši broj, npr. 9,1.');
     expect(vi.mocked(apiPost)).not.toHaveBeenCalled();
 });
-it('shows the server verdict on a refused day', async () => {
-    vi.mocked(apiPost).mockResolvedValue({ ...manualRow({ kwh: 94, status: 'error', error: 'exceeds_capacity' }),
-        written: 0, summary: { new: 0, replace: 0, unchanged: 0, error: 1 } });
-    const onWritten = vi.fn();
-    render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={onWritten} />);
-    fireEvent.change(screen.getByLabelText('Proizvodnja tog dana'), { target: { value: '94' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Upiši dan' }));
+it('shows the server verdict on a refused day and offers no write', async () => {
+    vi.mocked(apiPost).mockResolvedValueOnce(manualResponse({ kwh: 94, status: 'error', error: 'exceeds_capacity' }));
+    render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={vi.fn()} />);
+    typeKwh('94');
+    fireEvent.click(screen.getByRole('button', { name: 'Pregledaj unos' }));
     await screen.findByText('To je više nego što sistem može proizvesti za jedan dan. Provjeri da li je vrijednost u kWh, a ne u Wh.');
-    expect(onWritten).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Upiši dan' })).toBeNull();
+    expect(vi.mocked(apiPost)).toHaveBeenCalledTimes(1);
+});
+it('has nothing to write when the day is unchanged', async () => {
+    vi.mocked(apiPost).mockResolvedValueOnce(manualResponse({ status: 'unchanged', previous_kwh: 3.2 }));
+    render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={vi.fn()} />);
+    typeKwh('3,2');
+    fireEvent.click(screen.getByRole('button', { name: 'Pregledaj unos' }));
+    await screen.findByText('Za 3.12. je već upisano 3,2 kWh.');
+    expect(screen.queryByRole('button', { name: 'Upiši dan' })).toBeNull();
 });
 it('warns before replacing an earlier entry', async () => {
     const daily = { ...dailyFixture, days: dailyFixture.days.map((d) => d.day === '2026-12-03' ? { ...d, actual_kwh: 3.2 } : d) };
     mockApiGet({ '/api/roofs/8/daily': daily });
     render(<SingleDayForm roofId={8} now={NOW} initialDay="2026-12-03" onWritten={vi.fn()} />);
     await screen.findByText('Već uneseno: 3,2 kWh. Novi unos ga zamjenjuje.');
+    expect(badgeSources()).toContain('user');
 });
 ```
 
 `production-page.test.tsx`: zaglavlje „Unos stvarne proizvodnje" i „Parcela 2090/144, Podgorica · dnevna proizvodnja sa invertera ili brojila"; eyebrow link „Moj krov" vodi na `/moj-krov/8`; `WriteResultMessage` sa `written` 1, 3 i 13 daje „Upisan 1 dan proizvodnje", „Upisana 3 dana proizvodnje", „Upisano 13 dana proizvodnje" i uvijek „Kalibracija se računa noćas u 03:00.".
 
 - [ ] **Step 2: Pokreni — FAIL** — `npm run test -- resources/js/features/monitoring/production-input.test.ts resources/js/features/monitoring/single-day-form.test.tsx resources/js/features/monitoring/production-page.test.tsx`
-- [ ] **Step 3: Implementiraj** (izgled lijeva kartica `unos-proizvodnje-1440.png`, `unos-proizvodnje-390.png`)
+- [ ] **Step 3: Implementiraj** (izgled lijeva kartica `unos-proizvodnje-1440.png`, `unos-proizvodnje-390.png`; međustanje pregleda izgledom kao red CSV pregleda iz desne kartice)
   - `parseKwh`: `trim`; prazno → `empty`; `/^-?\d+([.,]\d+)?$/`, inače `not_a_number`; zarez → tačka; `< 0` → `negative`. `KWH_INPUT_MESSAGES`: `empty` „Upiši proizvodnju za taj dan.", `not_a_number` „Upiši broj, npr. 9,1.", `negative` „Proizvodnja ne može biti negativna.", `future` „Datum ne može biti u budućnosti.". `SINGLE_DAY_ROW_MESSAGES`: `negative_value` = `negative`, `future_day` = `future`, `exceeds_capacity` „To je više nego što sistem može proizvesti za jedan dan. Provjeri da li je vrijednost u kWh, a ne u Wh.", `invalid_date` „Datum nije ispravan.", `invalid_number` = `not_a_number`, `empty_value` = `empty`.
-  - `SingleDayForm`: naslov „Jedan dan", „Brzi ručni unos."; „Datum" (shadcn `Input type="date"` sa ikonicom kalendara, `max` = danas lokalno); „Proizvodnja tog dana" (`inputMode="decimal"`, placeholder „kWh za taj dan", sufiks „kWh", pomoćni tekst „Očitaj dnevnu proizvodnju sa invertera."); pri promjeni datuma `fetchDaily(roofId, day, day)` i red tog dana iz odgovora: „Očekivano tog dana" `kwhText(expected_kwh)` + `SourceBadge src={layers.expected.src}`, „Izmjereno (satelit)" `kwhText(measured_kwh)` + `SourceBadge src={layers.measured.src}` (`sources` iz tog odgovora); kad red ima `actual_kwh`: „Već uneseno: {formatDecimal(_, 1, 2)} kWh. Novi unos ga zamjenjuje."; dugme „Upiši dan" (puna širina, primarno). Slanje `postProduction(roofId, { day, kwh, dry_run: false })`; dok traje: dugme `disabled` i drugi klik ne šalje. Odgovor: `written > 0` → `onWritten(response)` i prazno polje; red `unchanged` → „Za {d.M.} je već upisano {formatDecimal(kwh, 1, 2)} kWh."; red `error` → `SINGLE_DAY_ROW_MESSAGES[error]`. `ApiError` 422 → njegova `message` ispod polja; ostale greške → „Upis trenutno nije uspio. Pokušaj ponovo.".
+  - `rowStatusText`: `new` „novo"; `replace` „zamjenjuje raniji unos ({formatDecimal(previous_kwh, 1, 2)} kWh)"; `unchanged` „isto kao raniji unos"; greške „greška: {opis}, red se preskače" sa opisima `invalid_format` „red nije u obliku datum,kWh", `invalid_date` „neispravan datum", `empty_value` „prazna vrijednost", `invalid_number` „neispravan broj", `negative_value` „negativna vrijednost", `future_day` „dan u budućnosti", `exceeds_capacity` „više nego što sistem može dati za dan (Wh umjesto kWh?)", `duplicate_day` „dan se ponavlja u fajlu".
+  - `SingleDayForm`: naslov „Jedan dan", „Brzi ručni unos."; „Datum" (shadcn `Input type="date"` sa ikonicom kalendara, `max` = danas lokalno); „Proizvodnja tog dana" (`inputMode="decimal"`, placeholder „kWh za taj dan", sufiks „kWh", pomoćni tekst „Očitaj dnevnu proizvodnju sa invertera."); pri promjeni datuma `fetchDaily(roofId, day, day)` i red tog dana iz odgovora: „Očekivano tog dana" `kwhText(expected_kwh)` + `SourceBadge src={layers.expected.src}`, „Izmjereno (satelit)" `kwhText(measured_kwh)` + `SourceBadge src={layers.measured.src}` (`sources` iz tog odgovora; uz „—" nema značke); kad red ima `actual_kwh`: „Već uneseno: {formatDecimal(_, 1, 2)} kWh. Novi unos ga zamjenjuje." + `SourceBadge src={layers.actual.src}`.
+  - Dva koraka (stanje `idle` → `previewing` → `preview` → `writing`):
+    1. Dugme „Pregledaj unos" (puna širina, primarno): `parseKwh` (greška → `KWH_INPUT_MESSAGES` ispod polja, bez zahtjeva) → `postProduction(roofId, { day, kwh, dry_run: true })`. Dok traje: dugme `disabled`, drugi klik ne šalje.
+    2. Odgovor sa redom `new`/`replace`: okvir „Pregled prije upisa" (mono oznaka kao na CSV kartici) sa jednim redom `fullDateLabel(day)` · `{formatDecimal(kwh, 1, 2)} kWh` · `rowStatusText(row)` (boje kao CSV: `new` `text-success`, `replace` `text-warning`), ispod „Odustani" (tekst dugme; briše pregled) i primarno „Upiši dan" → isti `{ day, kwh, dry_run: false }`; dok traje `disabled`, drugi klik ne šalje. Red `unchanged` → „Za {dayMonthLabel(day)} je već upisano {formatDecimal(kwh, 1, 2)} kWh." bez dugmeta za upis; red `error` → `SINGLE_DAY_ROW_MESSAGES[error]` ispod polja, bez dugmeta za upis.
+    3. Odgovor upisa: `written > 0` → `onWritten(response)`, prazno polje, pregled se briše; inače (stanje se promijenilo između pregleda i upisa) poruka reda kao u koraku 2.
+    - Svaka promjena datuma ili broja briše pregled i vraća „Pregledaj unos". `ApiError` 422 → njegova `message` ispod polja; ostale greške → „Upis trenutno nije uspio. Pokušaj ponovo.".
   - `WriteResultMessage` (`bg-success-soft text-success`, ikonica kvačice; ulaz `opacity`, `y −8 → 0`, 250 ms): „{Upisan|Upisana|Upisano} {n} {dan|dana|dana} proizvodnje" + „Kalibracija se računa {CALIBRATION_RUN_TEXT}." + link „Pogledaj grafikon" (`show.url(roofId)`).
   - `Production({ roof })`: `<Head title="Unos proizvodnje" />`; `fetchRoof` za naslov; eyebrow „Moj krov · Unos" (dio „Moj krov" je link na `show.url(id)`), H1 „Unos stvarne proizvodnje", podnaslov „{label} · dnevna proizvodnja sa invertera ili brojila"; `lg:grid-cols-[400px_1fr] gap-6` — lijevo `SingleDayForm` (`initialDay = initialEntryDay(window.location.search, new Date())`), desno mjesto za CSV (Task 9); poslije uspjeha `WriteResultMessage` iznad kartica.
+  - Pokret: okvir pregleda ulazi `opacity` + `y −8 → 0`, 250 ms (reduced motion: odmah).
 - [ ] **Step 4: Pokreni — PASS**
-- [ ] **Step 5: Commit** — `feat(monitoring-ui): single day production entry`
+- [ ] **Step 5: Commit** — `feat(monitoring-ui): single day production entry with preview`
 
 ---
 
@@ -738,13 +824,12 @@ it('warns before replacing an earlier entry', async () => {
 - Test: `resources/js/features/monitoring/csv-preview.test.ts`, `resources/js/features/monitoring/csv-import-card.test.tsx`
 
 **Interfaces:**
-- Consumes: `postProduction` (Task 6); `fullDateLabel`, `formatDecimal`, `plural` (Task 2); `ApiError`.
+- Consumes: `postProduction` (Task 6); `fullDateLabel`, `formatDecimal`, `plural` (Task 2); `rowStatusText` (Task 8); `ApiError`.
 - Produces:
   - `visiblePreviewRows(rows: PreviewRow[], limit?: number): { visible: PreviewRow[]; hiddenCount: number }` — `limit` 5; svi `error` i `replace` + prvi ostali redovi do `limit`, redom po `line`
   - `toWrite(summary: ProductionPreviewResponse['summary']): number` — `new + replace`
   - `previewSummaryText(summary): string` — dijelovi sa brojem 0 se izostavljaju
   - `writeButtonLabel(count: number): string`
-  - `rowStatusText(row: PreviewRow): string`
   - `readFileText(file: File): Promise<string>` (`FileReader.readAsText`)
   - `<CsvImportCard roofId={number} onWritten={(r: ProductionPreviewResponse) => void} />`
 
@@ -765,17 +850,11 @@ it('summarises the preview', () => {
     expect(writeButtonLabel(12)).toBe('Upiši 12 dana');
     expect(writeButtonLabel(1)).toBe('Upiši 1 dan');
 });
-it('describes each row', () => {
-    const rows = previewFixture.rows;
-    expect(rowStatusText(rows[0])).toBe('novo');
-    expect(rowStatusText(rows[2])).toBe('zamjenjuje raniji unos (3,2 kWh)');
-    expect(rowStatusText(rows[6])).toBe('greška: prazna vrijednost, red se preskače');
-    expect(rowStatusText({ ...rows[0], status: 'unchanged' })).toBe('isto kao raniji unos');
-    expect(rowStatusText({ ...rows[0], status: 'error', error: 'exceeds_capacity' })).toBe('greška: više nego što sistem može dati za dan (Wh umjesto kWh?), red se preskače');
-});
 ```
 
-`csv-import-card.test.tsx` (`const csv = 'date,kWh\n2026-11-21,9.1\n'`, `const csvFile = new File([csv], 'proizvodnja-novembar.csv', { type: 'text/csv' })`):
+(Tekst stanja reda testira `production-input.test.ts`, Task 8.)
+
+`csv-import-card.test.tsx` (mock-ovi kao Task 8; `const csv = 'date,kWh\n2026-11-21,9.1\n'`, `const csvFile = new File([csv], 'proizvodnja-novembar.csv', { type: 'text/csv' })`):
 
 ```ts
 it('previews before writing and writes on confirm', async () => {
@@ -801,7 +880,7 @@ it('cannot write when nothing is writable', async () => {
     vi.mocked(apiPost).mockResolvedValueOnce({ ...previewFixture, summary: { new: 0, replace: 0, unchanged: 12, error: 1 } });
     render(<CsvImportCard roofId={8} onWritten={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('CSV fajl'), { target: { files: [csvFile] } });
-    expect(((await screen.findByRole('button', { name: 'Upiši 0 dana' })) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByRole('button', { name: 'Upiši 0 dana' })).toBeDisabled();
 });
 it('shows why the server refused the file', async () => {
     vi.mocked(apiPost).mockRejectedValueOnce(apiError(422, 'Polje CSV fajl ne smije imati više od 65536 karaktera.'));
@@ -820,7 +899,7 @@ it('clears the preview on cancel', async () => {
 
 - [ ] **Step 2: Pokreni — FAIL** — `npm run test -- resources/js/features/monitoring/csv`
 - [ ] **Step 3: Implementiraj** (izgled desna kartica `unos-proizvodnje-1440.png`, `unos-proizvodnje-390.png`)
-  - Tekstovi stanja: `new` „novo" (ikonica plus, `text-success`); `replace` „zamjenjuje raniji unos ({formatDecimal(previous_kwh, 1, 2)} kWh)" (`text-warning`); `unchanged` „isto kao raniji unos" (`text-muted-foreground`); greške „greška: {opis}, red se preskače" sa opisima `invalid_format` „red nije u obliku datum,kWh", `invalid_date` „neispravan datum", `empty_value` „prazna vrijednost", `invalid_number` „neispravan broj", `negative_value` „negativna vrijednost", `future_day` „dan u budućnosti", `exceeds_capacity` „više nego što sistem može dati za dan (Wh umjesto kWh?)", `duplicate_day` „dan se ponavlja u fajlu"; red greške `bg-destructive-soft`, tekst `text-destructive`. Oblici: novi `novi/nova/novih`, izmjena `izmjena/izmjene/izmjena`, bez promjene (nepromjenljivo), greška `greška/greške/grešaka`, red `red/reda/redova`, dan `dan/dana/dana`.
+  - Tekst stanja svakog reda je `rowStatusText` (Task 8); boje: `new` ikonica plus, `text-success`; `replace` `text-warning`; `unchanged` `text-muted-foreground`; red greške `bg-destructive-soft`, tekst `text-destructive`. Oblici: novi `novi/nova/novih`, izmjena `izmjena/izmjene/izmjena`, bez promjene (nepromjenljivo), greška `greška/greške/grešaka`, red `red/reda/redova`, dan `dan/dana/dana`.
   - Kartica: „CSV fajl", „Više dana odjednom. Format: date,kWh", oznaka „Pregled prije upisa" (mono, `bg-muted`). Bez fajla: isprekidano polje „Izaberi CSV fajl ili ga prevuci ovdje" + dugme „Izaberi fajl" (skriveni `<input type="file" accept=".csv,text/csv,text/plain" aria-label="CSV fajl">`, prevlačenje radi isto). Sa fajlom: ime fajla, „{rows.length} {plural red} · date,kWh", dugme „Zamijeni". Tabela „Datum" / „kWh" / „Stanje" (`fullDateLabel(day)` ili `input`; `formatDecimal(kwh, 1, 2)` ili „—"), `visiblePreviewRows` + dugme „… još N redova" koje otvara sve. Dno: `previewSummaryText` (bold), „Odustani" (tekst dugme), primarno `writeButtonLabel(toWrite)` (`disabled` kad je 0 ili dok zahtjev traje).
   - Tok: izbor fajla → `readFileText` → `postProduction(roofId, { csv, dry_run: true })` → pregled; „Upiši …" → isti `csv` sa `dry_run: false` → `onWritten(response)` i povratak na prazno stanje. `ApiError` 422 → njegova `message`; ostalo → „Pregled trenutno nije uspio. Pokušaj ponovo.".
   - Pokret: redovi pregleda ulaze `opacity` sa razmakom 20 ms (prvih 10), poruke `opacity` + `y −8 → 0` 250 ms.
