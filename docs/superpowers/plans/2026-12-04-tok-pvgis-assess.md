@@ -48,6 +48,10 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
    *Zašto:* stranice `/procjena/{assessment}` i `/dokumentacija/{assessment}` dobijaju samo id. Poslije osvježavanja stranice inače nema puta do rezultata.
 6. **Procjena bez preporučene snage — odluka: `id` ostaje `string`, a `assessments.kwp > 0`.** Procjena se uvijek upisuje (dizajn spec §6.3). Iznos računa koji se još ne može pretvoriti u kWh daje 422 na `consumption.value` sa T1. Za potrošnju premalu za sistem (rules R3 vraća `kwp = null`, npr. 50 kWh/god) odluka ne kaže ništa posebno. Plan zato i tu vraća 422 na `consumption.value`, sa T5 (tekst upozorenja R3 iz toka rules), i ništa ne upisuje.
 
+## Dopuna orkestratora (4.12.)
+
+- `AssessResponse` (i `GET /api/assessments/{id}`) nosi i polje `inputs` = tačno tijelo `AssessRequest` (isto što i `assessments.inputs`); primjer `assess.json` u Fazi A ga ima, pa ugovorni test to provjerava.
+
 ## Global Constraints
 
 - Tok mijenja samo `app/Services/Sources/Pvgis/`, `app/Services/Assessment/`, `app/Http/Controllers/Api/Assessment/`, `app/Http/Requests/Assessment/`, `routes/api/assess.php`, `app/Console/Commands/Assessment/` i `tests/Feature/Assessment/`. Izuzeci po README pravilu 6: redovi `// tok: pvgis-assess` u `tests/Feature/Foundation/ContainerTest.php` i `->skip('tok: pvgis-assess')` u `tests/Feature/Contract/*`.
