@@ -25,7 +25,7 @@ Odluka orkestratora: oblik ispod je ugovor. Faza A (Task 9 Step 2) pravi `geocod
    }
    ```
 
-   TS: `type GeocodeCandidate = { label: string; lat: number; lng: number; source: 'emapa' | 'nominatim' }`, `type GeocodeResponse = { candidates: GeocodeCandidate[]; sources: Record<string, SourceInfo> }`. Ugovorni test za `GET /api/geocode` u tabelu `addresses` upiše samo taj red (`Geo::point`, `source = 'emapa'`) i pozove `?q=Aerodromska 22 Podgorica` bez ijednog HTTP poziva — tako su ključevi u `sources` isti kao u primjeru (helper poredi ključeve).
+   TS: `type GeocodeCandidate = { label: string; lat: number; lng: number; source: 'emapa' | 'nominatim' }`, `type GeocodeResponse = { candidates: GeocodeCandidate[]; sources: Record<string, SourceInfo> }`. Ugovorni test za `GET /api/geocode` u tabelu `addresses` upiše samo taj red, **sa svim kolonama koje geokoder čita**: `label` `Podgorica, Aerodromska 22`, `settlement` `Podgorica`, `street` `Aerodromska`, `house_no` `22`, `lat` 42.431993, `lng` 19.277539, `point` = `Geo::point(19.277539, 42.431993)`, `source` `emapa`, `fetched_at` = sada — i pozove `?q=Aerodromska 22 Podgorica` bez ijednog HTTP poziva. Bez `settlement`/`street`/`house_no` lokalna pretraga ne nađe red, zahtjev ode u Nominatim i `preventStrayRequests` obori test. `sources` je rječnik sa dinamičkim ključevima, pa ga helper poredi samo po obliku vrijednosti (Faza A, B5); odgovor ipak ima tačno ključ `emapa`, kao primjer.
    *Zašto:* bez ovoga primjer, TS tip i odgovor se razilaze (Review Focus 5 Faze A), a `map` i `chat` čitaju isti tip.
 
 2. **`resources/js/fixtures/parameters.json` i `ParametersResponse`** — jedan red po ključu, važeći danas, sortirano po `key`; izvor je `ParameterValue::toSourceInfo()`:
@@ -33,13 +33,13 @@ Odluka orkestratora: oblik ispod je ugovor. Faza A (Task 9 Step 2) pravi `geocod
    ```json
    {
      "parameters": [
-       { "key": "system_loss", "value": 0.14, "unit": "fraction", "valid_from": "2026-01-01", "valid_to": null,
-         "source": { "label": "<source_label iz seed-a>", "url": "<URL>", "date": "<source_date>", "needs_source": false } }
+       { "key": "albedo", "value": 0.2, "unit": "fraction", "valid_from": "2026-01-01", "valid_to": null,
+         "source": { "label": "<source_label iz seed-a>", "url": "<source_url iz seed-a ili null>", "date": null, "needs_source": false } }
      ]
    }
    ```
 
-   Prvi element mora imati ne-`null` `value`, `unit`, `source.url` i `source.date` (helper poredi nizove po prvom elementu). Ostatak primjera: svi ključevi iz `ParametersSeeder` sa njihovim vrijednostima. TS: `type ParameterItem = { key: string; value: number | null; unit: string | null; valid_from: string; valid_to: string | null; source: SourceInfo }`, `type ParametersResponse = { parameters: ParameterItem[] }`. Ugovorni test: `$this->seed(ParametersSeeder::class)` pa `GET /api/parameters`.
+   Primjer je **stvarni ishod** `GET /api/parameters` poslije `ParametersSeeder` na dan 2026-12-04: svih 45 ključeva iz Faze A Task 6, sortirano po `key`, pa je prvi element `albedo`. Prvi element ima ne-`null` `value` i `unit`; `source` je tačno ono što `toSourceInfo()` daje iz seed-a — Faza A Task 6 ne daje `source_date` nijednom parametru, pa je `source.date` `null` (nema zahtjeva za `source_date`; `null` u primjeru dozvoljava bilo šta). TS: `type ParameterItem = { key: string; value: number | null; unit: string | null; valid_from: string; valid_to: string | null; source: SourceInfo }`, `type ParametersResponse = { parameters: ParameterItem[] }`. Ugovorni test: `$this->seed(ParametersSeeder::class)` pa `GET /api/parameters`.
 
 **Ako se u Task 1 ipak vidi drugačiji oblik** (primjer, TS tip ili priprema ugovornog testa): ne prilagođavaj ugovor — javi orkestratoru (Task 1 Step 7) i stani.
 
@@ -53,7 +53,7 @@ Odluka orkestratora: oblik ispod je ugovor. Faza A (Task 9 Step 2) pravi `geocod
 - **Nominatim:** `GET https://nominatim.openstreetmap.org/search` sa `q`, `format=jsonv2`, `countrycodes=me`, `limit=5`, `accept-language=sr-Latn` (latinica; bez `name:sr-Latn` Nominatim vraća običan `name`); oznaka = `display_name` bez prepravki. User-Agent iz `config('voltis.nominatim_user_agent')`. Keš 7 dana po normalizovanom upitu (i prazan rezultat); neuspjeh se ne kešira. Dizajn spec §10: do 3 pokušaja (2 ponovna), svaki prolazi kroz isti lock kao emapa (`Cache::lock(…, 1)->block(5)`, lock se ne oslobađa), pa je pauza između pokušaja ≥ 1 s.
 - **Odgovori `/api/geocode`:** pogodak → 200; nigdje ništa → 200 sa `candidates: []`; Nominatim ne radi, a lokalno nema ničega → 503 sa porukom (nikad prazna lista koja izgleda kao „adresa ne postoji"). Validacija `q`: `required|string|min:3|max:200`, naziv polja „adresa". `app/Http/Requests/` nije u vlasništvu toka, pa validacija ide kroz `$request->validate()`.
 - **Upit se ne loguje.** Adresa koju korisnik kuca može biti njegova kuća; log `nominatim_unavailable` nosi samo `reason`, `status` i `attempt`.
-- **`/izvori` prikazuje sve parametre** (SPEC §12.1, ekran 7). Parovi se spajaju u jedan red po tabeli u Task 7; ključ koji tabela ne zna dobija svoj red sa ključem kao nazivom — nijedan parametar nije sakriven. Izvor sa oznakom koja počinje sa `SPEC` prikazuje se kao „naše pravilo" (kao u dizajnu); link samo za `http(s)` URL (seed za stavke „SPEC §x" ima `docs/SPEC.md`, što na sajtu nije stranica).
+- **`/izvori` prikazuje sve parametre** (SPEC §12.1, ekran 7). Tabela u Task 7 pokriva svih 45 ključeva Faze A Task 6 (uključujući `fixed_fee_monthly_le_*`, `oie_free_kwh_month`, `discount_max_kwh_period`, 8 `orientation_yield_*`, `vat_rate`, `consumption_nt_share`) crnogorskim nazivom; parovi i grupe se spajaju u jedan red. Za ključeve Faze A nijedan sirov engleski ključ se ne pojavljuje u UI-ju — test u Task 7 pada ako ijedan ključ primjera `parameters.json` završi u rezervnom redu. Rezervni red (ključ kao naziv) ostaje samo kao zaštita za ključ dodat poslije ovog plana — nijedan parametar nije sakriven. Izvor sa oznakom koja počinje sa `SPEC` prikazuje se kao „naše pravilo" (kao u dizajnu); link samo za `http(s)` URL (seed za stavke „SPEC §x" ima `docs/SPEC.md`, što na sajtu nije stranica).
 - **Odstupanja od dizajna, namjerna:** emisioni faktor je jedna vrijednost „0,83 kg/kWh" (odluka tima, dizajn spec §13); red „eMapa" u izvorima ima ritam „na klik; adrese: uvoz 4. 12. 2026." (adrese nijesu per-klik); uz „Tarife VT/NT za 2026." postoji poseban red „Mrežarina VT/NT"; datumi preko `formatDate` Faze A („26. 11. 2026.").
 
 ## Global Constraints
@@ -84,8 +84,8 @@ Odluka orkestratora: oblik ispod je ugovor. Faza A (Task 9 Step 2) pravi `geocod
 - [ ] **Step 1: Grana i zavisnosti** — `git rev-parse --abbrev-ref HEAD` → `stream/geocode-sources`; `git merge-base --is-ancestor faza-a HEAD && echo ok` → `ok`. `test -f app/Services/Sources/Emapa/EmapaBulkImporter.php && echo emapa` — ako ne ispiše `emapa`, pokreni `git merge --no-edit main` (tok kreće tek kad je `emapa` spojen) i provjeri ponovo.
 - [ ] **Step 2: Baza i config** — `grep -E '^DB_DATABASE=' .env .env.testing` → dva različita imena sa `geocode`, drugo završava sa `_testing`; `php artisan config:show voltis.nominatim_user_agent` → neprazno.
 - [ ] **Step 3: Ugovori Faze A** — `ls app/Contracts/{NominatimClient,Geocoder}.php app/Contracts/Data/GeocodeCandidate.php app/Services/Sources/Nominatim/HttpNominatimClient.php app/Services/Geocoding/LocalFirstGeocoder.php app/Http/Controllers/Api/Geocode/GeocodeController.php app/Http/Controllers/Api/Sources/ParametersController.php app/Support/{Geo,Sources,Parameters,ParameterValue}.php app/Exceptions/SourceUnavailable.php routes/api/geocode.php resources/js/pages/sources/index.tsx resources/js/fixtures/{geocode,parameters}.json tests/Fixtures/sources/nominatim_search.json` — svi postoje. `php artisan route:list --path=api/geocode` → `api.geocode` sa `throttle:geocode`; `php artisan route:list --path=api/parameters` → `api.parameters`. `php artisan db:table addresses` i `db:table streets` → kolone iz Faze A Task 3.
-- [ ] **Step 4: Oblik ugovora** — `cat resources/js/fixtures/geocode.json resources/js/fixtures/parameters.json` i `grep -n -A10 -E "GeocodeResponse|ParametersResponse|ParameterItem" resources/js/types/contracts.ts`. Mora odgovarati sekciji „Zahtjev za izmjenu ugovora — prihvaćeno"; razlika → Step 7. `grep -rln "tok: geocode-sources" tests/` → ugovorni testovi za `geocode` i `parameters` i `ContainerTest.php`; ugovorni test za `geocode` upisuje adresu `Podgorica, Aerodromska 22` i ne lažira HTTP, a za `parameters` pokreće `ParametersSeeder` — inače Step 7. `grep -n "tok: geocode-sources" tests/Feature/Foundation/ContainerTest.php` → tačno dva reda (`NominatimClient`, `Geocoder`).
-- [ ] **Step 5: Frontend Faze A** — `grep -E '"(lucide-react|@testing-library/react|jsdom)"' package.json` (ako nema `lucide-react`, ikonice u Task 8 su inline SVG); `ls resources/js/components/ui/{badge,button,skeleton}.tsx`; `grep -rn "parameters" resources/js/routes/api/index.ts` (Wayfinder funkcija za `api.parameters`; ako je nema, Task 8 koristi `'/api/parameters'`); `grep -rln "TELETEH" resources/js/components resources/js/lib` (da li layout izvozi niz atribucija — ako izvozi, Task 8 ga uvozi umjesto svog).
+- [ ] **Step 4: Oblik ugovora** — `cat resources/js/fixtures/geocode.json resources/js/fixtures/parameters.json` i `grep -n -A10 -E "GeocodeResponse|ParametersResponse|ParameterItem" resources/js/types/contracts.ts`. Mora odgovarati sekciji „Zahtjev za izmjenu ugovora — prihvaćeno" (prvi element `parameters.json` je `albedo`, 45 stavki); razlika → Step 7. `grep -rln "tok: geocode-sources" tests/` → ugovorni testovi za `geocode` i `parameters` i `ContainerTest.php`; ugovorni test za `geocode` upisuje adresu `Podgorica, Aerodromska 22` sa `settlement` `Podgorica`, `street` `Aerodromska`, `house_no` `22` i ne lažira HTTP, a za `parameters` pokreće `ParametersSeeder` — inače Step 7. `grep -n "api.parameters" routes/api/geocode.php` → ruta je u fajlu ovog toka (Faza A Task 9). `grep -n "tok: geocode-sources" tests/Feature/Foundation/ContainerTest.php` → tačno dva reda (`NominatimClient`, `Geocoder`).
+- [ ] **Step 5: Frontend Faze A** — `grep -E '"(lucide-react|@testing-library/react|@testing-library/jest-dom|jsdom)"' package.json` (ako nema `lucide-react`, ikonice u Task 8 su inline SVG); `test -f resources/js/test/setup.ts && echo setup` → `setup` (jest-dom, `cleanup`, jsdom dodaci — tok ih ne pravi sam); `grep -n "class ApiError" -A3 resources/js/lib/api.ts` → konstruktor `(status: number, message: string, errors = {})`; `ls resources/js/components/ui/{badge,button,skeleton}.tsx`; `grep -rn "parameters" resources/js/routes/api/index.ts` (Wayfinder funkcija za `api.parameters`; ako je nema, Task 8 koristi `'/api/parameters'`); `grep -rln "TELETEH" resources/js/components resources/js/lib` (da li layout izvozi niz atribucija — ako izvozi, Task 8 ga uvozi umjesto svog).
 - [ ] **Step 6: Testovi Faze A** — `php artisan test --compact` → sve PASS ili SKIPPED; `npm run types:check` i `npm run test` prolaze.
 - [ ] **Step 7: Ako bilo šta ne važi** — `hc send t151 "tok geocode-sources: okruženje nije spremno — <šta tačno>"` i stani.
 
@@ -286,20 +286,21 @@ Pravila `search` (`q = AddressQuery::parse($query, <distinct settlement iz addre
 
 **Files:**
 - Modify: `app/Http/Controllers/Api/Sources/ParametersController.php`
+- Modify: `routes/api/geocode.php` (samo ako `api.parameters` ne pokazuje na `__invoke`; ime, putanja i middleware ostaju)
 - Test: `tests/Feature/Geocoding/ParametersEndpointTest.php`
 
 **Interfaces:**
 - Consumes: `Parameters::all(): Collection<ParameterValue>`, `ParameterValue` (polja i `toSourceInfo()`), `ParametersSeeder` (Faza A Task 5–6).
-- Produces: `ParametersController::__invoke(Parameters $parameters): JsonResponse` → `{"parameters": [{key, value, unit, valid_from, valid_to, source}]}`: iz `all()` samo redovi važeći danas (`validFrom ≤ danas`, `validTo` `null` ili ≥ danas; ako ih ima više za isti ključ, najnoviji `validFrom` — ako `all()` to već radi, filter ništa ne mijenja), sortirano po `key`; `source` = `toSourceInfo()`. Bez prijave i bez throttle-a (Faza A Task 9).
+- Produces: `ParametersController::__invoke(Parameters $parameters): JsonResponse` → `{"parameters": [{key, value, unit, valid_from, valid_to, source}]}`: iz `all()` samo redovi važeći danas (`validFrom ≤ danas`, `validTo` `null` ili ≥ danas; ako ih ima više za isti ključ, najkasniji `validFrom` — isto pravilo kao `Parameters::get` u Fazi A; ako `all()` to već radi, filter ništa ne mijenja), sortirano po `key`; `source` = `toSourceInfo()`. Bez prijave i bez throttle-a (Faza A Task 9).
 
 - [ ] **Step 1: Napiši testove koji padaju** — `beforeEach`: `$this->seed(ParametersSeeder::class)`.
-  - `it('lists every current parameter with its source')` — `getJson(route('api.parameters'))` → 200; broj stavki = `DB::table('parameters')->distinct()->count('key')`; ključevi sortirani rastuće; stavka `system_loss`: `value` `toEqual(0.14)`, `unit` `fraction`, `source.needs_source` `false`, `source.label` neprazan; `price_per_kwp`: `value` `toEqual(1000)`, `source.needs_source` `true`; `energy_price_vt`: `value` `null`, `source.needs_source` `true`; svaka stavka ima tačno ključeve `key, value, unit, valid_from, valid_to, source` i `source` tačno `label, url, date, needs_source`.
+  - `it('lists every current parameter with its source')` — `getJson(route('api.parameters'))` → 200; broj stavki = `DB::table('parameters')->distinct()->count('key')` (45 po Fazi A Task 6); ključevi sortirani rastuće, prvi `albedo`; stavka `system_loss`: `value` `toEqual(0.14)`, `unit` `fraction`, `source.needs_source` `false`, `source.label` neprazan; `price_per_kwp`: `value` `toEqual(1000)`, `source.needs_source` `true`; `energy_price_vt`: `value` `null`, `source.needs_source` `true`; svaka stavka ima tačno ključeve `key, value, unit, valid_from, valid_to, source` i `source` tačno `label, url, date, needs_source`.
   - `it('returns only the value valid today')` — upiši `price_per_kwp` sa `valid_from` `2025-01-01`, `valid_to` `2025-12-31`, `value` 1200, `source_label` `stara cijena`, `needs_source` `false` → i dalje jedna stavka `price_per_kwp`, `value` 1000.
   - `it('is public')` — bez prijave → 200.
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Geocoding/ParametersEndpointTest.php` → 501.
 - [ ] **Step 3: Implementiraj `ParametersController::__invoke`**
 - [ ] **Step 4: Pokreni — PASS**
-- [ ] **Step 5: Commit** — `git add app/Http/Controllers/Api/Sources/ParametersController.php tests/Feature/Geocoding/ParametersEndpointTest.php && git commit -m "feat(sources): GET /api/parameters with current values and sources"`
+- [ ] **Step 5: Commit** — `git add app/Http/Controllers/Api/Sources/ParametersController.php routes/api/geocode.php tests/Feature/Geocoding/ParametersEndpointTest.php && git commit -m "feat(sources): GET /api/parameters with current values and sources"`
 
 ---
 
@@ -332,13 +333,15 @@ Tabela (`%` znači `scale: 100, itemSuffix: ' %'`):
 | usable_factor | Iskoristiv dio krova | usable_factor | % |
 | panel_wp_per_m2 | Snaga panela po m² | panel_wp_per_m2 | `suffix: ' Wp/m²'` |
 | energy_price | Tarife VT/NT za 2026. | energy_price_vt, energy_price_nt | `join: ' / ', suffix: ' €/kWh'` |
+| consumption_nt_share | Udio potrošnje po nižoj tarifi | consumption_nt_share | % |
 | discount | Popusti na struju | discount_rate_a, discount_rate_b | %, `join: ' i '` |
+| discount_max_kwh_period | Popusti važe do potrošnje | discount_max_kwh_period | `suffix: ' kWh po obračunskom periodu'` |
 | network_fee | Mrežarina VT/NT | network_fee_vt, network_fee_nt | `join: ' / ', suffix: ' €/kWh'` |
 | network_losses_fee | Naknada za gubitke u mreži | network_losses_fee | `suffix: ' €/kWh'` |
 | oie_fee | Naknada za obnovljive izvore | oie_fee | `suffix: ' €/kWh'` |
+| oie_free_kwh_month | Potrošnja bez naknade za obnovljive izvore | oie_free_kwh_month | `suffix: ' kWh mjesečno'` |
+| fixed_fee_monthly | Fiksna naknada (do 8 / 16 / 34,5 kW) | fixed_fee_monthly_le_8kw, fixed_fee_monthly_le_16kw, fixed_fee_monthly_le_34_5kw | `join: ' / ', suffix: ' € mjesečno'` |
 | vat_rate | PDV na struju | vat_rate | % |
-| consumption_nt_share | Udio potrošnje po nižoj tarifi | consumption_nt_share | % |
-| fixed_fee_monthly | Fiksni dio računa | fixed_fee_monthly | `suffix: ' € mjesečno'` |
 | nt_share_sunday | Nedjelja po nižoj tarifi (udio proizvodnje) | nt_share_sunday | % |
 | net_billing_discount | Umanjenje viška kod neto obračuna | net_billing_discount | % |
 | simplified_max_kw | Granica pojednostavljenog priključenja | simplified_max_kw | `suffix: ' kW'` |
@@ -351,6 +354,16 @@ Tabela (`%` znači `scale: 100, itemSuffix: ' %'`):
 | assumed_building_height | Pretpostavljena visina zgrade | assumed_building_height | `suffix: ' m'` |
 | default_tilt_sloped | Podrazumijevani nagib kosog krova | default_tilt_sloped | `suffix: '°'` |
 | neighbor_radius | Poluprečnik za susjedne zgrade | neighbor_radius | `suffix: ' m'` |
+| orientation_yield_optimum | Prinos po kWp, optimalan nagib i strana | orientation_yield_optimum | `suffix: ' kWh/kWp'` |
+| orientation_yield_south_30 | Prinos po kWp, jug, nagib 30° | orientation_yield_south_30 | `suffix: ' kWh/kWp'` |
+| orientation_yield_southeast_30 | Prinos po kWp, jugoistok, nagib 30° | orientation_yield_southeast_30 | `suffix: ' kWh/kWp'` |
+| orientation_yield_southwest_30 | Prinos po kWp, jugozapad, nagib 30° | orientation_yield_southwest_30 | `suffix: ' kWh/kWp'` |
+| orientation_yield_east_30 | Prinos po kWp, istok, nagib 30° | orientation_yield_east_30 | `suffix: ' kWh/kWp'` |
+| orientation_yield_west_30 | Prinos po kWp, zapad, nagib 30° | orientation_yield_west_30 | `suffix: ' kWh/kWp'` |
+| orientation_yield_north_30 | Prinos po kWp, sjever, nagib 30° | orientation_yield_north_30 | `suffix: ' kWh/kWp'` |
+| orientation_yield_flat_0 | Prinos po kWp, ravan krov | orientation_yield_flat_0 | `suffix: ' kWh/kWp'` |
+
+Tabela pokriva tačno 45 ključeva Faze A Task 6 (34 reda); nijedan ključ Faze A ne ide u rezervni red.
 
 - [ ] **Step 1: Napiši testove koji padaju** — pomoćna `item(key, value, unit, source?)` (podrazumijevani izvor `{label: 'PVGIS 5.3', url: 'https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en', date: '2026-11-26', needs_source: false}`); `row(id)` traži red po `id`.
   - `it('formats single values like the design')` — `system_loss` 0.14 → `value` `'14 %'`, `sourceLabel` `'PVGIS 5.3'`, `sourceUrl` = URL, `date` `'2026-11-26'`, `needsSource` `false`; `albedo` 0.2 → `'0,2'`; `price_per_kwp` 1000 (`needs_source: true`) → `'oko 1.000 €'`, `needsSource` `true`; `emission_factor_ifi` 0.83 → `'0,83 kg/kWh'`; `nt_share_sunday` 0.142857 → `'14,29 %'`; `gamma_pdc` -0.0035 → odgovara `/^[-−]0,35 %\/°C$/`.

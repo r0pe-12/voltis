@@ -23,6 +23,15 @@ Zahtjev iz prve verzije ovog plana je riješen; Faza A i dizajn spec su već usk
 4. **NFR-2:** `NeighborHorizon` (FR-17) ne zove eMapu, jer bi 36 poziva na 1 zahtjev/s srušilo cilj < 5 s. eMapa visina se uzima samo iz reda `buildings_emapa` koji je već upisan pri kliku.
 5. Aspect po SPEC §6.1 (orijentisani omotač, geodetski azimut) za krov 2090/144 je **55**. Vrijednost 54 u `real-data.json` i primjerima je samo oblik podataka i ne mijenja se.
 
+## Ispravke po pregledu planova (4.12.)
+
+Izvor: `docs/superpowers/plans/review/2026-12-04-odluke.md` (red `roof-geometry`) i `2026-12-04-nalazi.md`.
+
+1. **`RoofFixtures` puni obavezna vremena:** `insertOverture` upisuje `imported_at`, a `insertEmapa` `fetched_at` (obje kolone su NOT NULL u Fazi A, Task 3). → Task 3.
+2. **`NeighborSectors` skenira i `buildings_emapa`** (dizajn spec §1 t. 2: „Overture `buildings` i već keširani `buildings_emapa`"). Keširana eMapa zgrada bez Overture para je susjed sa svojim obrisom i visinom. eMapa zgrada koja ima Overture par (sadrži `ST_PointOnSurface` Overture zgrade) se ne broji drugi put, nego samo daje visinu tom paru, kao i do sada. → Task 4, Task 6.
+3. **Pokrivenost podacima ostaje vezana za Overture uvoz:** `hasBuildingData` gleda samo okvir uvoza i tabelu `buildings`. Keširana eMapa sama nije pokrivenost, jer sadrži samo kliknute zgrade, pa bi van uvoza „bez susjeda" bio izmišljen podatak.
+4. **`import_bbox` je string `xmin,ymin,xmax,ymax`** (Faza A, Task 1: `IMPORT_BBOX`). Varijanta „niz od 4 broja" je izbačena.
+
 ## Global Constraints
 
 - Tok mijenja samo `app/Services/Roof/` i `tests/Feature/Roof/`. Ne dira `composer.json`, `package.json`, migracije, modele, `app/Support`, `app/Contracts`, `app/Providers/VoltisServiceProvider.php` ni testove Faze A. Jedini izuzetak je brisanje redova `// tok: roof-geometry` u `tests/Feature/Foundation/ContainerTest.php` (Task 7). Zato su svi testovi toka u `tests/Feature/Roof/`, uključujući i čisto računske.
@@ -30,7 +39,7 @@ Zahtjev iz prve verzije ovog plana je riješen; Faza A i dizajn spec su već usk
 - „Nema izmišljenih vrijednosti": kad visina, radijus ili podaci o zgradama nijesu poznati, susjed se ne računa ili je `buildings36 = null`. Nikad se ne uzima rezervni broj.
 - Konvencije (dizajn spec §4): aspect 0 = jug, −90 = istok, 90 = zapad, ±180 = sjever. Kompas je 0 = sjever, u smjeru kazaljke. Horizont je 36 vrijednosti od sjevera u smjeru kazaljke na 10°, sa 1 decimalom.
 - Geometrija u bazi je uvijek SRID 4326. Površine u metrima se računaju u UTM 34N (`EPSG:32634`).
-- eMapa: kod ovog toka **nikad ne zove `EmapaClient`** (dizajn spec §1 tačka 2, NFR-2). eMapa visina susjeda dolazi samo iz tabele `buildings_emapa`.
+- eMapa: kod ovog toka **nikad ne zove `EmapaClient`** (dizajn spec §1 tačka 2, NFR-2). eMapa obris i visina susjeda dolaze samo iz tabele `buildings_emapa`.
 - Nijedan test ne izlazi na mrežu: `Http::preventStrayRequests()` je globalno uključen, `PvgisClient` je u testovima uvijek mock, a `EmapaClient` je mock sa `shouldNotReceive('buildingAt')` da bi pad bio vidljiv ako ga neko ipak pozove.
 - Kod, izuzeci i komentari su na engleskom. Ovaj tok nema tekst za korisnike.
 - PHP: zagrade uvijek, tipovi povrata, promovisani konstruktori, PHPDoc oblici nizova; `pint` i `phpstan` (nivo 7) bez grešaka.
@@ -41,7 +50,7 @@ Zahtjev iz prve verzije ovog plana je riješen; Faza A i dizajn spec su već usk
 2. **Sljeme sjever–jug i `roof_direction` van [0, 180):** kad su obje vode jednako daleko od juga, uvijek se bira istočna (−90). Mora važiti 280° ≡ 100° i 179,96° ≡ 0°. → Task 2.
 3. **Nacrtan poligon sa greškom** (nezatvoren prsten, obrnut smjer, „leptir", dvije tačke, kolinearne tačke, lat > 90): gdje je popravka jednoznačna, poligon se popravi; inače `InvalidArgumentException`. Pogrešna površina se nikad ne vraća. → Task 3.
 4. **Sektor preko sjevera i rub radijusa:** susjed na 0° ne smije završiti u 350° ili 10°. Susjed na 147 m ulazi, a onaj na 158 m ne ulazi. Niži susjed daje 0, a ne negativan ugao. → Task 4, Task 6.
-5. **Zgrada krova među susjedima i eMapa u horizontu:** zgrada krova se nikad ne računa kao susjed, bilo da je prepoznata po ključu `overture:`, po centroidu ili po eMapa paru za ključ `emapa:`. Kod spojenih kuća susjed iza zida ostaje susjed. Gradnja horizonta nikad ne zove `EmapaClient`, ni kad PVGIS padne. → Task 4, Task 6.
+5. **Zgrada krova među susjedima i eMapa u horizontu:** zgrada krova se nikad ne računa kao susjed, bilo da je prepoznata po ključu `overture:`, po centroidu ili po eMapa paru za ključ `emapa:`. Kod spojenih kuća susjed iza zida ostaje susjed. Keširana eMapa zgrada bez Overture obrisa jeste susjed, a eMapa zgrada sa Overture parom se ne broji dvaput. Gradnja horizonta nikad ne zove `EmapaClient`, ni kad PVGIS padne. → Task 4, Task 6.
 
 ## Struktura fajlova
 
@@ -50,7 +59,7 @@ Zahtjev iz prve verzije ovog plana je riješen; Faza A i dizajn spec su već usk
 | `app/Services/Roof/RidgeOrientation.php` | čista matematika: svođenje sljemena, voda bliža jugu, aspect |
 | `app/Services/Roof/PostgisRoofGeometry.php` | `RoofGeometry`: provjera ulaza i jedan SQL (površina, centroid, omotač, granica CG) |
 | `app/Services/Roof/SectorHit.php` | DTO: jedan susjed u jednom od 36 sektora |
-| `app/Services/Roof/NeighborSectors.php` | SQL: susjedi u radijusu po sektorima, isključenja, eMapa visina iz tabele |
+| `app/Services/Roof/NeighborSectors.php` | SQL: susjedi u radijusu po sektorima iz `buildings` i keširanog `buildings_emapa` (bez dvostrukog brojanja para), isključenja, eMapa visina iz tabele |
 | `app/Services/Roof/NeighborHeights.php` | lanac visina susjeda: keširana eMapa → Overture → parametri |
 | `app/Services/Roof/CombinedHorizonBuilder.php` | `HorizonBuilder`: teren + uglovi susjeda + kombinacija + heš |
 | `tests/Feature/Roof/Support/RoofFixtures.php` | test pomoćnik: obrisi zadati u metrima → GeoJSON 4326, upis u `buildings` i `buildings_emapa`, podaci iz `real-data.json` |
@@ -175,8 +184,8 @@ git commit -m "feat(roof): choose the roof slope closer to south from the ridge"
     - `offset(float $lat, float $lng, float $eastM, float $northM): array{0: float, 1: float}` (`[lng, lat]`). Metri po stepenu: lat `111132.92 − 559.82·cos 2φ + 1.175·cos 4φ`, lng `111412.84·cos φ − 93.5·cos 3φ`;
     - `rectangle(float $lat, float $lng, float $lengthM, float $widthM, float $longSideBearingDeg): array`: Polygon sa centrom u tački i zatvorenim prstenom. Duža stranica ide u pravcu `(sin b, cos b)` (istok, sjever), a kraća u pravcu `(cos b, −sin b)`;
     - `squareAt(float $lat, float $lng, float $bearingDeg, float $distanceM, float $sizeM): array`: kvadrat sa stranicama sjever/istok, sa centrom `distanceM` od tačke u pravcu `bearingDeg`;
-    - `insertOverture(array $polygon, ?float $height = null, ?int $numFloors = null, ?string $id = null): string`: upis u `buildings` sa `geom = Geo::multi(Geo::fromGeoJson(...))`. Vraća `id` (podrazumijevano `'test-'.Str::uuid()`);
-    - `insertEmapa(int $id, array $polygon, ?float $heightM): void`: upis u `buildings_emapa` (`parcel_no` `'2090/145'`, K.O. `'Podgorica III'`, opština `'Podgorica'`, `area_m2` 100).
+    - `insertOverture(array $polygon, ?float $height = null, ?int $numFloors = null, ?string $id = null): string`: `DB::table('buildings')->insert(...)` sa `geom = Geo::multi(Geo::fromGeoJson(...))` i `imported_at = now()` (NOT NULL). Vraća `id` (podrazumijevano `'test-'.Str::uuid()`);
+    - `insertEmapa(int $id, array $polygon, ?float $heightM): void`: `DB::table('buildings_emapa')->insert(...)` sa `geom = Geo::multi(Geo::fromGeoJson(...))`, `parcel_no` `'2090/145'`, K.O. `'Podgorica III'`, opština `'Podgorica'`, `area_m2` 100 i `fetched_at = now()` (NOT NULL).
 
 **Algoritam** (jedan `DB::selectOne`). Izraz `Geo::fromGeoJson($polygon)` se ugradi preko `->getValue(DB::connection()->getQueryGrammar())`, a ostale vrijednosti idu kao binding:
 1. `geom = ST_CollectionExtract(ST_MakeValid(<fromGeoJson>), 3)`, `utm = ST_Transform(geom, 32634)`.
@@ -336,21 +345,23 @@ git commit -m "feat(roof): roof area, ridge, slope aspect and border check from 
 - Produces:
   - `final readonly class SectorHit(int $directionDeg, string $buildingId, float $distanceM, ?float $heightM, ?int $numFloors, float $pointLat, float $pointLng, ?int $emapaId, ?float $emapaHeightM)`:
     - `directionDeg` ∈ {0, 10, …, 350};
-    - `heightM` i `numFloors` su iz Overture-a;
+    - `buildingId` je Overture `id`, a za keširanu eMapa zgradu bez Overture para `'emapa:<id>'`;
+    - `heightM` i `numFloors` su iz Overture-a (`null` za eMapa zgradu bez para);
     - `pointLat` i `pointLng` su `ST_PointOnSurface` susjeda;
-    - `emapaId` i `emapaHeightM` su iz reda `buildings_emapa` koji sadrži tu tačku (inače `null`).
-  - `NeighborSectors::scan(float $lat, float $lng, float $radiusM, ?string $excludeOvertureId, ?int $excludeEmapaId): list<SectorHit>`: sortirano po `directionDeg`, pa po `distanceM`.
-  - `NeighborSectors::hasBuildingData(float $lat, float $lng): bool`: `true` samo kad je tačka unutar `config('voltis.import_bbox')` i tabela `buildings` nije prazna. Bbox se zadaje kao string `xmin,ymin,xmax,ymax` (lng, lat, lng, lat) ili kao niz od 4 broja, kako ga Faza A ostavi. Neispravan ili prazan bbox daje `false`. Config se čita pri svakom pozivu, ne u konstruktoru.
+    - `emapaId` i `emapaHeightM` su iz reda `buildings_emapa`: za Overture susjeda to je eMapa par koji sadrži tu tačku (inače `null`), a za eMapa zgradu bez para njen sopstveni red.
+  - `NeighborSectors::scan(float $lat, float $lng, float $radiusM, ?string $excludeOvertureId, ?int $excludeEmapaId): list<SectorHit>`: sortirano po `directionDeg`, pa po `distanceM`, pa po `buildingId`.
+  - `NeighborSectors::hasBuildingData(float $lat, float $lng): bool`: `true` samo kad je tačka unutar `config('voltis.import_bbox')` i tabela `buildings` nije prazna. Bbox je string `xmin,ymin,xmax,ymax` (lng, lat, lng, lat), kao `IMPORT_BBOX` iz Faze A. Neispravan ili prazan bbox daje `false`. Redovi u `buildings_emapa` se ne računaju (lijeni keš kliknutih zgrada, nije pokrivenost). Config se čita pri svakom pozivu, ne u konstruktoru.
 
 **SQL** (`scan`, jedan upit):
 - **Sektori:** `d ∈ generate_series(0, 350, 10)`. Sektor `d` je klin `ST_MakePolygon(ST_MakeLine(ARRAY[p, A(d−5), A(d), A(d+5), p]))`, gdje je `A(x) = ST_Project(p::geography, :r, radians((x + 360) % 360))::geometry`. Tačke luka su geodetske, pa je sjever pravi sjever, a sektor 0 pokriva 355°–5°.
-- **Kandidati:** `b.geom && ST_Envelope(ST_Buffer(p::geography, :r)::geometry)` (koristi GiST indeks) i `ST_DWithin(b.geom::geography, p::geography, :r)`.
+- **Kandidati** su `UNION ALL` dva skupa sa istim kolonama (`building_id, geom, height_m, num_floors, pos, emapa_id, emapa_height_m`). Oba koriste GiST filter `geom && ST_Envelope(ST_Buffer(p::geography, :r)::geometry)` i `ST_DWithin(geom::geography, p::geography, :r)`:
+  1. **Overture:** `buildings b` sa eMapa parom `LEFT JOIN LATERAL (SELECT id, height_m FROM buildings_emapa e WHERE ST_Contains(e.geom, ST_PointOnSurface(b.geom)) ORDER BY id LIMIT 1)`; `building_id = b.id`.
+  2. **Keširana eMapa bez para:** `buildings_emapa e` za koji `NOT EXISTS (SELECT 1 FROM buildings b WHERE b.geom && e.geom AND ST_Contains(e.geom, ST_PointOnSurface(b.geom)))`; `building_id = 'emapa:' || e.id`, `height_m` i `num_floors` `NULL`, `emapa_id = e.id`, `emapa_height_m = e.height_m`. Isti uslov para kao u 1, pa se nijedna zgrada ne broji dvaput.
 - **Isključuju se:**
-  - `b.id = :excludeOverture`;
-  - svaka zgrada sa `ST_Intersects(b.geom, p)` (zgrada u kojoj je centroid krova);
-  - svaka zgrada čiji je eMapa par `= :excludeEmapa`.
-- **eMapa par:** `LEFT JOIN LATERAL (SELECT id, height_m FROM buildings_emapa e WHERE ST_Contains(e.geom, ST_PointOnSurface(b.geom)) ORDER BY id LIMIT 1)`.
-- **Pogodak:** `ST_Intersects(b.geom, klin)`. `distance_m = ST_Distance(p::geography, ST_Intersection(b.geom, klin)::geography)`, samo kad je `distance_m > 0`.
+  - Overture `b.id = :excludeOverture`;
+  - svaka zgrada (iz oba skupa) sa `ST_Intersects(geom, p)` (zgrada u kojoj je centroid krova);
+  - svaka zgrada čiji je `emapa_id = :excludeEmapa` (Overture par ili sama eMapa zgrada).
+- **Pogodak:** `ST_Intersects(geom, klin)`. `distance_m = ST_Distance(p::geography, ST_Intersection(geom, klin)::geography)`, samo kad je `distance_m > 0`.
 
 - [ ] **Step 1: Napiši test koji pada**
 

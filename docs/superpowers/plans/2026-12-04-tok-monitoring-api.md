@@ -4,7 +4,7 @@
 
 **Goal:** Implementirati `RatioCalibrator` i tri endpointa ekrana „Moj krov" — `GET /api/roofs/{roof}/forecast`, `GET /api/roofs/{roof}/daily`, `POST /api/roofs/{roof}/production` — nad `hourly_series` (puni tok `series`), `actual_production` i `calibrations`.
 
-**Architecture:** `app/Services/Monitoring/` čita serije u lokalnim danima (`LocalDay`, `SeriesReader`; dan sata je lokalni dan njegove sredine, `ts − 30 min`, u `Europe/Podgorica`). `RatioCalibrator` računa `k = ΣE_a / ΣE_s` nad najnovijim upotrebljivim danima i upisuje `calibrations`. `ForecastReport` i `DailyReport` sklapaju odgovore (nepotpun dan → `null`, nikad djelimičan zbir kao cio dan), a `ProductionCsv` + `ProductionImport` pretvaraju ručni unos ili CSV u pregled sa statusom svakog reda i upisuju samo kad je `dry_run = false`. Kontroleri su tanki: krov uvijek preko vlasnika.
+**Architecture:** `app/Services/Monitoring/` čita serije u lokalnim danima (`LocalDay`, `SeriesReader`; dan sata je lokalni dan njegove sredine, `ts − 30 min`, u `Europe/Podgorica`). `RatioCalibrator` računa `k = ΣE_a / ΣE_s` nad upotrebljivim danima iz posljednjih 30 kalendarskih dana i upisuje `calibrations`. `ForecastReport` i `DailyReport` sklapaju odgovore (nepotpun dan → `null`, nikad djelimičan zbir kao cio dan), a `ProductionCsv` + `ProductionImport` pretvaraju ručni unos ili CSV u pregled sa statusom svakog reda i upisuju samo kad je `dry_run = false`. Kontroleri su tanki: krov uvijek preko vlasnika.
 
 **Tech Stack:** PHP 8.4, Laravel 13 (Form Request, query builder `upsert`, `travelTo`), PostgreSQL 18 (`timestamptz`, `at time zone`), Pest 5.
 
@@ -12,13 +12,15 @@
 
 ## Zahtjev za izmjenu ugovora — prihvaćeno
 
-Orkestrator je prihvatio obje tačke: Faza A Task 9 Step 2 pravi primjere i `ProductionRequest` tačno ovako, a tijelo `RecalibrateRoofs::handle` je upisano u Fazu A Task 8. Koraci označeni sa **[ZIU-n]** se oslanjaju na tačku n. Puni blok `calibration` živi samo u `daily.json`; `roof.json` (tok `auth-roofs`) nosi samo `calibration: {k, computed_at}`.
+Orkestrator je prihvatio obje tačke: Faza A Task 9 Step 2 pravi primjere, `production.request.json` i `ProductionRequest` tačno ovako, a tijelo `RecalibrateRoofs::handle` je upisano u Fazu A Task 8. Koraci označeni sa **[ZIU-n]** se oslanjaju na tačku n. Puni blok `calibration` živi samo u `daily.json`; `roof.json` (tok `auth-roofs`) nosi samo `calibration: {k, computed_at}`.
 
 ### 1. Oblik `forecast.json`, `daily.json`, `production-preview.json` i TS tipova [ZIU-1]
 
 *Zašto:* Faza A Task 9 Step 2 pravi ova tri primjera „iz `real-data.json`", ali oblik ne propisuje, a `monitoring-ui` i ovaj tok rade paralelno nad njima. Bez zaključanog oblika svaki od njih izmisli svoj. *Prihvaćeno:* Faza A piše primjere i tipove tačno ovako (vrijednosti iz `real-data.json` → `monitoring`; CSV primjer sa ekrana `unos-proizvodnje-1440.png`).
 
 Pravila oblika: dani su lokalni `Y-m-d`; svaki trenutak je ISO-8601 u UTC (`toIso8601ZuluString()`, npr. `2026-12-04T10:00:00Z`), kao u `roof.json` toka `auth-roofs`; sat je opisan svojim **početkom** (UI ga prikazuje u `Europe/Podgorica`). U `real-data.json` je `ts_local` **kraj** sata (`2026-12-04 12:00` = sat 11–12 h), pa `best_hours` `12:00, 13:00, 14:00` znači prozor **11:00–14:00**.
+
+Vrijednosti primjera su stvarni ishod za showcase krov 4.12.2026. u 09:45:49Z (B5): nema stvarne proizvodnje ni kalibracije → `null`. Svaka vrijednost u `sources` je pun `SourceInfo` — tačno `Sources::info(<ključ>)` Faze A (`…` u primjerima ispod Faza A zamjenjuje stvarnim tekstom; `url`/`date` su `null` gdje ih `Sources` nema). `best_hours` je objekat stalnog oblika `{start, end, kwh}` ili `null` (po danu), **ne** rječnik sa dinamičkim ključevima.
 
 `forecast.json`:
 
@@ -75,9 +77,20 @@ Pravila oblika: dani su lokalni `Y-m-d`; svaki trenutak je ISO-8601 u UTC (`toIs
     "k_max": { "value": 1.1, "src": "param:calibration_k_max" },
     "computed_at": null
   },
-  "sources": { "open-meteo-forecast": {}, "open-meteo-satellite": {}, "user": {}, "voltis": {}, "param:calibration_min_days": {}, "param:calibration_max_days": {}, "param:calibration_k_min": {}, "param:calibration_k_max": {} }
+  "sources": {
+    "open-meteo-forecast": { "label": "…", "url": "…", "date": "…", "needs_source": false },
+    "open-meteo-satellite": { "label": "…", "url": "…", "date": "…", "needs_source": false },
+    "user": { "label": "…", "url": null, "date": null, "needs_source": false },
+    "voltis": { "label": "…", "url": null, "date": null, "needs_source": false },
+    "param:calibration_min_days": { "label": "…", "url": "…", "date": "…", "needs_source": false },
+    "param:calibration_max_days": { "label": "…", "url": "…", "date": "…", "needs_source": false },
+    "param:calibration_k_min": { "label": "…", "url": "…", "date": "…", "needs_source": false },
+    "param:calibration_k_max": { "label": "…", "url": "…", "date": "…", "needs_source": false }
+  }
 }
 ```
+
+`sources` u `daily.json` ima tačno ovih 8 ključeva (isti kao odgovor, Task 5), svaki sa punim `SourceInfo` iz `Sources::info()`.
 
 `production-preview.json` (13 redova; vrijednosti su primjer sa ekrana, kao tamo označeno):
 
@@ -95,7 +108,7 @@ Pravila oblika: dani su lokalni `Y-m-d`; svaki trenutak je ISO-8601 u UTC (`toIs
 }
 ```
 
-Puni CSV primjera je `PreviewFixtures::DESIGN_CSV` (Task 6).
+Puni CSV primjera je tekst iz Task 6 (13 redova podataka i zaglavlje `date,kWh`, redovi spojeni sa `\n`). Faza A ga čuva kao `resources/js/fixtures/production.request.json` = `{"csv": "<taj tekst>"}` (bez `dry_run`, dakle pregled); i ugovorni test i `PreviewFixtures::designCsv()` (Task 6) čitaju ga odatle.
 
 TS tipovi u `resources/js/types/contracts.ts`:
 
@@ -135,18 +148,25 @@ type ProductionPreviewResponse = {
 
 - `tests/Feature/Foundation/ContainerTest.php`: provjera `NotImplemented` je dataset sa po jednim redom po interfejsu i komentarom `// tok: <ime>`; ovaj tok u Task 8 briše svoj red (`Calibrator`) — jedina dozvoljena izmjena tog fajla (README pravilo 6), uz skidanje `->skip('tok: monitoring-api')` sa ugovornih testova.
 - Iz plana `series`: `hourly_series.ts` je **kraj** sata u UTC; `kwh_expected` prošlog sata je posljednja prognoza data prije tog sata; sat bez kWh (pv-engine pao) ima vrijeme upisano, a `kwh_*` `null`.
+- **B6 (pregled 4.12.):** pripremu stanja za ugovorne testove `api.roofs.forecast|daily|production` piše Faza A Task 9 Step 3 (`travelTo('2026-12-04T09:45:49Z')`, `ParametersSeeder`, showcase krov vlasnika, `actingAs`, satni redovi preko `Tests\Support\ShowcaseSeries::seed`, tijelo POST-a iz `production.request.json`). Ovaj tok ugovorne testove ne mijenja — samo skida `skip` (Task 8). Da bi odgovor prošao primjer, priprema mora dati: krov sa `forecast_fetched_at` i `satellite_fetched_at` (u primjerima su stringovi); potpun lokalni dan 2026-12-04 u `kwh_expected` (24 sata, bar jedan > 0 → `days.0.total_kwh.value` i `days.0.best_hours` nijesu `null`); potpun lokalni dan 2026-11-22 u `kwh_expected` i `kwh_measured` (`days.0` dnevnog pregleda ima brojeve); CSV čiji je prvi red ispravan (`rows.0.line` je broj). Task 1 Step 6 to provjerava.
+- **B5:** `expectMatchesContract` — `null` u primjeru dozvoljava bilo šta; `null` u odgovoru prolazi samo gdje je u primjeru `null`; rječnici sa dinamičkim ključevima (`sources`) porede samo oblik vrijednosti; prazan niz u odgovoru prolazi; `int`/`float` su isti tip.
+- **B1:** `fixtures.test.ts` provjerava primjere sa `satisfies Widen<T>`, pa literal unije (`source`, `status`, `error`) ostaju u tipovima ZIU-1.
+- **M1:** `Calibration` ima `$primaryKey = 'roof_id'`, `$incrementing = false`, `$timestamps = false` i `$fillable` (sve kolone); `HourlySeries` `CREATED_AT = null`; `ActualProduction` `UPDATED_AT = null`.
+- **M24:** rute `api.roofs.forecast|daily|production` su u `routes/api/monitoring.php` (Faza A Task 9, „fajl rute"); taj fajl pripada ovom toku.
+- **FR-13:** prozor kalibracije je najviše posljednjih 30 kalendarskih dana (SPEC §6.5 „najviše posljednjih 30"), ne 30 najnovijih upotrebljivih dana bez obzira na starost.
+- **CSV (MINOR):** red sa praznom vrijednošću (`2026-11-27,`) daje `empty_value`, dosljedno primjeru `production-preview.json`.
 
 ## Odluke ovog plana
 
 - **Dan sata** = lokalni datum `ts − 30 min` u `config('voltis.timezone')`. Sat 23–24 h pripada tom danu (u `real-data.json` je grupisan po `ts_local` — brojčano isto, jer je noć 0).
 - **Potpun dan** = broj sati sa vrijednošću sloja jednak broju sati lokalnog dana (23/24/25). Nepotpun prošli ili budući dan → `null`. Danas: izmjereno je zbir do sada, `in_progress: true`, `measured_until` = kraj posljednjeg izmjerenog sata.
-- **Kalibracija:** upotrebljiv dan = prije današnjeg, ima `actual_production` i potpuno izmjereno. Uzima se najnovijih `calibration_max_days` upotrebljivih dana (bez kalendarske granice); manje od `calibration_min_days` ili `ΣE_s = 0` → nema `k` i red u `calibrations` se briše (red postoji ⇔ `k` postoji). `k` se ograničava na `[calibration_k_min, calibration_k_max]`.
+- **Kalibracija:** prozor je posljednjih `calibration_max_days` kalendarskih dana prije današnjeg: lokalni dani `d` sa `danas − calibration_max_days ≤ d < danas` (4.12. → 4.11.–3.12.). Upotrebljiv dan = u prozoru, ima `actual_production` i potpuno izmjereno. `k` se računa nad svim upotrebljivim danima prozora (dakle najviše 30); manje od `calibration_min_days` ili `ΣE_s = 0` → nema `k` i red u `calibrations` se briše (red postoji ⇔ `k` postoji). Stariji dani nikad ne ulaze, ni kad u prozoru fali dana. `k` se ograničava na `[calibration_k_min, calibration_k_max]`.
 - **Odstupanje (NFR-4)** = `Σ|x_d − E_a,d| / ΣE_a,d × 100` nad istim danima, prije `x = E_s`, poslije `x = k·E_s` (naspram satelita, kao i `k`; dani sa malom proizvodnjom ne dižu procenat kao kod prosjeka procenata).
 - **Prognoza** se množi sa `k` kad postoji; **dnevni pregled** pokazuje nekorigovano očekivano (poređenje modela, satelita i stvarnog).
 - **Najbolji sati** = prozor od 3 uzastopna sata sa najvećim zbirom u cijelom lokalnom danu (svi sati imaju kWh; jednaki zbirovi → raniji; zbir 0 → `null`). Dužina prozora je izbor prikaza, ne tarifa ni faktor, pa je konstanta `BestHours::LENGTH = 3`.
 - **Zaokruživanje:** kWh po satu 3 decimale, dnevni zbir 2, `k` 3, procenti 1. Zbir dana = `round(Σ sirovih × k, 2)`, ne zbir zaokruženih sati.
 - **Unos proizvodnje:** `dry_run` je podrazumijevano `true` (klijent koji ga zaboravi nikad ne upisuje). Upisuju se samo `new` i `replace`. Dozvoljen je i današnji dan; budući nije. Gornja granica dana je `kwp × 24` kWh (fizički maksimum; hvata izvoz u Wh). Kalibracija se ne računa odmah nego noću u 03:00 (kako piše na ekranu).
-- **CSV:** razdvajač `;` ako ga prvi neprazni red sadrži, inače `,`; uz `;` važi decimalni zarez. Datumi `2026-11-21`, `21.11.2026`, `21.11.2026.`, `3.12.2026.`. Prvi neprazni red bez ijedne cifre u prvoj ćeliji je zaglavlje. BOM, CRLF i prazni redovi se ignorišu; prazna posljednja ćelija se odbacuje; `line` je fizički broj reda u fajlu (od 1). Više dana istog datuma → drugi i dalje `duplicate_day`.
+- **CSV:** razdvajač `;` ako ga prvi neprazni red sadrži, inače `,`; uz `;` važi decimalni zarez. Datumi `2026-11-21`, `21.11.2026`, `21.11.2026.`, `3.12.2026.`. Prvi neprazni red bez ijedne cifre u prvoj ćeliji je zaglavlje. BOM, CRLF i prazni redovi se ignorišu; prazne ćelije **iza druge** se odbacuju (izvoz iz Excela `2026-11-21,9.1,` → 2 ćelije), a prazna druga ćelija ostaje i daje `empty_value` (`2026-11-27,` i `2026-11-27,,` → `empty_value`, kao u primjeru; `2026-11-27` bez razdvajača → `invalid_format`); `line` je fizički broj reda u fajlu (od 1). Više dana istog datuma → drugi i dalje `duplicate_day`.
 - **Odgovori** su nizovi iz `*Report` klasa preko `response()->json()` (agregati, ne modeli — bez API Resource-a).
 
 ## Global Constraints

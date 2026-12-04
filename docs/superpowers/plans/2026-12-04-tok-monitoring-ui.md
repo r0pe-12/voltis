@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Napraviti stranice `/moj-krov`, `/moj-krov/{roof}` i `/moj-krov/{roof}/unos` po dizajnu (`moj-krov-*`, `unos-proizvodnje-*`, `stanje-prazno-*`, stanje „izvor nedostupan" za Moj krov): satna prognoza sa najboljim satima, dnevni grafikon očekivano / izmjereno / stvarno, faktor k, svježina podataka, unos jednog dana i CSV sa pregledom prije upisa.
+**Goal:** Napraviti stranice `/moj-krov`, `/moj-krov/{roof}` i `/moj-krov/{roof}/unos` po dizajnu (`moj-krov-*`, `unos-proizvodnje-*`, `stanje-prazno-*`, stanje „izvor nedostupan" za Moj krov): satna prognoza sa najboljim satima, dnevni grafikon očekivano / izmjereno / stvarno, faktor k, svježina podataka, unos jednog dana i CSV — oba sa pregledom prije upisa — i brisanje krova i naloga sa potvrdom.
 
 **Architecture:** Stranice u `resources/js/pages/monitoring/` su tanke: učitaju podatke preko `@/lib/api` (Faza A; u razvoju radi nad primjerima iz `resources/js/fixtures/`) i slažu komponente iz `resources/js/features/monitoring/`. Sva logika koja odlučuje šta se crta (opseg sati, najbolji sati, linija „sada", dan u toku, dani bez unosa, svježina, stanje kalibracije, sažetak CSV pregleda, raščlanjivanje broja) živi u čistim TS funkcijama sa vitest testovima; komponente samo prikazuju rezultat i imaju testove teksta (Testing Library, jsdom). Grafikoni su Recharts, animacije `motion` po `docs/design/MOTION.md` §3.4.
 
-**Tech Stack:** React 19, TypeScript, Inertia 3, Wayfinder, Tailwind v4 (tokeni iz Faze A), shadcn (`@/components/ui`), Recharts, `motion`, vitest + jsdom + `@testing-library/react`.
+**Tech Stack:** React 19, TypeScript, Inertia 3, Wayfinder, Tailwind v4 (tokeni iz Faze A), shadcn (`@/components/ui`), Recharts, `motion`, vitest + jsdom + `@testing-library/react` + `@testing-library/jest-dom` (setup Faze A: `resources/js/test/setup.ts`).
 
 **Spec:** `docs/SPEC.md` §6.5, §10, §12.1 (ekrani 4 i 5), FR-8–14, NFR-1, NFR-3, NFR-4; `docs/superpowers/specs/2026-12-04-voltis-design.md` §4, §6.1, §6.3, §10, §13; plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 9 (rute, stranice, primjeri) i Task 10 (`lib/api.ts`, `contracts.ts`, `SourceBadge`, store-ovi, tokeni); oblik odgovora: Prilog A plana `2026-12-04-tok-auth-roofs.md` (`roof.json`, `roofs.json`) i ZIU-1 plana `2026-12-04-tok-monitoring-api.md` (`forecast.json`, `daily.json`, `production-preview.json`, `ProductionRequest`); dizajn `docs/design/export/{moj-krov-1440,moj-krov-390,moj-krov-varijanta-primjer-1440,unos-proizvodnje-1440,unos-proizvodnje-390,stanje-prazno-1440,stanje-prazno-390,stanje-izvor-nedostupan-1440,ds-komponente}.png`, `docs/design/MOTION.md` §1, §3.4, §4, `docs/design/tokens.json`, `docs/design/data/real-data.json` (`roof`, `monitoring`).
 
@@ -16,13 +16,15 @@ Oblik je zaključan u Fazi A Task 9 Step 2 po planovima `auth-roofs` (Prilog A) 
 
 | Primjer / tip | Šta tok uzima |
 |---|---|
-| `roof.json` / `RoofResponse` | `id`, `label`, `roof_type`, `kwp`, `tilt_deg`, `aspect_deg` (`Sourced`), `forecast_fetched_at`, `satellite_fetched_at`, `assessment?.id` (dugme „Dokumentacija") |
-| `roofs.json` / `RoofsResponse` | `roofs[]` sa istim poljima za kartice |
-| `forecast.json` / `ForecastResponse` | `refreshed_at.forecast`, `calibration_k`, `days[]` (`day`, `total_kwh`, `best_hours {start, end, kwh}`, `hours[] {start, kwh}` — `start` je **početak** sata u UTC) |
-| `daily.json` / `DailyResponse` | `days[]` (`day`, `expected_kwh` bez k, `measured_kwh`, `actual_kwh`, `in_progress`, `measured_until`), puni blok `calibration` (`k`, `deviation_before_pct`, `deviation_after_pct`, `window_days`, `usable_days`, `min_days`, `k_min`, `k_max`), `sources`; bez `from`/`to` vraća 14 dana zaključno sa sjutra |
+| `roof.json` / `RoofResponse` | `id`, `label`, `roof_type`, `kwp`, `tilt_deg`, `aspect_deg` (sva tri `Sourced`), `forecast_fetched_at`, `satellite_fetched_at`, `assessment?.id` (dugme „Dokumentacija"), `sources` |
+| `roofs.json` / `RoofsResponse` | `roofs[]` sa istim poljima za kartice, `sources` (jedan rječnik za cijelu listu) |
+| `forecast.json` / `ForecastResponse` | `refreshed_at.forecast`, `calibration_k`, `days[]` (`day`, `total_kwh`, `best_hours {start, end, kwh}`, `hours[] {start, kwh}` — `start` je **početak** sata u UTC; sati nemaju svoj `src`, sloj im je `total_kwh.src` tog dana), `sources` |
+| `daily.json` / `DailyResponse` | `days[]` (`day`, `expected_kwh` bez k, `measured_kwh`, `actual_kwh`, `in_progress`, `measured_until`), `layers.{expected,measured,actual}.src`, puni blok `calibration` (`k`, `deviation_before_pct`, `deviation_after_pct`, `window_days`, `usable_days`, `min_days`, `k_min`, `k_max`), `sources`; bez `from`/`to` vraća 14 dana zaključno sa sjutra |
 | `production-preview.json` / `ProductionPreviewResponse`, `ProductionRequest` | `rows[]` (`line`, `input`, `day`, `kwh`, `status` `new`\|`replace`\|`unchanged`\|`error`, `previous_kwh`, `error`), `summary {new, replace, unchanged, error}`, `written`; zahtjev `{day, kwh, dry_run}` ili `{csv, dry_run}` (`dry_run` podrazumijevano `true`; `csv` najviše 65.536 znakova) |
+| `DELETE /api/roofs/{roof}` (`api.roofs.destroy`), `DELETE /api/account` (`api.account.destroy`) | tok `auth-roofs`: 204 bez tijela; krov sa naslovne strane i nalog koji ga ima → 403 sa porukom („Krov sa naslovne strane se ne može obrisati.", „Nalog koji čuva krov sa naslovne strane se ne može obrisati."); brisanje naloga odjavljuje korisnika |
+| `ApiError` (`@/lib/api`) | `constructor(status: number, message: string, errors: Record<string, string[]> = {})` (Faza A) |
 
-Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 10:45 lokalno) su iz `real-data.json`; CSV primjer je `DESIGN_CSV` iz plana `monitoring-api` (13 redova, 21.11.–3.12.; 23.11. zamjena 3,2 → 3,0; 27.11. `empty_value`).
+Vrijednosti primjera (krov `id` 8, 2090/144; trenutak `2026-12-04T09:45:49Z` = 10:45 lokalno) su iz `real-data.json`; CSV primjer je `DESIGN_CSV` iz plana `monitoring-api` (13 redova, 21.11.–3.12.; 23.11. zamjena 3,2 → 3,0; 27.11. `empty_value`). Primjeri `roof.json`/`roofs.json` nose **stvarni ishod čuvanja** (posao još nije radio): `forecast_fetched_at` i `satellite_fetched_at` su `null`; testovi kojima treba „osvježen" krov koriste `syncedRoof`/`syncedRoofs` iz `test-utils.tsx` (Task 2).
 
 ## Odluke ovog plana
 

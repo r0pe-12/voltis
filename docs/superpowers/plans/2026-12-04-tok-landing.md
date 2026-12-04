@@ -4,7 +4,7 @@
 
 **Goal:** Napraviti početnu stranicu `/` kao 3D priču u 7 poglavlja (scena kuće, poglavlja 1–6; stvarna Crna Gora, poglavlje 7) i javni endpoint `GET /api/public/showcase` sa stvarnim dnevnim brojevima krova 2090/144, tako da svaki broj na landingu dolazi iz baze ili `parameters` sa izvorom, a stranica radi i bez WebGL-a.
 
-**Architecture:** Backend: `ShowcaseController` (invokable) vraća keširan (15 min) niz koji pravi `ShowcaseData` iz `roofs` (`is_showcase`), `hourly_series`, `actual_production`, posljednje procjene i `parameters`. Frontend: stranica `landing/index` drži DOM priču (700vh, zakačen kadar, 7 `<section>`-a, navigacija, chat dugme) i jednim `MotionValue` napretkom skrola pokreće dva lijeno učitana platna: scenu kuće (R3F, pogl. 1–6) i Crnu Goru (R3F, pogl. 7). Sva računica koja odlučuje (opsezi poglavlja, kamera, sunce, nebo, strane krova, let panela, grafikon, stanja papira, teren) je u čistim funkcijama u `features/landing/lib/` sa vitest testovima; 3D komponente ih samo primjenjuju. Bez WebGL-a, uz `prefers-reduced-motion` ili na slabom uređaju ista DOM poglavlja stoje jedno ispod drugog sa statičnim slikama renderovanim iz naše scene.
+**Architecture:** Backend: `ShowcaseController` (invokable) vraća keširan (15 min) niz koji pravi `ShowcaseData` iz `roofs` (`is_showcase`), `hourly_series`, `actual_production`, posljednje procjene (`kwh_year`, `economics.co2_kg_year`) i `parameters`; ne zove servise drugih tokova. Frontend: stranica `landing/index` drži DOM priču (700vh, zakačen kadar, 7 `<section>`-a, navigacija, chat dugme) i jednim `MotionValue` napretkom skrola pokreće dva lijeno učitana platna: scenu kuće (R3F, pogl. 1–6) i Crnu Goru (R3F, pogl. 7). Sva računica koja odlučuje (opsezi poglavlja, kamera, sunce, nebo, strane krova, let panela, grafikon, stanja papira, teren) je u čistim funkcijama u `features/landing/lib/` sa vitest testovima; 3D komponente ih samo primjenjuju. Bez WebGL-a, uz `prefers-reduced-motion` ili na slabom uređaju ista DOM poglavlja stoje jedno ispod drugog sa statičnim slikama renderovanim iz naše scene.
 
 **Tech Stack:** PHP 8.4, Laravel 13, Pest 5, PostgreSQL 18; React 19, TypeScript, Inertia 3, Tailwind v4, `three` + `@react-three/fiber` + `@react-three/drei`, `three/addons` (postprocessing za pogl. 7), `motion` (`useScroll`, `useSpring`, `cubicBezier`), zustand, vitest + jsdom + `@testing-library/react`, Wayfinder; Node 24 (skripte u TS bez build koraka), headless Chrome i `cwebp` (statične slike).
 
@@ -13,6 +13,8 @@
 ## Zahtjev za izmjenu ugovora — riješeno
 
 Sva tri zahtjeva ispod orkestrator je usvojio i upisao u Fazu A (commit `822f372`); tok ih ne mijenja, samo koristi. `resources/js/fixtures/showcase.json` i `ShowcaseResponse` iz Faze A su izvor istine; primjer ispod je ono što je usvojeno. Ranije usvojeno (commit `894b3e8`, `d08828d`): parametri `orientation_yield_{south,southeast,east,north}_30` (Task 6), kolona `roofs.label` i `RoofFactory::showcase()` sa `label = 'Podgorica, kod ugla Dositeja Obradovića i Aerodromske'`; showcase krov je uvijek `roofs.is_showcase` (ne `.env`).
+
+Poslije pregleda (`docs/superpowers/plans/review/2026-12-04-odluke.md`, red `landing`) prepisano je u zahtjevima ispod: CO₂ se čita iz `assessments.economics` umjesto iz `Co2Calculator` (M7), priprema ugovornog testa ne zamjenjuje kalkulator, a `sources` u primjeru nabraja stvarne ključeve. Faza A uzima primjer i pripremu odavde.
 
 1. **Oblik `GET /api/public/showcase` i njegov ugovorni test (Faza A Task 9 Step 2–3, Task 10).** Faza A pravi `resources/js/fixtures/showcase.json` i `ShowcaseResponse` „iz `real-data.json`", ali oblik nije zapisan, a landing treba više od dnevnih zbirova: procente strana krova (pogl. 3), brojeve u oblačiću panela (pogl. 4), CO₂ i rok CEDIS-a (pogl. 6) — svaki sa izvorom. Minimalno: primjer i tip tačno ovako (vrijednosti iz `real-data.json`; `days` = posljednjih 7 lokalnih dana i sjutra, dizajn spec §12.2):
 
@@ -49,7 +51,17 @@ Sva tri zahtjeva ispod orkestrator je usvojio i upisao u Fazu A (commit `822f372
        "simplified_max_kw":   { "value": 16,   "unit": "kW",       "src": "param:simplified_max_kw" },
        "cedis_decision_days": { "value": 30,   "unit": "days",     "src": "param:cedis_decision_days" }
      },
-     "sources": { "<svaki src iz odgovora, plus pvgis, overture, open-meteo-forecast, open-meteo-satellite, user, law:oie, law:153-dev>": { "label": "…", "url": "…", "date": "…", "needs_source": false } }
+     "sources": {
+       // tačno ovih 17 ključeva, sortirano; vrijednost svakog = Sources::info(<ključ>) poslije ParametersSeeder-a
+       // (Faza A ih ispisuje iz koda, ne ručno); param:panel_wp_per_m2 ima "needs_source": true
+       "law:153-dev": { "label": "…", "url": "…", "date": "…", "needs_source": false },
+       "law:oie": { … }, "open-meteo-forecast": { … }, "open-meteo-satellite": { … }, "overture": { … },
+       "param:cedis_decision_days": { … }, "param:emission_factor_ifi": { … }, "param:neighbor_radius": { … },
+       "param:orientation_yield_east_30": { … }, "param:orientation_yield_north_30": { … },
+       "param:orientation_yield_south_30": { … }, "param:orientation_yield_southeast_30": { … },
+       "param:panel_wp_per_m2": { … }, "param:simplified_max_kw": { … }, "param:system_loss": { … },
+       "pvgis": { … }, "user": { … }
+     }
    }
    ```
 
@@ -67,11 +79,17 @@ Sva tri zahtjeva ispod orkestrator je usvojio i upisao u Fazu A (commit `822f372
    };
    ```
 
-   Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru: `travelTo('2026-12-04T10:00:00Z')`, `ParametersSeeder`, `Roof::factory()->showcase()`, jedan `assessments` red tog krova (`kwh_year 4994`), sati u `hourly_series` za tih 8 dana, i `Co2Calculator` zamijenjen fake-om koji vraća `Co2Result(4145.0, 1298.0, 1798.0)` (tok `economics` ne mora biti spojen). Brojevi CO₂ u primjeru (4145, 0.83) važe uz `emission_factor_ifi = 0.83`; ako tim potvrdi 0,739, Faza A mijenja parametar i fixture, a landing ne mijenja ništa (CO₂ i faktor uvijek dolaze iz API-ja, nikad iz koda).
+   Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru (svaka vrijednost koja u primjeru nije `null` mora postojati i u odgovoru):
+   - `travelTo('2026-12-04T10:00:00Z')`, `$this->seed(ParametersSeeder::class)`;
+   - `$roof = Roof::factory()->showcase()->create(['forecast_fetched_at' => '2026-12-04T09:45:49Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z'])`;
+   - `Assessment::factory()->showcase()->create(['roof_id' => $roof->id])` (`roof_id` u `create`, ne `for()`, da stanje ne napravi drugi showcase krov) — `kwh_year 4994` i `economics.co2_kg_year` iz `real-data.json`, isto kao seed;
+   - `hourly_series` za lokalne dane 28.11.–5.12.: red za svaki lokalni sat (`ts` = kraj sata u UTC), dnevni `expected_kwh`/`measured_kwh` iz `real-data.json` `monitoring.daily` u satu koji se završava u 10:00 lokalno, `0.0` u ostalim satima; 4.12. `kwh_measured` samo u prvih 11 sati, 5.12. `kwh_measured` `null`.
+
+   `Co2Calculator` se ne zamjenjuje: landing ga ne zove. CO₂ i faktor uvijek dolaze iz API-ja (parametar `emission_factor_ifi` i `assessments.economics`), nikad iz koda landinga.
 
 2. **Izvori zakona u `Sources::info` (Faza A Task 5).** Pogl. 4 tvrdi „Obračun je jednom godišnje, 1. aprila" (Zakon o OIE čl. 63, 68), a nijedan postojeći ključ izvora nije taj zakon kao cjelina. Minimalno: `Sources::info('law:oie')` → `{label: "Zakon o korišćenju energije iz obnovljivih izvora (Sl. list CG 82/24)", url: <SPEC §21>, date: "2024", needs_source: false}`. Usvojeno uz `law:153-dev` (CEDIS Procedura 153-DEV v1) i `law:izgradnja`; landing koristi `law:oie` (pogl. 4) i `law:153-dev` (kartica CEDIS-a u pogl. 6).
 
-3. **Procjena showcase krova u seed-u (Faza A Task 6).** Procjene showcase krova nema dok neko ne pokrene `pvgis-assess`, pa landing nema godišnju proizvodnju za CO₂ (odluka tima §13). Minimalno: samo `DemoRoofsSeeder` (ne `RoofFactory::showcase()`, da testovi drugih tokova ne dobiju neočekivane redove) upiše jedan `assessments` red za showcase krov iz `real-data.json` (`kwh_year 4994`, `kwh_month`, `specific_yield 1280.4`, `kwp 3.9`, `tilt_deg 30`, `aspect_deg 54`, `fetched_at 2026-12-04T09:45:49Z`, `source_version "pvgis-5.3 (seed)"`, `inputs` u obliku `AssessRequest`, `horizon`, `economics` sa CO₂ po parametru `emission_factor_ifi`, ostale jsonb kolone iz istog fajla). `RefreshAssessments` ga kasnije obnavlja. Usvojeno tako.
+3. **Procjena showcase krova u seed-u (Faza A Task 6).** Procjene showcase krova nema dok neko ne pokrene `pvgis-assess`, pa landing nema godišnju proizvodnju za CO₂ (odluka tima §13). Minimalno: samo `DemoRoofsSeeder` (ne `RoofFactory::showcase()`, da testovi drugih tokova ne dobiju neočekivane redove) upiše jedan `assessments` red za showcase krov iz `real-data.json` (`kwh_year 4994`, `kwh_month`, `specific_yield 1280.4`, `kwp 3.9`, `tilt_deg 30`, `aspect_deg 54`, `fetched_at 2026-12-04T09:45:49Z`, `source_version "pvgis-5.3 (seed)"`, `inputs` u obliku `AssessRequest`, `horizon`, `economics` sa CO₂ po parametru `emission_factor_ifi`, ostale jsonb kolone iz istog fajla). `RefreshAssessments` ga kasnije obnavlja. Usvojeno tako; oblik kolone `economics` je onaj iz plana `pvgis-assess` (`co2_kg_year` = `Sourced` sa `src 'param:emission_factor_ifi'`, `unit 'kg'`), a isti red daje `AssessmentFactory::showcase()`.
 
 ## Odluke ovog plana
 
