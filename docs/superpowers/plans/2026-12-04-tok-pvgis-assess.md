@@ -50,6 +50,7 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
 
 ## Dopuna orkestratora (4.12.)
 
+- `ConsumptionConverter::toAnnualKwh` prima i `connectionKw` (iz `AssessInput::$connectionKw`).
 - `AssessResponse` (i `GET /api/assessments/{id}`) nosi i polje `inputs` = tačno tijelo `AssessRequest` (isto što i `assessments.inputs`); primjer `assess.json` u Fazi A ga ima, pa ugovorni test to provjerava.
 
 ## Global Constraints
@@ -392,11 +393,11 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
 - Test: `tests/Feature/Assessment/AssessmentServiceTest.php`
 
 **Interfaces:**
-- Consumes: `RoofAssessor`, `AssessedRoof` (Task 4); `AssessInputData` (Task 3); `PvgisClient::pvcalc` (Task 2); `ConsumptionConverter::toAnnualKwh(Consumption $c): ?float`; `ExpertSystem::evaluate(RuleInput $in): Recommendation` sa `RuleInput(..., ?float $kwpOverride = null)`; `SavingsCalculator::calculate(EconomicsInput $in): Economics`; `Co2Calculator::calculate(float $kwhYear): Co2Result`; model `App\Models\Assessment`.
+- Consumes: `RoofAssessor`, `AssessedRoof` (Task 4); `AssessInputData` (Task 3); `PvgisClient::pvcalc` (Task 2); `ConsumptionConverter::toAnnualKwh(Consumption $c, float $connectionKw): ?float`; `ExpertSystem::evaluate(RuleInput $in): Recommendation` sa `RuleInput(..., ?float $kwpOverride = null)`; `SavingsCalculator::calculate(EconomicsInput $in): Economics`; `Co2Calculator::calculate(float $kwhYear): Co2Result`; model `App\Models\Assessment`.
 - Produces:
   - `final class AssessmentUnavailable extends RuntimeException` sa `__construct(public readonly ?Assessment $lastKnown, SourceUnavailable $previous)`. Poruka je poruka `$previous`.
   - `PvgisAssessmentService::__construct(RoofAssessor $roofs, PvgisClient $pvgis, ConsumptionConverter $consumption, ExpertSystem $experts, SavingsCalculator $savings, Co2Calculator $co2, Parameters $parameters)`; `assess(AssessInput $in): Assessment`. Koraci redom:
-    1. `annual = toAnnualKwh(consumption)`. Kad je `null`, baca `ValidationException` na `consumption.value` sa T1. Kad je `<= 0`, isto sa T2. Oba slučaja se dešavaju prije bilo kog poziva izvora.
+    1. `annual = toAnnualKwh(consumption, connectionKw)`. Kad je `null`, baca `ValidationException` na `consumption.value` sa T1. Kad je `<= 0`, isto sa T2. Oba slučaja se dešavaju prije bilo kog poziva izvora.
     2. `roof = roofs->assess(in)`.
     3. `pv = pvgis->pvcalc(new PvcalcRequest(centroidLat, centroidLng, tilt, aspect, 1.0, system_loss × 100, horizon.combined36))`. Kad `system_loss` nema vrijednost, baca `MissingParameter('system_loss')`.
     4. `rec = experts->evaluate(new RuleInput(annual, pv.specificYield, maxKwp.value, connectionKw, phases, aspect, buildingType, inMontenegro, hasDiscount, overrides.kwp))`.
@@ -488,8 +489,8 @@ it('assesses the showcase roof like real-data.json', function () {
     - `Cache::flush()`, `PvgisFake::down()`, pa isti unos → `AssessmentUnavailable` sa `lastKnown->id` jednakim prvom id-u;
     - unos sa `connection_kw: 12` → `lastKnown === null`;
     - u bazi ostaje jedan red.
-  - `it('values savings once tariffs are confirmed, but not outside Montenegro')` — `setParameter` za `energy_price_vt` 0.10, `energy_price_nt` 0.05, `network_fee_vt` 0.04, `network_fee_nt` 0.02, `network_losses_fee` 0.01, `oie_fee` 0.01 (`needsSource: false`; test vrijednosti iz plana economics):
-    - krov 2090/144 → `economics.savings_year.value === 749.1`, `economics.payback_years.value === 5.2`;
+  - `it('values savings once tariffs are confirmed, but not outside Montenegro')` — `setParameter` za `energy_price_vt` 0.10, `energy_price_nt` 0.05, `network_fee_vt` 0.04, `network_fee_nt` 0.02, `network_losses_fee` 0.01, `oie_fee` 0.01, `vat_rate` 0.21, `oie_free_kwh_month` 300 (`needsSource: false`; test vrijednosti iz plana economics):
+    - krov 2090/144 → `economics.savings_year.value === 862.92`, `economics.payback_years.value === 4.5`;
     - `polygon: AssessFixtures::square(42.0683, 19.5126, 10)`, `roof_type: 'flat'` (Skadar, isti PVGIS fixture) → `in_montenegro === false`, `rules_fired.regime === 'out_of_scope'`, `kwp === 3.9`, `economics.investment.value === 3900.0`, a `economics.savings_year.value` i `payback_years.value` su `null`.
 
 - [ ] **Step 2: Pokreni — očekuje se FAIL**
