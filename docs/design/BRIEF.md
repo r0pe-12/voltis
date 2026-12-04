@@ -95,3 +95,15 @@ Petru se trenutni izgled ne sviđa. Krugovi 1–3 su gotovi i u gitu (`voltis.pe
 3. Javi `hc send t151 "dizajn-z: pravci spremni, <imena okvira>"` i sačekaj Petrov izbor (Petar ti može pisati i direktno u ovoj sesiji).
 4. Izabrani pravac primijeni na sve: tokeni, komponente, svi ekrani (1440 i 390), prototipi (scena, mapa, Crna Gora) i njihovi snimci, `MOTION.md`.
 5. Ne pokrećeš druge agente; mijenjaš samo `docs/design/`; nema commit-a. Kad završiš: `hc send t151 "<rezultat>"`.
+
+## 9. Kuća u 3D sceni — prioritet
+
+Petru kuća izgleda loše u sva tri pravca. Prije izbora pravca kuća mora izgledati kako treba:
+
+- **Prava kuća, ne kocka sa prizmom:** crnogorska kuća P+1 (ili zgrada po stvarnim mjerama krova 2090/144 iz `data/real-data.json`), malterisana fasada, krov od crijepa sa strehom i debljinom krova, dimnjak, prozori sa okvirima i škurama, balkon sa ogradom, ulaz sa stepenicama, terasa.
+- **Materijali i svjetlo:** PBR materijali sa teksturama (crijep, malter, beton, drvo), paneli sa aluminijumskim ramom, ćelijama i staklom koje odsijava; sunce sa mekim sjenkama, HDRI okruženje za odsjaje, ACES tone mapping, ambient occlusion.
+- **Okolina:** teren sa travom i dvorištem, ograda, nekoliko stabala, susjedne kuće u pozadini, silueta brda oko Podgorice.
+- **Kamera:** kao fotografija (objektiv ~35–50 mm), ne igračka.
+- **Dozvoljeni tuđi resursi:** samo CC0 (Poly Haven, ambientCG, Kenney), sa izvorom upisanim u `docs/design/ASSETS.md`; ništa iz hackathon prototipa.
+- **Budžet za veb:** teksture do 2K, scena mora ostati brza.
+- **Postupak:** prvo samo kuća u `prototypes/krug4-scene.html`; čim prva verzija bude bolja, `hc send t151 "dizajn-z: kuća v1, <putanja snimka>"`. Iteriraj dok Petar ne kaže da je dobra, pa tek onda primijeni na pravce i ekrane.
