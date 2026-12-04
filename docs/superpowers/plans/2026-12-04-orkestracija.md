@@ -53,7 +53,7 @@
 |---|---|---|
 | poslije Faze A | `pv-engine`, `series`, `rules`, `economics`, `roof-geometry`, `emapa` | – |
 | čim se oslobodi mjesto | `buildings-import`, `auth-roofs`, `landing`, `map` | – |
-| talas 2 | `pvgis-assess` | spojeni `roof-geometry`, `rules`, `economics` |
+| talas 2 | `pvgis-assess` | spojeni `roof-geometry`, `rules`, `economics`; poslije spajanja ponovo `scripts/build_pmtiles.sh` (potencijal u pločicama) |
 | talas 2 | `geocode-sources` | spojen `emapa` |
 | talas 2 | `assess-ui`, `monitoring-ui` | – (rade nad primjerima) |
 | talas 2 | `monitoring-api` | spojen `series` |

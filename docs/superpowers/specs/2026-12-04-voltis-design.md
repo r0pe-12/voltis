@@ -112,6 +112,8 @@ Azimut krova aplikacija računa metodom iz SPEC §6.1 (orijentisani omotač, geo
 
 3D mapa i indikativni potencijal koriste **samo** Overture (`buildings.pmtiles`); eMapa se ne miješa u pločice.
 
+Ugovor pločica: fajl `public/tiles/buildings.pmtiles` (van gita; pravi ga `scripts/build_pmtiles.sh`), URL `/tiles/buildings.pmtiles`, sloj `buildings`, zoom 14–16, svojstva `id`, `render_height`, `height_known`, `potential` (izostaje kad nije poznat). Potencijal postoji tek kad `pvgis-assess` implementira `optimalAngles`; tada se skripta pokreće ponovo. Na serveru Petar pokreće skriptu ili kopira fajl.
+
 ## 6. Ugovori API-ja
 
 ### 6.1 Izvor uz svaki broj (FR-14)

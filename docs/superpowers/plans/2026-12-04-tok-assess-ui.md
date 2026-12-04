@@ -32,10 +32,10 @@ Orkestrator odlučuje prije pokretanja toka. Plan pretpostavlja da su sva tri pr
 - Tok mijenja **samo** `resources/js/pages/assess/` i `resources/js/features/assess/`. Jedine dozvoljene izmjene fajlova Faze A su u posljednjem zadatku (skidanje `->skip('tok: assess-ui')` i brisanje redova `// tok: assess-ui`, ako postoje). `contracts.ts`, `fixtures/`, `stores/`, `lib/api.ts`, `lib/format.ts`, `components/` (uključujući `source-badge.tsx` i `ui/*`), `layouts/`, `app.tsx`, `app.css`, `vite.config.ts`, `package.json` se samo čitaju. Nema novih npm paketa.
 - Prije koda aktiviraj skill-ove `inertia-react-development`, `wayfinder-development` i `tailwindcss-development`.
 - Tekst za korisnika je na crnogorskom (latinica, ijekavica) i tačno kao u sekciji **Tekstovi** ispod; svi tekstovi žive u `features/assess/copy.ts`. Kod, imena i komentari su na engleskom.
-- Brojevi kroz `formatNumber` iz `@/lib/format` (`sr-Latn-ME`): kWh, €, kg, kWh po kWp i m² bez decimala osim površine (2 decimale: 159,93); kWp i kW 1 decimala (3,9; 11); stepeni bez decimala; rok povrata 1 decimala; emisioni faktor 2 decimale (0,83). Datum `formatDate` iz `@/lib/format`, vrijeme `formatTime` (Task 2), oba u `Europe/Podgorica`.
+- Brojevi kroz `formatNumber` iz `@/lib/format` (`sr-Latn-ME`): kWh, €, kg, kWh po kWp i m² bez decimala osim površine (2 decimale: 159,93); kWp i kW najviše 1 decimala bez nule na kraju (3,9; 11) i emisioni faktor najviše 2 (0,83) kroz `formatCompact` (Task 2); stepeni bez decimala; rok povrata 1 decimala. Datum `formatDate` iz `@/lib/format`, vrijeme `formatTime` (Task 2), oba u `Europe/Podgorica`.
 - **Nema konstanti ni izmišljenih vrijednosti:** frontend ne računa proizvodnju, uštedu, najveću snagu krova ni pragove; svaki broj dolazi iz odgovora API-ja ili iz `GET /api/parameters`. `null` se prikazuje kao „—" uz stanje („čeka potvrdu tarife", „nepotvrđeno", „čeka parametar", „računa se u procjeni"), nikad kao 0. Dozvoljene UI konstante: ponuđeni nagibi 10/20/30/40°, klizač 0–60°, korak napretka 800 ms, pravila R1–R3 uvijek vidljiva u skraćenoj listi.
 - Uz svaki broj stoji `<SourceBadge>` (FR-14) kad je njegov `src` u rječniku `sources`; vrijednost koja čeka tarifu dobija oznaku „nepotvrđeno".
-- Pregledač zove samo naš API kroz `@/lib/api` (`apiGet`, `apiPost`). Putanje stranica i API-ja iz Wayfinder-a (`@/routes`, `.url()`), nikad ručno pisani URL.
+- Pregledač zove samo naš API kroz `@/lib/api` (`apiGet`, `apiPost`). Putanje stranica i API-ja iz Wayfinder-a (`@/routes`, `.url()`), nikad ručno pisani URL. U planu `api.assess`, `assess.result`, `pack` … označavaju Wayfinder rutu tog imena (tačan uvoz po Task 1).
 - Tokeni: samo Tailwind klase iz tokena Faze A (`bg-sun-500`, `text-ink-950`, `bg-card`, `border-border`, `font-display`, `font-mono`, `rounded-lg`, `shadow-md` …); bez heks boja u komponentama.
 - Kretanje po `MOTION.md` §3.3: animira se samo `opacity` i `transform`; uz `prefers-reduced-motion` (`useReducedMotion()` iz `motion`) sve je odmah u krajnjem stanju, skelet ne pulsira; brojači imaju vizuelno skriven konačan tekst, a animirani prikaz `aria-hidden`.
 - Responzivno po okvirima 1440 i 390; mete dodira najmanje 44 × 44 px; forma radi samo tastaturom (radio grupe, `fieldset`/`legend`, greške preko `aria-describedby`).
@@ -73,7 +73,7 @@ Orkestrator odlučuje prije pokretanja toka. Plan pretpostavlja da su sva tri pr
 | `empty` | `Prvo izaberi krov` / `Klikni svoju zgradu na mapi ili nacrtaj krov, pa se vrati ovdje.` / dugme `Otvori mapu` |
 | `calculating` | `Računam procjenu…`; koraci `Površina i strana krova`, `Horizont terena (PVGIS)`, `Proizvodnja po mjesecima (PVGIS)`, `Pravila i isplativost`; ispod `Obično traje manje od 5 s.` |
 | `failure` | `unavailable`: `Procjena trenutno nije moguća` / `PVGIS ne odgovara, a za ovaj krov još nema sačuvanog rezultata. Ništa ne izmišljamo — pokušaj ponovo za nekoliko minuta.`; `throttled`: `Previše procjena za kratko vrijeme` / `Sačekaj minut pa pokušaj ponovo.`; `invalid`: `Provjeri unesene podatke` / poruka servera; `failed`: `Procjena nije stigla` / `Provjeri vezu sa internetom i pokušaj ponovo.`; dugme `Pokušaj ponovo` |
-| `result.header` | nadnaslov `Procjena · {datum} u {vrijeme}` (CSS `uppercase`); naslov `Procjena za tvoj krov`; podnaslov `Parcela {broj}, K.O. {ko} · ` (ako je poznata) + `{tip} krov, nagib {n}°, gleda na {strana}` (`ravan`/`jednovodni`/`dvovodni`); dugme `Izmijeni podatke` |
+| `result.header` | nadnaslov `Procjena · {datum} u {vrijeme}` (CSS `uppercase`); naslov `Procjena za tvoj krov`; podnaslov `Parcela {broj}, K.O. {ko} · ` (ako je poznata) + `{tip} krov, nagib {n}°, gleda na {strana}` (`ravan`/`jednovodni`/`dvovodni`; bez unosa `Nagib {n}°, gleda na {strana}`); dugme `Izmijeni podatke` |
 | `result.hero` | `Preporučena snaga sistema`; jedinica `kWp`; ispod `kWp je snaga panela na punom suncu.`; bez snage: `Za ovaj unos Voltis ne preporučuje sistem.`; čipovi `net_metering` → `neto mjerenje`, `pojednostavljeni postupak`; `net_billing` → `neto obračun`, `redovni postupak`; `out_of_scope` → `van obima Voltisa` |
 | `result.heroText` | ograničenje: bez ograničenja `Ovoliki sistem godišnje proizvede otprilike koliko potrošiš{ (X kWh)}` + (R3 `false`) ` i manji je od tvoje priključne snage{ (Y kW)}` + `.`; R2 `true` → `Snaga je ograničena veličinom krova.`; R3 `true` → `Snaga je ograničena tvojom priključnom snagom{ (Y kW)}.`; `overrides.kwp` → `Ovo je snaga koju si sam izabrao.`; režim: `net_metering` → `Važi neto mjerenje: višak ide u mrežu i računa ti se, a obračun je jednom godišnje.`; `net_billing` → `explanation` pravila R5; `out_of_scope` → prvo upozorenje ili `Ovaj sistem je van obima Voltisa.` |
 | `result.tiles` | `Godišnja proizvodnja` kWh / `{x} kWh po kWp panela`; `Investicija` € / `oko {x} €/kWp` (bez vrijednosti `čeka cijenu`); `Godišnja ušteda` € / `sa PDV-om` (bez vrijednosti `čeka potvrdu tarife`); `Rok povrata` `god.` / `investicija ÷ ušteda` (bez vrijednosti `zavisi od uštede`); `Ušteda CO₂` `kg/god.` / `faktor {x} kg po kWh` |
@@ -120,7 +120,8 @@ Dodatno pokriveno u zadacima: ravan krov ne šalje azimut sa mape (Task 3), izbo
 - Consumes: `formatDate(iso: string): string` iz `@/lib/format`.
 - Produces:
   - `parseLocaleNumber(input: string): number | null`
-  - `formatInputNumber(value: number): string` — `Intl.NumberFormat('sr-Latn-ME', { maximumFractionDigits: 2 })`
+  - `formatCompact(value: number, maxDecimals: number): string` — `Intl.NumberFormat('sr-Latn-ME', { maximumFractionDigits: maxDecimals })`
+  - `formatInputNumber(value: number): string` — `formatCompact(value, 2)`
   - `formatTime(iso: string): string` — `HH:mm` u `Europe/Podgorica` (`Intl.DateTimeFormat`, `hourCycle: 'h23'`)
   - `formatDateTime(iso: string): string` — `` `${formatDate(iso)} u ${formatTime(iso)}` ``
   - `type AspectLabel = 'jug' | 'jugozapad' | 'zapad' | 'sjeverozapad' | 'sjever' | 'sjeveroistok' | 'istok' | 'jugoistok'`
@@ -140,6 +141,9 @@ it.each([
 it.each(['', 'abc', '5.000 kWh', '1,2,3', '12.34.5'])('rejects %s', (input) =>
   expect(parseLocaleNumber(input)).toBeNull());
 it('formats input numbers', () => {
+  expect(formatCompact(11, 1)).toBe('11');
+  expect(formatCompact(3.905, 1)).toBe('3,9');
+  expect(formatCompact(0.83, 2)).toBe('0,83');
   expect(formatInputNumber(5000)).toBe('5.000');
   expect(formatInputNumber(3.9)).toBe('3,9');
   expect(parseLocaleNumber(formatInputNumber(45.5))).toBe(45.5);
@@ -213,7 +217,7 @@ it('draws a metric square as a square', () => {
   - `toAssessRequest(form: DetailsForm, target: RoofTarget): AssessRequest` — samo za formu bez grešaka
   - `toDraft(form: DetailsForm, target: RoofTarget | null): Partial<AssessRequest>` — samo polja koja se mogu pročitati
   - `session.ts`: `saveDetailsSession(state: { target: RoofTarget; form: DetailsForm | null }): void`, `loadDetailsSession(): { target: RoofTarget; form: DetailsForm | null } | null` (ključ `voltis-assess`, oblik `{ v: 1, target, form }`), `rememberAssessment(result: AssessResponse): void`, `recallAssessment(id: string): AssessResponse | null` (ključ `voltis-assess-result`, samo posljednja). Svako čitanje i pisanje u `try/catch`; neispravan JSON ili drugi `v` → `null`.
-  - `test-support/showcase.ts`: `showcaseTarget(): RoofTarget` (= `roofTargetFromMap` nad `@/fixtures/buildings-at.emapa.json`, azimut 54), `SHOWCASE_REQUEST: AssessRequest` (zahtjev iz Step 1), `SHOWCASE_RULES` (12 pravila: `fired` redom `[true, null, false, true, false, false, false, false, true, true, false, false]`; naslovi i objašnjenja R1–R4 i R10 sa ekrana `procjena-1440.png`, ostala `Pravilo Rn`), `showcaseAssessment(overrides?: DeepPartial<AssessResponse>): AssessResponse` (= `@/fixtures/assess.json` + `SHOWCASE_RULES` + `fetched_at: '2026-12-04T09:45:49Z'`, `stale: false`, `inputs: SHOWCASE_REQUEST`), `showcaseParameterIndex(): ParameterIndex` (izvori `param:price_per_kwp`, `param:usable_factor`, `param:panel_wp_per_m2`, `param:discount_rate_a` sa `needs_source: true`, `param:default_tilt_sloped`, `emapa`, `voltis`, `pvgis`, `rules` sa `false`; vrijednosti `default_tilt_sloped: 30`, `price_per_kwp: 1000`, `usable_factor`, `panel_wp_per_m2`, `energy_price_vt`, `energy_price_nt` = `null`). Tip `ParameterIndex` uvozi iz `lib/parameters.ts` (Task 4) — do tada ga definiši tamo kao tip bez funkcija.
+  - `test-support/showcase.ts`: `showcaseTarget(): RoofTarget` (= `roofTargetFromMap` nad `@/fixtures/buildings-at.emapa.json`, azimut 54), `SHOWCASE_REQUEST: AssessRequest` (zahtjev iz Step 1), `SHOWCASE_RULES` (12 pravila: `fired` redom `[true, null, false, true, false, false, false, false, true, true, false, false]`; naslovi i objašnjenja R1–R4 i R10 sa ekrana `procjena-1440.png`, ostala `Pravilo Rn`), `showcaseAssessment(overrides?: DeepPartial<AssessResponse>): AssessResponse` (= `@/fixtures/assess.json` + `SHOWCASE_RULES` + `fetched_at: '2026-12-04T09:45:49Z'`, `stale: false`, `inputs: SHOWCASE_REQUEST`; `overrides` se spajaju rekurzivno, a nizovi se zamjenjuju; `DeepPartial<T>` je definisan u istom fajlu), `showcaseParameterIndex(): ParameterIndex` (izvori `param:price_per_kwp`, `param:usable_factor`, `param:panel_wp_per_m2`, `param:discount_rate_a` sa `needs_source: true`, `param:default_tilt_sloped`, `emapa`, `voltis`, `pvgis`, `rules` sa `false`; vrijednosti `default_tilt_sloped: 30`, `price_per_kwp: 1000`, `usable_factor`, `panel_wp_per_m2`, `energy_price_vt`, `energy_price_nt` = `null`). Tip `ParameterIndex` uvozi iz `lib/parameters.ts` (Task 4) — do tada ga definiši tamo kao tip bez funkcija.
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
@@ -448,7 +452,7 @@ Putanje u očekivanjima su ono što vrati Wayfinder `.url()`; ako se razlikuju, 
   - `HouseholdFields({ hasDiscount, buildingType, sources, onDiscount, onBuildingType }: …)` — „nepotvrđeno" uz popust preko `SourceMark src="param:discount_rate_a"`
   - `AdvancedFields({ texts, errors, index, onChange }: { texts: Record<OverrideKey, string>; errors: DetailsErrors; index: ParameterIndex; onChange(key: OverrideKey, value: string): void })`
   - `RoofSummary({ target, roofType, index }: { target: RoofTarget; roofType: RoofType | null; index: ParameterIndex })` i `RoofOutline({ outline, aspectDeg }: { outline: [number, number][] | null; aspectDeg: number | null })`
-  - `installDomShims(): void` — `ResizeObserver`, `matchMedia` (podrazumijevano bez reduced motion; `setReducedMotion(on: boolean)`), `Element.prototype.hasPointerCapture`, `scrollIntoView`
+  - `installDomShims(): void` — `ResizeObserver`, `matchMedia` (bez reduced motion), `Element.prototype.hasPointerCapture`, `scrollIntoView`
 
 Izgled po `detalji-krova-1440.png` / `-390.png`; kretanje po `MOTION.md` §3.3 (kartice: okvir i pozadina 150 ms, kvačica `scale 0,6 → 1`; klizač bez brojača).
 - Tip krova i nagib su radio grupe od nativnih `<input type="radio">` u karticama (sličica kao inline SVG, naziv, opis); izabrana kartica `bg-sun-100`, okvir `ink-950`, kvačica.
@@ -563,8 +567,8 @@ it('submits the showcase request once and opens the result', async () => {
   let resolve!: (a: AssessResponse) => void;
   vi.mocked(apiPost).mockReturnValue(new Promise((r) => { resolve = r; }));
   render(<Details />);
-  await waitFor(() => expect(screen.getByRole('radio', { name: /30°/ })).toBeChecked());
   fillShowcase();
+  await waitFor(() => expect(screen.getByRole('radio', { name: /30°/ })).toBeChecked());
   fireEvent.click(screen.getByRole('button', { name: /Izračunaj procjenu/ }));
   fireEvent.click(screen.getByRole('button', { name: /Izračunaj procjenu/ }));
   expect(screen.getByText('Računam procjenu…')).toBeInTheDocument();
@@ -634,7 +638,7 @@ Napomena: test `drops the old roof type…` zavisi od toga da Overture primjer n
 ### Task 7: Sadržaj procjene — preporuka, pločice, grafikon, pravila
 
 **Files:**
-- Create: `resources/js/features/assess/lib/result-view.ts`
+- Create: `resources/js/features/assess/lib/result-view.ts`, `resources/js/features/assess/lib/motion.ts`
 - Create: `resources/js/features/assess/components/count-up.tsx`
 - Create: `resources/js/features/assess/components/result/{recommendation-hero,stat-tiles,monthly-chart,rules-list,warnings-list}.tsx`
 - Test: `resources/js/features/assess/lib/result-view.test.ts`, `resources/js/features/assess/components/result/result-sections.test.tsx`
@@ -652,6 +656,7 @@ Napomena: test `drops the old roof type…` zavisi od toga da Overture primjer n
   - `monthlyBars(kwhMonth: number[]): { month: string; short: string; kwh: number }[]`
   - `packAction(result: AssessResponse): 'offer' | 'shared' | 'none'` — `pack_eligible && in_montenegro` → `offer`; inače R12 `fired === true` → `shared`; inače `none`
   - `describeRoof(result: AssessResponse, inputs: AssessRequest | null, target: RoofTarget | null): string` — podnaslov `result.header`
+  - `useReducedMotionPreference(): boolean` (`lib/motion.ts`) — `useReducedMotion() ?? false` iz `motion`; sve komponente toka pitaju samo ovaj hook (testovi ga mockuju)
   - `CountUp({ value, decimals, durationMs }: { value: number; decimals: number; durationMs: number })` — vizuelno skriven konačan tekst (`formatNumber`) + `aria-hidden` animirani prikaz (`animate` iz `motion`, `--ease-out`); uz reduced motion odmah konačan
   - `RecommendationHero({ result, inputs })`, `StatTiles({ result })`, `MonthlyChart({ result })`, `RulesList({ result })`, `WarningsList({ warnings }: { warnings: string[] })`
 
@@ -702,7 +707,7 @@ it('maps regime chips, months and the pack action', () => {
 });
 it('describes the roof with parcel when the target matches', () => {
   expect(describeRoof(a, SHOWCASE_REQUEST, showcaseTarget())).toBe(`Parcela 2090/144, K.O. ${showcaseTarget().parcel!.cadastralMunicipality} · dvovodni krov, nagib 30°, gleda na jugozapad`);
-  expect(describeRoof(a, null, null)).toBe('nagib 30°, gleda na jugozapad');
+  expect(describeRoof(a, null, null)).toBe('Nagib 30°, gleda na jugozapad');
 });
 ```
 
@@ -717,11 +722,10 @@ it('never shows zero for missing savings', () => {
   expect(within(savings).queryByText(/^0/)).toBeNull();
   expect(screen.getByText('4.994')).toBeInTheDocument(); // vizuelno skriven konačan broj
 });
-it('counts up only without reduced motion', () => {
-  setReducedMotion(true);
+it('shows the final number at once with reduced motion', () => {
+  vi.mocked(useReducedMotionPreference).mockReturnValue(true); // vi.mock('../../lib/motion')
   render(<CountUp value={3.9} decimals={1} durationMs={800} />);
   expect(screen.getAllByText('3,9')).toHaveLength(2);
-  setReducedMotion(false);
 });
 it('gives screen readers the monthly values', () => {
   render(<MonthlyChart result={showcaseAssessment()} />);

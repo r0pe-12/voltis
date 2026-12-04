@@ -69,7 +69,7 @@ Expected: verzija PostGIS-a (npr. `3.7 USE_GEOS=1 …`). Ako `CREATE EXTENSION p
 - [ ] **Step 4: Podesi**
 - `phpunit.xml`: samo `DB_CONNECTION=pgsql` (obriši `DB_DATABASE` i `DB_URL` iz phpunit.xml — ime test baze dolazi iz `.env.testing`, da svaki worktree toka ima svoju).
 - `.env.testing` (van gita; dodaj u `.gitignore`): kopija `.env` sa `APP_ENV=testing`, `DB_DATABASE=voltis_testing`, `CACHE_STORE=array`, `SESSION_DRIVER=array`, `QUEUE_CONNECTION=sync`, `MAIL_MAILER=array`. U `.env.example` dodaj napomenu da se pravi `.env.testing`.
-- `.gitignore`: dodaj `/.worktrees/` i `/.env.testing`.
+- `.gitignore`: dodaj `/.worktrees/`, `/.env.testing` i `/public/tiles/*.pmtiles` (pločice se grade skriptom, ne čuvaju u gitu).
 - `tests/Pest.php`: `pest()->extend(TestCase::class)->use(RefreshDatabase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Feature');` Ukloni primjer `toBeOne` i `something()`.
 - Migracija `enable_postgis`: `CREATE EXTENSION IF NOT EXISTS postgis` i `pg_trgm` u `up()`; `down()` ništa ne briše.
 - `config/voltis.php` sa ključevima iz Interfaces; vrijednosti iz `.env` (`PV_ENGINE_URL=http://127.0.0.1:8001`, `NOMINATIM_USER_AGENT="Voltis/0.1 (studentski projekat)"`, `EMAPA_BASE_URL=https://emapa.me`, `OVERTURE_RELEASE=`, `IMPORT_BBOX=19.18,42.38,19.32,42.52`, `LLM_ENABLED=false`, `VOLTIS_DEMO_EMAIL=demo@voltis.test`). Iste ključeve upiši u `.env.example` (bez tajni).
@@ -263,6 +263,14 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 | calibration_k_min | 0.6 | – | SPEC §6.5 | false |
 | calibration_k_max | 1.1 | – | SPEC §6.5 | false |
 | cedis_decision_days | 30 | days | Zakon o OIE čl. 66; 153-DEV | false |
+| orientation_yield_optimum | 1411 | kWh/kWp | SPEC §6.1 (PVGIS 5.3, centar Podgorice, 26.11.2026) | false |
+| orientation_yield_south_30 | 1402 | kWh/kWp | SPEC §6.1 | false |
+| orientation_yield_southeast_30 | 1325 | kWh/kWp | SPEC §6.1 | false |
+| orientation_yield_southwest_30 | 1314 | kWh/kWp | SPEC §6.1 | false |
+| orientation_yield_east_30 | 1123 | kWh/kWp | SPEC §6.1 | false |
+| orientation_yield_west_30 | 1109 | kWh/kWp | SPEC §6.1 | false |
+| orientation_yield_north_30 | 767 | kWh/kWp | SPEC §6.1 | false |
+| orientation_yield_flat_0 | 1185 | kWh/kWp | SPEC §6.1 | false |
 
   `valid_from = 2026-01-01`; URL-ovi zakona i CEDIS procedure iz SPEC §21; za stavke „SPEC §x" `source_url = docs/SPEC.md`.
 - Demo korisnik (`config('voltis.demo_email')`) i 8 krovova: 7 iz dizajn speca §9 (OSM way ID-evi) + krov 2090/144 kao `is_showcase` (iz `real-data.json`). Za svaki krov u `demo_roofs.geojson` stoje `properties`: `label`, `roof_type`, `tilt_deg`, `aspect_deg`, `kwp`, `connection_kw` (11), `phases` (3), `building_type`. `kwp` je demo unos: 10 za ravne javne zgrade, 5 za kuće, 3,9 za showcase.
@@ -325,7 +333,7 @@ DTO-ovi (`App\Contracts\Data`, `final readonly class`, polja u ovom redu):
 - `RuleInput(float $annualConsumptionKwh, float $specificYield, ?float $maxRoofKwp, float $connectionKw, int $phases, float $aspectDeg, string $buildingType, bool $inMontenegro, bool $hasDiscount, ?float $kwpOverride = null)` — `kwpOverride` = `overrides.kwp` (snaga koju je korisnik izabrao; R9 se provjerava nad njom); `RuleResult(string $id, ?bool $fired, string $title, string $explanation, string $basis)`; `Recommendation(?float $kwp, string $regime, bool $packEligible, array $rules, array $warnings)` — `regime`: `net_metering`|`net_billing`|`out_of_scope`
 - `Consumption(string $kind, ?float $value, ?array $values)` — `kind`: `kwh_year`|`bill_monthly_eur`|`kwh_monthly`
 - `EconomicsInput(float $kwp, float $kwhYear, array $kwhMonth, float $annualConsumptionKwh, bool $hasDiscount, ?float $pricePerKwpOverride)`; `Economics(?float $investment, ?float $savingsYear, ?float $paybackYears, array $breakdown, array $sourceKeys)`; `Co2Result(?float $ifi, ?float $gridLow, ?float $gridHigh)`
-- `BuildingAt(string $source, array $geometry, ?float $areaM2, ?float $heightM, ?int $numFloors, ?string $roofShape, ?string $roofCode, ?float $roofDirectionDeg, ?array $parcel, ?string $buildingId, ?int $emapaId)` — `source`: `emapa`|`overture`
+- `BuildingAt(string $source, array $geometry, ?float $areaM2, ?float $heightM, ?int $numFloors, ?string $roofShape, ?string $roofCode, ?float $roofDirectionDeg, ?array $parcel, ?string $buildingId, ?int $emapaId, ?string $buildingClass = null)` — `source`: `emapa`|`overture`; `buildingClass` = Overture `class` (SPEC §7, stambena zgrada)
 - `AssessInput(?string $buildingId, ?array $polygon, string $roofType, ?float $tiltDeg, ?float $aspectDeg, Consumption $consumption, float $connectionKw, int $phases, bool $hasDiscount, string $buildingType, array $overrides)`
 - `FetchReport(int $cells, int $roofs, int $hoursWritten, array $failedCells, CarbonImmutable $finishedAt)`
 
@@ -411,7 +419,7 @@ Stranice dobijaju samo parametre rute kao props; podatke uzimaju preko API klije
 Ugovorni helper: `expectMatchesContract(TestResponse $response, string $fixture): void` — rekurzivno poredi ključeve i tipove (`int`/`float` su isti tip „broj"; `null` u primjeru dozvoljava bilo koji tip ili `null`; nizovi se porede po prvom elementu).
 
 - [ ] **Step 1: Snimi izvore za testove** — kopiraj `docs/design/data/raw/{pvgis_roof,pvgis_horizon,om_forecast,om_satellite,emapa_objekti_at}.json` u `tests/Fixtures/sources/`; jedan poziv Nominatim-a (`/search?q=Aerodromska+22+Podgorica&format=jsonv2&countrycodes=me&limit=5`, User-Agent iz config-a) → `tests/Fixtures/sources/nominatim_search.json`. Za `emapa_parcele_at.json` zamoli Petra (`hc send`) da u konzoli emapa.me pokrene `copy(JSON.stringify(await (await fetch('/api/parcele/at?layer=parcele&lng=19.27727&lat=42.43223')).json()))` i zalijepi rezultat; dok ne stigne, fajl ne pravi.
-- [ ] **Step 2: Napravi JSON primjere** — `roof.request.json`, `roof.json`, `roofs.json`, `magic-link.json` tačno po Prilogu A plana `2026-12-04-tok-auth-roofs.md`, s tim da `calibration` u `roof.json` ima samo `{k: Sourced<number|null>, computed_at}`; `forecast.json`, `daily.json`, `production-preview.json` i `ProductionRequest` tačno po planu `2026-12-04-tok-monitoring-api.md` (puni blok `calibration` živi samo u `daily.json`); ostale iz `real-data.json` (krov 2090/144, 3,9 kWp, 4.994 kWh, `monitoring.daily`, `hourly_today_tomorrow`, nepotvrđene vrijednosti kao `null` + `needs_source`). `assess.json` je tačno primjer iz dizajn speca §6.2.
+- [ ] **Step 2: Napravi JSON primjere** — `roof.request.json`, `roof.json`, `roofs.json`, `magic-link.json` tačno po Prilogu A plana `2026-12-04-tok-auth-roofs.md`, s tim da `calibration` u `roof.json` ima samo `{k: Sourced<number|null>, computed_at}`; `forecast.json`, `daily.json`, `production-preview.json` i `ProductionRequest` tačno po planu `2026-12-04-tok-monitoring-api.md` (puni blok `calibration` živi samo u `daily.json`); `geocode.json` (`{candidates: [{label, lat, lng, source}], sources: {}}`) i `parameters.json` (`{parameters: [{key, value, unit, valid_from, valid_to, source: SourceInfo}]}`, važeći danas, sortirano po `key`) po planu `2026-12-04-tok-geocode-sources.md`; `buildings-at.emapa.json` i `buildings-at.overture.json` (geometrija uvijek `Polygon`) po planu `2026-12-04-tok-buildings-import.md`; ostale iz `real-data.json` (krov 2090/144, 3,9 kWp, 4.994 kWh, `monitoring.daily`, `hourly_today_tomorrow`, nepotvrđene vrijednosti kao `null` + `needs_source`). `assess.json` je tačno primjer iz dizajn speca §6.2.
 - [ ] **Step 3: Napiši testove koji padaju** — po jedan za svaki API red tabele u `tests/Feature/Contract/`, svaki sa `->skip('tok: <tok>')` osim jednog kontrolnog `it('rejects unauthenticated roof access')` (`GET /api/roofs/1` bez prijave → 401) i `it('serves every Inertia page')` (svaki javni URL iz tabele stranica → 200 sa ispravnom komponentom; zaštićeni → redirect na `/prijava`).
 - [ ] **Step 4: Pokreni — kontrolni testovi FAIL**
 - [ ] **Step 5: Implementiraj rute, kontrolere (501), stranice-ljušture**
