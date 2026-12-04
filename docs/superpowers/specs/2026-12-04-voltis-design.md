@@ -199,7 +199,9 @@ Lista i putanje su u §10 SPEC-a. Dopune:
 
 - `GET /api/geocode?q=` radi **prvo preko lokalne tabele `addresses` (eMapa)**, pa `streets`, pa Nominatim ako nema pogodka. Svaki kandidat nosi `source` (`emapa` ili `nominatim`).
 - `GET /api/buildings/at?lat&lng` radi po §5.3; odgovor uvijek nosi `source` (`emapa` ili `overture`) i polja koja taj izvor ima (ostala su `null`).
+- `POST /api/roofs` prima `{assessment_id}`: krov se čuva iz urađene procjene. Tok Sačuvaj i prati: prijavljen korisnik → `POST /api/roofs`; neprijavljen → `/prijava?assessment=<uuid>`, link u mejlu nosi `?assessment`, potvrda prijave sačuva krov i vodi na `/moj-krov`.
 - `GET /api/roofs` vraća krovove prijavljenog korisnika (ekran Moj krov).
+- Vremena u API odgovorima su UTC sa `Z`; satni `ts` je kraj sata (najbolji sati 12, 13, 14 po kraju sata = prozor 11:00–14:00 lokalno).
 - `GET /api/packs`, `POST /api/packs`, `PATCH /api/packs/{pack}` (prijava): zapis paketa dokumenata — samo `assessment_id`, `step_status`, `dates`; bez ličnih podataka.
 - `POST /api/roofs/{id}/production` prima `{day, kwh}` ili `{csv: "date,kWh\n..."}`; vraća **pregled** prije upisa (`dryRun=true`).
 

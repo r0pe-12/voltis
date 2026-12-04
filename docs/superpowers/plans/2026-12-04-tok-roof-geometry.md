@@ -4,36 +4,34 @@
 
 **Goal:** Popuniti ugovore `RoofGeometry` (površina, sljeme, azimut vode, centroid, „u Crnoj Gori" iz obrisa) i `HorizonBuilder` (teren iz PVGIS-a + horizont od susjednih zgrada, kombinovan i hešovan) iz Faze A.
 
-**Architecture:** Dvije implementacije iz Faze A (`PostgisRoofGeometry`, `CombinedHorizonBuilder`) i tri pomoćne klase u `app/Services/Roof/`. Metriku računa PostGIS: površinu i omotač u UTM 34N, azimut i udaljenost geodetski (`geography`), pa je sjever pravi sjever. Odluke (izbor vode, lanac visina, uglovi) su u čistom PHP-u. Spoljni izvori idu samo kroz ugovore `PvgisClient` i `EmapaClient` (u testovima mock), a brojevi iz tabele `parameters`.
+**Architecture:** Dvije implementacije iz Faze A (`PostgisRoofGeometry`, `CombinedHorizonBuilder`) i tri pomoćne klase u `app/Services/Roof/`. Metriku računa PostGIS: površinu i omotač u UTM 34N, azimut i udaljenost geodetski (`geography`), pa je sjever pravi sjever. Odluke (izbor vode, lanac visina, uglovi) su u čistom PHP-u. Jedini spoljni izvor je ugovor `PvgisClient` (teren; u testovima mock). eMapa se ne zove: susjedi i visine dolaze samo iz baze (Overture `buildings` i već keširani `buildings_emapa`). Brojevi dolaze iz tabele `parameters`.
 
 **Tech Stack:** PHP 8.4, Laravel 13, Pest 5, Mockery, PostgreSQL 18 + PostGIS (`ST_OrientedEnvelope`, `ST_Project`, `ST_MakeValid`, `geography`).
 
-**Spec:** `docs/superpowers/specs/2026-12-04-voltis-design.md` (§1 tačka 2 eMapa per-klik i `NeighborHorizon`, §4, §5.3) i `docs/SPEC.md` (§6.1, §6.2, §16). Ugovori: `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` (Task 3–7). Podaci: `docs/design/data/real-data.json` (krov 2090/144).
+**Spec:** `docs/superpowers/specs/2026-12-04-voltis-design.md` (§1 tačka 2: `NeighborHorizon` ne zove eMapu; §4; §5.3 sa napomenom o metodi azimuta) i `docs/SPEC.md` (§6.1, §6.2, §16). Ugovori: `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` (Task 3–7). Podaci: `docs/design/data/real-data.json` (krov 2090/144).
 
-## Zahtjev za izmjenu ugovora
+## Izmjene ugovora (odluke orkestratora, 4.12.)
 
-Orkestrator odlučuje prije pokretanja. Koraci označeni sa **[ZIU-1]** zavise od tačke 1.
+Zahtjev iz prve verzije ovog plana je riješen; Faza A i dizajn spec su već usklađeni. Plan pretpostavlja ovo stanje:
 
-1. **`App\Contracts\Data\HorizonResult`: novo posljednje polje `array $sourceKeys = []`** (`list<string>`, ključevi za `Sources::collect`: `pvgis`, `overture`, `emapa`, `param:neighbor_radius`, `param:floor_height`, `param:assumed_building_height`).
-   *Zašto:* SPEC §6.2 traži da visina iz `assumed_building_height` bude „označena kao pretpostavka", a FR-14 traži izvor uz svaki broj. Samo `HorizonBuilder` zna koje je visine koristio, pa `pvgis-assess` bez ovog polja ne može tačno popuniti `sources`.
-   *Minimalno:* jedno polje sa podrazumijevanom vrijednošću, pa postojeći pozivi ne pucaju. *Ako se odbije:* orkestrator prije pokretanja briše korake i tvrdnje označene sa [ZIU-1]. Ostatak plana ostaje isti.
-2. **PHPDoc na `App\Contracts\HorizonBuilder::build`** (samo komentar, potpis se ne mijenja):
-   - `$lat`, `$lng`: centroid krova iz `RoofAnalysis`;
-   - `$roofHeightM`: visina zgrade krova u metrima. Pozivalac je bira redom: eMapa `h` → Overture `height` → `num_floors × floor_height` → `assumed_building_height`. Vrijednost `<= 0` znači „nepoznato" i tada je `buildings36 = null`;
-   - `$excludeBuildingKey`: `overture:<buildings.id>`, `emapa:<buildings_emapa.id>` ili `null`.
-   *Zašto:* `pvgis-assess` (talas 2) mora slati isti format, a ugovor o tome sada ne kaže ništa.
-3. **`tests/Feature/Foundation/ContainerTest.php`:** provjera „prazna implementacija baca `NotImplemented`" pada za `RoofGeometry` i `HorizonBuilder` čim ovaj tok završi, a tok ne smije dirati taj fajl.
-   *Minimalno:* orkestrator pri spajanju briše ta dva reda iz te provjere (ili Faza A provjeru ograniči na klase koje još bacaju `NotImplemented`). Task 7 javlja ako je to jedini pad.
+1. `HorizonResult(array $terrain36, ?array $buildings36, array $combined36, string $hash, array $sourceKeys = [])`. `sourceKeys` su ključevi izvora korišćenih za horizont (`pvgis`, `overture`, `emapa`, `param:neighbor_radius`, `param:floor_height`, `param:assumed_building_height`), za FR-14 i oznaku „pretpostavka" iz SPEC §6.2.
+2. `HorizonBuilder::build`:
+   - `$excludeBuildingKey` je `'overture:<id>'`, `'emapa:<id>'` ili `null`;
+   - `$roofHeightM <= 0` znači „nepoznato" i tada je `buildings36 = null`;
+   - susjedi dolaze samo iz baze, bez poziva eMape.
+3. `tests/Feature/Foundation/ContainerTest.php`: provjera `NotImplemented` je dataset sa po jednim redom za svaki interfejs, a svaki red nosi komentar `// tok: <ime>`. Task 7 briše samo redove `// tok: roof-geometry` (README, pravilo 6).
+4. **NFR-2:** `NeighborHorizon` (FR-17) ne zove eMapu, jer bi 36 poziva na 1 zahtjev/s srušilo cilj < 5 s. eMapa visina se uzima samo iz reda `buildings_emapa` koji je već upisan pri kliku.
+5. Aspect po SPEC §6.1 (orijentisani omotač, geodetski azimut) za krov 2090/144 je **55**. Vrijednost 54 u `real-data.json` i primjerima je samo oblik podataka i ne mijenja se.
 
 ## Global Constraints
 
-- Tok mijenja samo `app/Services/Roof/` i `tests/Feature/Roof/`. Ne dira `composer.json`, `package.json`, migracije, modele, `app/Support`, `app/Contracts`, `app/Providers/VoltisServiceProvider.php` ni testove Faze A. Zato su svi testovi toka u `tests/Feature/Roof/`, uključujući i čisto računske.
+- Tok mijenja samo `app/Services/Roof/` i `tests/Feature/Roof/`. Ne dira `composer.json`, `package.json`, migracije, modele, `app/Support`, `app/Contracts`, `app/Providers/VoltisServiceProvider.php` ni testove Faze A. Jedini izuzetak je brisanje redova `// tok: roof-geometry` u `tests/Feature/Foundation/ContainerTest.php` (Task 7). Zato su svi testovi toka u `tests/Feature/Roof/`, uključujući i čisto računske.
 - „Nema konstanti u kodu": radijus, visina sprata i pretpostavljena visina dolaze iz `parameters` (`neighbor_radius` = 150, `floor_height` = 3.0, `assumed_building_height` = `null` + `needs_source`).
 - „Nema izmišljenih vrijednosti": kad visina, radijus ili podaci o zgradama nijesu poznati, susjed se ne računa ili je `buildings36 = null`. Nikad se ne uzima rezervni broj.
 - Konvencije (dizajn spec §4): aspect 0 = jug, −90 = istok, 90 = zapad, ±180 = sjever. Kompas je 0 = sjever, u smjeru kazaljke. Horizont je 36 vrijednosti od sjevera u smjeru kazaljke na 10°, sa 1 decimalom.
 - Geometrija u bazi je uvijek SRID 4326. Površine u metrima se računaju u UTM 34N (`EPSG:32634`).
-- eMapa: `EmapaClient` vraća `null` pri svakom ne-200 i to je dio ugovora, a ne greška. Tok to ne pokušava zaobići (dizajn spec §1 tačka 2).
-- Nijedan test ne izlazi na mrežu: `Http::preventStrayRequests()` je globalno uključen, a `PvgisClient` i `EmapaClient` su u testovima uvijek mock.
+- eMapa: kod ovog toka **nikad ne zove `EmapaClient`** (dizajn spec §1 tačka 2, NFR-2). eMapa visina susjeda dolazi samo iz tabele `buildings_emapa`.
+- Nijedan test ne izlazi na mrežu: `Http::preventStrayRequests()` je globalno uključen, `PvgisClient` je u testovima uvijek mock, a `EmapaClient` je mock sa `shouldNotReceive('buildingAt')` da bi pad bio vidljiv ako ga neko ipak pozove.
 - Kod, izuzeci i komentari su na engleskom. Ovaj tok nema tekst za korisnike.
 - PHP: zagrade uvijek, tipovi povrata, promovisani konstruktori, PHPDoc oblici nizova; `pint` i `phpstan` (nivo 7) bez grešaka.
 
@@ -43,7 +41,7 @@ Orkestrator odlučuje prije pokretanja. Koraci označeni sa **[ZIU-1]** zavise o
 2. **Sljeme sjever–jug i `roof_direction` van [0, 180):** kad su obje vode jednako daleko od juga, uvijek se bira istočna (−90). Mora važiti 280° ≡ 100° i 179,96° ≡ 0°. → Task 2.
 3. **Nacrtan poligon sa greškom** (nezatvoren prsten, obrnut smjer, „leptir", dvije tačke, kolinearne tačke, lat > 90): gdje je popravka jednoznačna, poligon se popravi; inače `InvalidArgumentException`. Pogrešna površina se nikad ne vraća. → Task 3.
 4. **Sektor preko sjevera i rub radijusa:** susjed na 0° ne smije završiti u 350° ili 10°. Susjed na 147 m ulazi, a onaj na 158 m ne ulazi. Niži susjed daje 0, a ne negativan ugao. → Task 4, Task 6.
-5. **eMapa nedostupna ili zgrada krova među susjedima:** 403 (`null`) smije koštati najviše jedan poziv po gradnji horizonta. Zgrada krova se nikad ne računa kao susjed, bilo da je prepoznata po ključu, po centroidu ili po eMapa `id`. → Task 4, Task 5, Task 6.
+5. **Zgrada krova među susjedima i eMapa u horizontu:** zgrada krova se nikad ne računa kao susjed, bilo da je prepoznata po ključu `overture:`, po centroidu ili po eMapa paru za ključ `emapa:`. Kod spojenih kuća susjed iza zida ostaje susjed. Gradnja horizonta nikad ne zove `EmapaClient`, ni kad PVGIS padne. → Task 4, Task 6.
 
 ## Struktura fajlova
 
@@ -53,7 +51,7 @@ Orkestrator odlučuje prije pokretanja. Koraci označeni sa **[ZIU-1]** zavise o
 | `app/Services/Roof/PostgisRoofGeometry.php` | `RoofGeometry`: provjera ulaza i jedan SQL (površina, centroid, omotač, granica CG) |
 | `app/Services/Roof/SectorHit.php` | DTO: jedan susjed u jednom od 36 sektora |
 | `app/Services/Roof/NeighborSectors.php` | SQL: susjedi u radijusu po sektorima, isključenja, eMapa visina iz tabele |
-| `app/Services/Roof/NeighborHeights.php` | lanac visina susjeda i živi eMapa pozivi sa prekidačem |
+| `app/Services/Roof/NeighborHeights.php` | lanac visina susjeda: keširana eMapa → Overture → parametri |
 | `app/Services/Roof/CombinedHorizonBuilder.php` | `HorizonBuilder`: teren + uglovi susjeda + kombinacija + heš |
 | `tests/Feature/Roof/Support/RoofFixtures.php` | test pomoćnik: obrisi zadati u metrima → GeoJSON 4326, upis u `buildings` i `buildings_emapa`, podaci iz `real-data.json` |
 
@@ -77,7 +75,9 @@ php artisan test --compact                                  # sve PASS ili SKIPP
 grep -n "function analyze" app/Contracts/RoofGeometry.php
 grep -n "function build" app/Contracts/HorizonBuilder.php
 grep -n "NotImplemented" app/Services/Roof/PostgisRoofGeometry.php app/Services/Roof/CombinedHorizonBuilder.php
-grep -n "sourceKeys" app/Contracts/Data/HorizonResult.php   # [ZIU-1]: polje postoji
+grep -n "sourceKeys" app/Contracts/Data/HorizonResult.php
+grep -n "excludeBuildingKey" app/Contracts/HorizonBuilder.php
+grep -n "tok: roof-geometry" tests/Feature/Foundation/ContainerTest.php   # dva reda: RoofGeometry, HorizonBuilder
 grep -n "import_bbox" config/voltis.php
 php artisan tinker --execute 'echo implode(",", DB::table("parameters")->whereIn("key", ["neighbor_radius", "floor_height", "assumed_building_height"])->orderBy("key")->pluck("key")->all()), " ", DB::table("montenegro_border")->count();'
 ```
@@ -176,8 +176,7 @@ git commit -m "feat(roof): choose the roof slope closer to south from the ridge"
     - `rectangle(float $lat, float $lng, float $lengthM, float $widthM, float $longSideBearingDeg): array`: Polygon sa centrom u tački i zatvorenim prstenom. Duža stranica ide u pravcu `(sin b, cos b)` (istok, sjever), a kraća u pravcu `(cos b, −sin b)`;
     - `squareAt(float $lat, float $lng, float $bearingDeg, float $distanceM, float $sizeM): array`: kvadrat sa stranicama sjever/istok, sa centrom `distanceM` od tačke u pravcu `bearingDeg`;
     - `insertOverture(array $polygon, ?float $height = null, ?int $numFloors = null, ?string $id = null): string`: upis u `buildings` sa `geom = Geo::multi(Geo::fromGeoJson(...))`. Vraća `id` (podrazumijevano `'test-'.Str::uuid()`);
-    - `insertEmapa(int $id, array $polygon, ?float $heightM): void`: upis u `buildings_emapa` (`parcel_no` `'2090/145'`, K.O. `'Podgorica III'`, opština `'Podgorica'`, `area_m2` 100);
-    - `emapaBuilding(int $id, ?float $heightM, array $polygon): EmapaBuilding`: ista polja kao `insertEmapa`.
+    - `insertEmapa(int $id, array $polygon, ?float $heightM): void`: upis u `buildings_emapa` (`parcel_no` `'2090/145'`, K.O. `'Podgorica III'`, opština `'Podgorica'`, `area_m2` 100).
 
 **Algoritam** (jedan `DB::selectOne`). Izraz `Geo::fromGeoJson($polygon)` se ugradi preko `->getValue(DB::connection()->getQueryGrammar())`, a ostale vrijednosti idu kao binding:
 1. `geom = ST_CollectionExtract(ST_MakeValid(<fromGeoJson>), 3)`, `utm = ST_Transform(geom, 32634)`.
@@ -199,7 +198,7 @@ U PHP-u, **prije SQL-a**:
 - ako je `roofDirectionDeg !== null`: sljeme je `normalizeRidge(roofDirectionDeg)`, izvor `roof_direction`;
 - inače se sljeme bira iz omotača, izvor `oriented_envelope`. Kandidati su stranice čija je dužina ≥ 99 % najduže (`private const RIDGE_TIE_TOLERANCE = 0.01`, algoritamska tolerancija, a ne parametar iz izvora). Bira se kandidat čija je voda (`slopeCompass`) najbliža 180; pri izjednačenju se bira manji kompas vode.
 
-> Napomena: `real-data.json` ima `aspect_deg_pvgis: 54`, izračunat iz najduže stranice obrisa (144,4°). Metoda iz SPEC §6.1 (orijentisani omotač) daje sljeme 145,0° i aspect **55**. Test pinuje 55.
+> Napomena: `real-data.json` ima `aspect_deg_pvgis: 54`, izračunat iz najduže stranice obrisa (144,4°). Metoda iz SPEC §6.1 (orijentisani omotač) daje sljeme 145,0° i aspect **55**, što je orkestrator potvrdio kao ispravno (dizajn spec §5.3). Test pinuje 55.
 
 - [ ] **Step 1: Napiši test koji pada**
 
@@ -459,88 +458,59 @@ git commit -m "feat(roof): neighbouring buildings per horizon sector"
 - Test: `tests/Feature/Roof/NeighborHeightsTest.php`
 
 **Interfaces:**
-- Consumes: `SectorHit` (Task 4); `App\Contracts\EmapaClient::buildingAt(float $lat, float $lng): ?EmapaBuilding`; `App\Support\Parameters::value(string $key): ?float` (`floor_height`, `assumed_building_height`); `RoofFixtures::emapaBuilding` (Task 3).
+- Consumes: `SectorHit` (Task 4); `App\Support\Parameters::value(string $key): ?float` (`floor_height`, `assumed_building_height`).
 - Produces (test): `RoofFixtures::sectorHit(int $dir, string $id, float $dist, ?float $h = null, ?int $floors = null, ?int $emapaId = null, ?float $emapaH = null): SectorHit`. Tačka zavisi samo od `id`, kao `ST_PointOnSurface` iste zgrade: `pointLat = 42.44 + (crc32($id) % 1000) / 1e6`, `pointLng = 19.26`.
-- Produces: `NeighborHeights::__construct(EmapaClient $emapa, Parameters $parameters)` i `resolve(array $hits, ?int $excludeEmapaId): array{heights: array<string, float>, sources: list<string>}`:
-  - `heights` je po `buildingId`, samo za susjede sa poznatom visinom;
+- Produces: `NeighborHeights::__construct(Parameters $parameters)` i `resolve(array $hits): array{heights: array<string, float>, sources: list<string>}`:
+  - `heights` je po `buildingId`, samo za susjede sa poznatom visinom, redom prvog pojavljivanja u `$hits`;
   - `sources` su jedinstveni i sortirani ključevi korišćenih izvora (`emapa`, `overture`, `param:floor_height`, `param:assumed_building_height`).
 
-**Pravila po susjedu** (redom; važi prvo koje da broj > 0):
-1. `emapaHeightM` iz tabele → `emapa`.
-2. **Živi eMapa:**
-   - zove se samo za **najbliži** pogodak u svakom sektoru koji nema `emapaId`;
-   - jedan poziv po `buildingId`, sektori redom 0…350;
-   - poslije prvog `null` u istom `resolve` više nema poziva. Ovo je prekidač: sa servera eMapa obično vraća 403, odnosno `null` (dizajn spec §1 tačka 2), a dizajn dozvoljava „do 36 poziva, po jedan po pravcu, sa dedupom";
-   - ako vraćen objekat ima `id === $excludeEmapaId`, susjed se izbacuje;
-   - `heightM > 0` → `emapa`.
-3. Overture `heightM > 0` → `overture`.
-4. `numFloors > 0` i `floor_height !== null` → `numFloors × floor_height` → `overture` + `param:floor_height`.
-5. `assumed_building_height !== null` → ta vrijednost → `param:assumed_building_height`.
-6. Inače susjed ne ulazi u `heights`.
+**Pravila po susjedu** (redom; važi prvo koje da broj > 0). Nema poziva prema eMapi (odluka 4).
+1. `emapaHeightM` iz `buildings_emapa` (`SectorHit`) → `emapa`.
+2. Overture `heightM` → `overture`.
+3. `numFloors > 0` i `floor_height !== null` → `numFloors × floor_height` → `overture` + `param:floor_height`.
+4. `assumed_building_height !== null` → ta vrijednost → `param:assumed_building_height`.
+5. Inače susjed ne ulazi u `heights`.
 
 - [ ] **Step 1: Napiši test koji pada**
 
 ```php
-use App\Contracts\EmapaClient;
 use App\Services\Roof\NeighborHeights;
 use Database\Seeders\ParametersSeeder;
 use Illuminate\Support\Facades\DB;
-use Mockery\MockInterface;
 use Tests\Feature\Roof\Support\RoofFixtures;
 
 beforeEach(fn () => $this->seed(ParametersSeeder::class));
 
 it('prefers the stored eMapa height', function () {
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldNotReceive('buildingAt'));
-
-    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58, 32.0, null, 900001, 40.0)], null))
+    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58, 32.0, null, 900001, 40.0)]))
         ->toBe(['heights' => ['a' => 40.0], 'sources' => ['emapa']]);
 });
 
-it('asks eMapa once per nearest neighbour', function () {
-    $a = RoofFixtures::sectorHit(90, 'a', 58, 32.0);
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')
-        ->once()->with($a->pointLat, $a->pointLng)
-        ->andReturn(RoofFixtures::emapaBuilding(900002, 40.0, RoofFixtures::squareAt(42.44, 19.26, 90, 60, 6))));
+it('mixes sources across neighbours and sectors', function () {
+    $hits = [
+        RoofFixtures::sectorHit(80, 'a', 60, 32.0, null, 900001, 40.0),
+        RoofFixtures::sectorHit(90, 'a', 58, 32.0, null, 900001, 40.0),
+        RoofFixtures::sectorHit(90, 'b', 80, 15.0),
+    ];
 
-    $result = app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(80, 'a', 60, 32.0), $a, RoofFixtures::sectorHit(90, 'b', 80, 15.0)], null);
-
-    expect($result)->toBe(['heights' => ['a' => 40.0, 'b' => 15.0], 'sources' => ['emapa', 'overture']]);
-});
-
-it('stops calling eMapa after the first miss', function () {
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->once()->andReturnNull());
-
-    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(0, 'a', 40, 20.0), RoofFixtures::sectorHit(90, 'b', 50, 25.0)], null))
-        ->toBe(['heights' => ['a' => 20.0, 'b' => 25.0], 'sources' => ['overture']]);
-});
-
-it('drops a neighbour that eMapa identifies as the roof itself', function () {
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->once()
-        ->andReturn(RoofFixtures::emapaBuilding(173393, 12.0, RoofFixtures::showcasePolygon())));
-
-    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 5, 12.0)], 173393)['heights'])->toBe([]);
+    expect(app(NeighborHeights::class)->resolve($hits))
+        ->toBe(['heights' => ['a' => 40.0, 'b' => 15.0], 'sources' => ['emapa', 'overture']]);
 });
 
 it('falls back to floors times floor height', function () {
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->andReturnNull());
-
-    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58, null, 7)], null))
+    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58, null, 7)]))
         ->toBe(['heights' => ['a' => 21.0], 'sources' => ['overture', 'param:floor_height']]);
 });
 
-it('uses the assumed height only when the team has set it', function () {
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->andReturnNull());
-
-    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58), RoofFixtures::sectorHit(180, 'b', 30, 0.0)], null))
+it('ignores non-positive heights and an unset assumed height', function () {
+    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58), RoofFixtures::sectorHit(180, 'b', 30, 0.0, 0)]))
         ->toBe(['heights' => [], 'sources' => []]);
 });
 
 it('marks the assumed height as its own source', function () {
     DB::table('parameters')->where('key', 'assumed_building_height')->update(['value' => 20]);  // prije prvog čitanja Parameters
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->andReturnNull());
 
-    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58)], null))
+    expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58)]))
         ->toBe(['heights' => ['a' => 20.0], 'sources' => ['param:assumed_building_height']]);
 });
 ```
@@ -550,7 +520,7 @@ it('marks the assumed height as its own source', function () {
 Run: `php artisan test --compact tests/Feature/Roof/NeighborHeightsTest.php`
 Expected: FAIL, `Class "App\Services\Roof\NeighborHeights" not found`.
 
-- [ ] **Step 3: Dodaj `RoofFixtures::sectorHit`, pa implementiraj `NeighborHeights`** po pravilima iznad (`heights` po redosljedu prvog pojavljivanja `buildingId` u `$hits`).
+- [ ] **Step 3: Dodaj `RoofFixtures::sectorHit`, pa implementiraj `NeighborHeights`** po pravilima iznad.
 
 - [ ] **Step 4: Pokreni — očekuje se PASS** (ista komanda)
 
@@ -558,7 +528,7 @@ Expected: FAIL, `Class "App\Services\Roof\NeighborHeights" not found`.
 
 ```bash
 git add app/Services/Roof/NeighborHeights.php tests/Feature/Roof/Support/RoofFixtures.php tests/Feature/Roof/NeighborHeightsTest.php
-git commit -m "feat(roof): neighbour heights from eMapa, Overture and parameters"
+git commit -m "feat(roof): neighbour heights from stored eMapa, Overture and parameters"
 ```
 
 ---
@@ -573,16 +543,16 @@ git commit -m "feat(roof): neighbour heights from eMapa, Overture and parameters
 **Interfaces:**
 - Consumes: `App\Contracts\PvgisClient::horizon(float $lat, float $lng): array` (36 vrijednosti); `NeighborSectors` (Task 4); `NeighborHeights` (Task 5); `App\Support\Horizon::combine(array $terrain, ?array $buildings): array` i `Horizon::hash(array $horizon): string`; `Parameters::value('neighbor_radius')`; `App\Exceptions\SourceUnavailable`.
 - Produces (test): `RoofFixtures::buildingsHorizon(array $values): array`: 36 puta `0.0`, a na zadatim indeksima (`[9 => 19.0]`) zadate vrijednosti.
-- Produces (za `pvgis-assess`): `CombinedHorizonBuilder::__construct(PvgisClient $pvgis, NeighborSectors $sectors, NeighborHeights $heights, Parameters $parameters)` i `build(float $lat, float $lng, float $roofHeightM, ?string $excludeBuildingKey): HorizonResult`:
+- Produces (za `pvgis-assess`): `CombinedHorizonBuilder::__construct(PvgisClient $pvgis, NeighborSectors $sectors, NeighborHeights $heights, Parameters $parameters)` (bez `EmapaClient`) i `build(float $lat, float $lng, float $roofHeightM, ?string $excludeBuildingKey): HorizonResult`:
   - **`excludeBuildingKey`:** `overture:<id>` → `excludeOvertureId`; `emapa:<cijeli broj>` → `excludeEmapaId`; `null` → ništa; bilo šta drugo → `InvalidArgumentException`. Ključ se provjerava prije bilo kog poziva.
-  - **`terrain36`:** prvo `PvgisClient::horizon($lat, $lng)`. `SourceUnavailable` prolazi dalje i tada nema poziva prema eMapi.
+  - **`terrain36`:** prvo `PvgisClient::horizon($lat, $lng)`. `SourceUnavailable` prolazi dalje i tada se baza o susjedima ne čita.
   - **`buildings36` je `null`** kad je `roofHeightM <= 0`, kad je `neighbor_radius` `null` ili kad `hasBuildingData` vrati `false`.
   - **Inače `buildings36` ima 36 vrijednosti:**
     - za sektor `i = directionDeg / 10` uzima se maksimum `rad2deg(atan((h − roofHeightM) / distanceM))` po susjedima koji imaju visinu u `heights`;
     - donja granica je 0;
     - zaokruženo na 1 decimalu.
   - **`combined36`** = `Horizon::combine(terrain36, buildings36)`, a **`hash`** = `Horizon::hash(combined36)`.
-  - [ZIU-1] **`sourceKeys`:** sortirani jedinstveni ključevi. `pvgis` je uvijek tu. Kad je `buildings36 !== null`, dodaju se i `overture`, `param:neighbor_radius` i `sources` iz `NeighborHeights`.
+  - **`sourceKeys`:** sortirani jedinstveni ključevi. `pvgis` je uvijek tu. Kad je `buildings36 !== null`, dodaju se i `overture`, `param:neighbor_radius` i `sources` iz `NeighborHeights`.
 
 - [ ] **Step 1: Napiši test koji pada**
 
@@ -600,11 +570,11 @@ beforeEach(function () {
     config(['voltis.import_bbox' => '19.18,42.38,19.32,42.52']);
     $this->terrain = RoofFixtures::terrain36();
     $this->mock(PvgisClient::class, fn (MockInterface $m) => $m->shouldReceive('horizon')->andReturn($this->terrain));
+    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldNotReceive('buildingAt'));   // odluka 4: bez eMape
 });
 
 it('combines the PVGIS terrain with a taller neighbour', function () {
     RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 90, 60, 4), height: 32.0);
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->once()->andReturnNull());
 
     $result = app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, null);
 
@@ -614,31 +584,30 @@ it('combines the PVGIS terrain with a taller neighbour', function () {
         ->and($result->combined36[0])->toBe(3.8)
         ->and($result->combined36[8])->toBe(5.3)
         ->and($result->hash)->toBe(Horizon::hash($result->combined36))
-        ->and($result->sourceKeys)->toBe(['overture', 'param:neighbor_radius', 'pvgis']);   // [ZIU-1]
+        ->and($result->sourceKeys)->toBe(['overture', 'param:neighbor_radius', 'pvgis']);
 });
 
-it('lets the eMapa height override Overture', function () {
+it('lets a stored eMapa height override Overture', function () {
     RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 90, 60, 4), height: 32.0);
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->once()
-        ->andReturn(RoofFixtures::emapaBuilding(900002, 40.0, RoofFixtures::squareAt(42.44, 19.26, 90, 60, 6))));
+    RoofFixtures::insertEmapa(900002, RoofFixtures::squareAt(42.44, 19.26, 90, 60, 6), 40.0);
 
     $result = app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, null);
 
     expect($result->buildings36)->toBe(RoofFixtures::buildingsHorizon([9 => 25.8]))      // atan(28 / 58)
-        ->and($result->sourceKeys)->toContain('emapa');                      // [ZIU-1]
+        ->and($result->sourceKeys)->toBe(['emapa', 'overture', 'param:neighbor_radius', 'pvgis']);
 });
 
 it('uses floors when the height is missing', function () {
     RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 90, 60, 4), numFloors: 7);
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->andReturnNull());
 
-    expect(app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, null)->buildings36)
-        ->toBe(RoofFixtures::buildingsHorizon([9 => 8.8]));                                  // atan(9 / 58)
+    $result = app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, null);
+
+    expect($result->buildings36)->toBe(RoofFixtures::buildingsHorizon([9 => 8.8]))       // atan(9 / 58)
+        ->and($result->sourceKeys)->toContain('param:floor_height');
 });
 
 it('never returns negative angles for lower neighbours', function () {
     RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 90, 60, 4), height: 8.0);
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldReceive('buildingAt')->andReturnNull());
 
     $result = app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, null);
 
@@ -649,7 +618,6 @@ it('never returns negative angles for lower neighbours', function () {
 it('excludes the roof building by key', function (Closure $key) {
     $tower = RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 90, 60, 4), height: 32.0);
     RoofFixtures::insertEmapa(900001, RoofFixtures::squareAt(42.44, 19.26, 90, 60, 6), 40.0);
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldNotReceive('buildingAt'));
 
     expect(app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, $key($tower))->buildings36)
         ->toBe(RoofFixtures::buildingsHorizon([]));
@@ -660,13 +628,12 @@ it('excludes the roof building by key', function (Closure $key) {
 
 it('does not invent neighbours where no building data exists', function (float $lat, float $lng, float $roofHeight) {
     RoofFixtures::insertOverture(RoofFixtures::squareAt(42.44, 19.26, 90, 60, 4), height: 32.0);
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldNotReceive('buildingAt'));
 
     $result = app(CombinedHorizonBuilder::class)->build($lat, $lng, $roofHeight, null);
 
     expect($result->buildings36)->toBeNull()
         ->and($result->combined36)->toBe($this->terrain)
-        ->and($result->sourceKeys)->toBe(['pvgis']);                             // [ZIU-1]
+        ->and($result->sourceKeys)->toBe(['pvgis']);
 })->with([
     'Kolašin, outside the import box' => [42.82291, 19.52117, 12.0],
     'unknown roof height' => [42.44, 19.26, 0.0],
@@ -676,9 +643,8 @@ it('rejects a malformed building key', function () {
     app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, 'roof-1');
 })->throws(InvalidArgumentException::class);
 
-it('passes PVGIS outages through without touching eMapa', function () {
+it('passes PVGIS outages through', function () {
     $this->mock(PvgisClient::class, fn (MockInterface $m) => $m->shouldReceive('horizon')->andThrow(new SourceUnavailable('pvgis', 'timeout')));
-    $this->mock(EmapaClient::class, fn (MockInterface $m) => $m->shouldNotReceive('buildingAt'));
 
     app(CombinedHorizonBuilder::class)->build(42.44, 19.26, 12.0, null);
 })->throws(SourceUnavailable::class);
@@ -689,7 +655,7 @@ it('passes PVGIS outages through without touching eMapa', function () {
 Run: `php artisan test --compact tests/Feature/Roof/CombinedHorizonBuilderTest.php`
 Expected: FAIL (`NotImplemented`).
 
-- [ ] **Step 3: Dodaj `RoofFixtures::buildingsHorizon`, pa implementiraj `CombinedHorizonBuilder::build`** po Interfaces. [ZIU-1]: popuni i `sourceKeys`.
+- [ ] **Step 3: Dodaj `RoofFixtures::buildingsHorizon`, pa implementiraj `CombinedHorizonBuilder::build`** po Interfaces, uključujući `sourceKeys`.
 
 - [ ] **Step 4: Pokreni — očekuje se PASS**
 
@@ -707,30 +673,37 @@ git commit -m "feat(roof): combined terrain and neighbour horizon"
 
 ### Task 7: Završna provjera i predaja
 
-**Files:** – (provjera; `->skip` samo ako postoji)
+**Files:**
+- Modify: `tests/Feature/Foundation/ContainerTest.php` (samo brisanje redova `// tok: roof-geometry`)
+- Modify: testovi sa `->skip('tok: roof-geometry')`, ako postoje
 
-- [ ] **Step 1: Skini ugovorne skip-ove toka**
+- [ ] **Step 1: Skini ugovorne skip-ove i redove toka**
 
 Run: `grep -rn "tok: roof-geometry" tests/`
-Expected: obično ništa, jer tok nema API rutu. Ako nešto postoji, ukloni samo `->skip('tok: roof-geometry')` sa tih testova.
+Expected: dva reda u `tests/Feature/Foundation/ContainerTest.php` (dataset `NotImplemented` za `RoofGeometry` i `HorizonBuilder`), a drugdje obično ništa, jer tok nema API rutu. Obriši ta dva reda iz dataset-a i ništa drugo u fajlu. Ako negdje postoji `->skip('tok: roof-geometry')`, ukloni samo taj poziv.
 
 - [ ] **Step 2: Cijeli test paket**
 
 Run: `php artisan test --compact`
-Expected: sve PASS ili SKIPPED (`tok: …` drugih tokova). Može se desiti da su jedini padovi provjere `NotImplemented` za `RoofGeometry` i `HorizonBuilder` u `tests/Feature/Foundation/ContainerTest.php` (Zahtjev za izmjenu ugovora, tačka 3). Tada fajl ne diraj, nego to navedi u poruci iz Step 5.
+Expected: sve PASS ili SKIPPED (`tok: …` drugih tokova), uključujući `ContainerTest` (vezivanje `RoofGeometry` → `PostgisRoofGeometry` i `HorizonBuilder` → `CombinedHorizonBuilder`).
 
 - [ ] **Step 3: Stil i statička analiza**
 
 Run: `vendor/bin/pint --dirty --format agent && vendor/bin/phpstan analyse`
 Expected: pint bez preostalih izmjena, phpstan `[OK] No errors`.
 
-- [ ] **Step 4: Vlasništvo nad fajlovima**
+- [ ] **Step 4: Vlasništvo nad fajlovima i commit**
 
 Run: `git diff --name-only main...HEAD`
-Expected: samo putanje pod `app/Services/Roof/` i `tests/Feature/Roof/` (plus test fajl iz Step 1, ako je postojao). Ako je pint nešto izmijenio: `git commit -am "style(roof): pint"`.
+Expected: samo putanje pod `app/Services/Roof/` i `tests/Feature/Roof/`, plus `tests/Feature/Foundation/ContainerTest.php` (i test iz Step 1, ako je imao `skip`).
+
+```bash
+git add tests/Feature/Foundation/ContainerTest.php app/Services/Roof tests/Feature/Roof
+git commit -m "test(roof): drop roof-geometry placeholder checks"
+```
 
 - [ ] **Step 5: Javi orkestratoru**
 
 ```bash
-hc send t151 "tok roof-geometry: gotovo, stream/roof-geometry, RoofGeometry (UTM 34N, geodetski azimut; 2090/144 → sljeme 145,0°, aspect 55) + HorizonBuilder (PVGIS teren + susjedi Overture/eMapa u neighbor_radius, eMapa prekidač poslije prvog null); <N> testova; <ContainerTest: ok | čeka zahtjev 3>"
+hc send t151 "tok roof-geometry: gotovo, stream/roof-geometry, RoofGeometry (UTM 34N, geodetski azimut; 2090/144 → sljeme 145,0°, aspect 55) + HorizonBuilder (PVGIS teren + susjedi iz baze: Overture i keširani buildings_emapa u neighbor_radius, bez eMapa poziva; sourceKeys); <N> testova"
 ```
