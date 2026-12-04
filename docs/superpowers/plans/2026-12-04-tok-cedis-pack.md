@@ -60,6 +60,10 @@ Uz to: oblik `pack.json` je ZIU-3 iz plana `pvgis-assess` (potvrdio orkestrator)
 - **PDF ne nosi CEDIS logo** (slika se ne kopira); lijeva ćelija zaglavlja je tekst `CEDIS`. Očigledne greške originala se ne prepisuju: „Prezime, ime oca i korisnika" → `Prezime, ime oca i ime`, „(potpis ovlašćenog i)" → `(potpis ovlašćenog lica)`, „Puni Adresa objekta koji se priključuje naziv i sjedište…" → `Puni naziv i sjedište…`, „Strana 1 od 1" → stvarni broj strana.
 - **Font:** IBM Plex Sans Regular i SemiBold TTF (OFL 1.1) u `features/pack/fonts/`, učitava se lijeno (Vite `?url`) tek pri pravljenju PDF-a. Provjereno 4.12.2026: ima č ć đ š ž Č Ć Đ Š Ž φ „ “ ” – · ≤ °; nema □ ☐ ☒, pa se kućice crtaju.
 
+## Dopuna orkestratora (4.12.)
+
+- Broj brojila iz razgovora sa asistentom je u `useChatStore.context.meterNumber` (string, `''` = preskočeno); koristi ga kao početnu vrijednost polja „Broj brojila".
+
 ## Global Constraints
 
 - Tok mijenja samo `resources/js/pages/pack/`, `resources/js/features/pack/`, `app/Http/Controllers/Api/Packs/`, `routes/api/packs.php`, `tests/Feature/Packs/`, `app/Http/Requests/Packs/`, `app/Services/Packs/`. Izuzetak (README pravilo 6): skidanje `->skip('tok: cedis-pack')` u `tests/Feature/Contract/`. `resources/js/{types,fixtures,stores,lib,components,layouts}/`, `app.tsx`, `app.css`, `vite.config.ts`, `package.json`, modeli, migracije, seed-ovi i `routes/web/` se samo čitaju; potrebna izmjena → `hc send t151`.
