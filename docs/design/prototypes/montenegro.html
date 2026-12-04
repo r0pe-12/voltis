@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="sr-Latn-ME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voltis · prototip: Crna Gora (landing 7)</title>
+<!--
+  PROTOTIP ZA DIZAJN (nije kod aplikacije). Pokretanje: iz docs/design/  →  python3 -m http.server 8765
+  http://localhost:8765/prototypes/montenegro.html?progress=1&ui=0
+  Stvarni podaci:
+    teren      AWS Terrain Tiles (terrarium, z = 9; za Evropu EU-DEM) – 25 pločica, visine × 3
+    granica    ../data/montenegro-border.geojson (OpenStreetMap, administrativna granica)
+    naselja    ../data/settlements.geojson (OpenStreetMap place = city | town | village; veličina svjetla po broju stanovnika)
+  Na sajtu se visinska mapa pravi jednom u build-u (ne povlači se 25 pločica u pregledaču).
+-->
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; background: linear-gradient(#070C17, #0A1220 60%, #111B2E); font-family: "IBM Plex Sans", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #labels, #attr { z-index: 2; }
+  #labels { position: fixed; inset: 0; pointer-events: none; }
+  .lbl { position: absolute; transform: translate(-50%, -150%); color: #fff; font: 500 12px/1 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .02em; text-shadow: 0 1px 6px #0A1220, 0 0 2px #0A1220; white-space: nowrap; pointer-events: none; }
+  #attr { position: fixed; left: 0; bottom: 0; font: 11px/1.4 "IBM Plex Sans", sans-serif; color: #B5BDCB; background: rgb(10 18 32 / .7); padding: 3px 8px; border-radius: 0 6px 0 0; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<div id="labels"></div>
+<div id="attr">© OpenStreetMap contributors · Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus)</div>
+<script type="module">
+import * as THREE from "three";
+const Q = new URLSearchParams(location.search);
+const PROG = Q.has("progress") ? Number(Q.get("progress")) : 1;
+const Z = 9, X0 = 281, X1 = 285, Y0 = 186, Y1 = 190, TS = 256, NX = X1 - X0 + 1, NY = Y1 - Y0 + 1, PXW = NX * TS, PXH = NY * TS;
+const WORLD = 100, EXAG = 3, M_PER_UNIT = (40075016.686 * Math.cos((42.75 * Math.PI) / 180)) / Math.pow(2, Z) / TS * PXW / WORLD;
+const px = (lon, lat) => { const n = Math.pow(2, Z) * TS, x = ((lon + 180) / 360) * n - X0 * TS, s = Math.sin((lat * Math.PI) / 180), y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n - Y0 * TS; return [x, y]; };
+const world = (lon, lat) => { const [x, y] = px(lon, lat); return [((x - PXW / 2) / PXW) * WORLD, ((y - PXH / 2) / PXW) * WORLD, x, y]; };
+
+const img = (x, y) => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res([i, x, y]); i.onerror = rej; i.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${x}/${y}.png`; });
+
+(async () => {
+  const jobs = []; for (let x = X0; x <= X1; x++) for (let y = Y0; y <= Y1; y++) jobs.push(img(x, y));
+  const [tiles, border, places] = await Promise.all([Promise.all(jobs), fetch("../data/montenegro-border.geojson").then((r) => r.json()), fetch("../data/settlements.geojson").then((r) => r.json())]);
+  const cv = document.createElement("canvas"); cv.width = PXW; cv.height = PXH; const cx = cv.getContext("2d", { willReadFrequently: true });
+  for (const [i, x, y] of tiles) cx.drawImage(i, (x - X0) * TS, (y - Y0) * TS);
+  const data = cx.getImageData(0, 0, PXW, PXH).data;
+  const H = (x, y) => { x = Math.max(0, Math.min(PXW - 1, Math.round(x))); y = Math.max(0, Math.min(PXH - 1, Math.round(y))); const k = (y * PXW + x) * 4; return data[k] * 256 + data[k + 1] + data[k + 2] / 256 - 32768; };
+
+  const g = border.features[0].geometry, rings = (g.type === "MultiPolygon" ? g.coordinates.map((p) => p[0]) : [g.coordinates[0]]).map((r) => r.map(([lo, la]) => px(lo, la)));
+  const inside = (x, y) => { let c = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog("#0A1220", 120, 260);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
+
+  // --- teren: stvarne visine, ravno sjenčenje
+  const SEG = 300, geo = new THREE.PlaneGeometry(WORLD, (WORLD * PXH) / PXW, SEG, SEG); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3), c = new THREE.Color();
+  const SEA = new THREE.Color("#0E1A30"), IN_LO = new THREE.Color("#3A4A6B"), IN_HI = new THREE.Color("#C5CFDD"), OUT_LO = new THREE.Color("#141E33"), OUT_HI = new THREE.Color("#26334D");
+  for (let i = 0; i < pos.count; i++) {
+    const X = (pos.getX(i) / WORLD + 0.5) * PXW, Y = (pos.getZ(i) / WORLD) * PXW + PXH / 2, h = H(X, Y);
+    pos.setY(i, (Math.max(0, h) / M_PER_UNIT) * EXAG);
+    if (h <= 0.5) c.copy(SEA); else if (inside(X, Y)) c.copy(IN_LO).lerp(IN_HI, Math.min(1, h / 2300)); else c.copy(OUT_LO).lerp(OUT_HI, Math.min(1, h / 2300));
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3)); geo.computeVertexNormals();
+  scene.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 })));
+  scene.add(new THREE.HemisphereLight("#8FA3C0", "#0A1220", 0.9));
+  const sun = new THREE.DirectionalLight("#FFE3A3", 3.0); sun.position.set(-60, 55, 40); scene.add(sun);
+
+  // --- granica (samo kopneni dio; more određuje teren)
+  const yAt = (lon, lat) => { const [wx, wz, X, Y] = world(lon, lat); return [wx, (Math.max(0, H(X, Y)) / M_PER_UNIT) * EXAG, wz, H(X, Y)]; };
+  const ring = g.type === "MultiPolygon" ? g.coordinates[0][0] : g.coordinates[0];
+  const bmat = new THREE.MeshBasicMaterial({ color: "#FFBE3D", fog: false }); let run = [];
+  const flush = () => { if (run.length > 1) scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run, false, "catmullrom", 0.1), run.length * 4, 0.1, 5), bmat)); run = []; };
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    for (let k = 0; k < 4; k++) { const lo = a[0] + ((b[0] - a[0]) * k) / 4, la = a[1] + ((b[1] - a[1]) * k) / 4, [x, y, z, h] = yAt(lo, la); if (h > 1) run.push(new THREE.Vector3(x, y + 0.22, z)); else flush(); }
+  }
+  flush();
+
+  // --- naselja: svjetla, veličina po broju stanovnika (OSM population; bez podatka = najmanja)
+  const N = places.features.length, P = new Float32Array(N * 3), S = new Float32Array(N), labels = [];
+  places.features.forEach((f, i) => { const [x, y, z] = yAt(...f.geometry.coordinates), pop = f.properties.population; P.set([x, y + 0.25, z], i * 3);
+    S[i] = pop ? Math.min(9, 0.9 + Math.sqrt(pop) / 48) : f.properties.place === "village" ? 0.7 : 1.2;
+    if (f.properties.place === "city") labels.push({ name: f.properties.name, v: new THREE.Vector3(x, y + 0.6, z) }); });
+  const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(P, 3)); pg.setAttribute("size", new THREE.BufferAttribute(S, 1));
+  const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { scale: { value: 1 } },
+    vertexShader: "attribute float size; uniform float scale; varying float vS; void main(){ vS = size; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * scale * 60.0 / -mv.z; gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "varying float vS; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float core = smoothstep(0.42, 0.0, d); float glow = smoothstep(1.0, 0.0, d) * 0.45; vec3 col = mix(vec3(0.96,0.64,0.0), vec3(1.0,0.89,0.64), core); gl_FragColor = vec4(col, core + glow); }" });
+  scene.add(new THREE.Points(pg, pm));
+
+  const lab = document.getElementById("labels");
+  function frame() {
+    const w = innerWidth, h = innerHeight, t = Math.min(1, Math.max(0, PROG)), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 44 : 30; camera.updateProjectionMatrix();
+    // uzlet: od niskog pogleda nad Podgoricom do cijele zemlje (MOTION.md §2.4)
+    const pod = yAt(19.2636, 42.4411), far = w < h ? [4, 118, 84] : [4, 82, 74];
+    camera.position.set(pod[0] + (far[0] - pod[0]) * e, 9 + (far[1] - 9) * e, pod[2] + 16 + (far[2] - pod[2] - 16) * e);
+    camera.lookAt(pod[0] * (1 - e) + 2 * e, 0, pod[2] * (1 - e) + (w < h ? 2 : 6) * e);
+    pm.uniforms.scale.value = renderer.getPixelRatio() * (h / 900) * (0.6 + 0.4 * e) * 6;
+    renderer.render(scene, camera);
+    lab.innerHTML = e > 0.6 ? labels.map((l) => { const p = l.v.clone().project(camera); return `<span class="lbl" style="left:${((p.x + 1) / 2) * w}px;top:${((1 - p.y) / 2) * h}px;opacity:${(e - 0.6) / 0.4}">${l.name}</span>`; }).join("") : "";
+    window.__ready = true; document.title = "ready · " + N + " naselja";
+  }
+  addEventListener("resize", frame); frame();
+})();
+</script>
+</body>
+</html>

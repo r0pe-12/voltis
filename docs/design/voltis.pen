@@ -7675,29 +7675,53 @@
                   "id": "n04nX",
                   "name": "Logo",
                   "reusable": true,
-                  "gap": 9,
+                  "gap": 8,
                   "alignItems": "center",
                   "children": [
                     {
                       "type": "frame",
-                      "id": "Dm6OI",
+                      "id": "u7BhKs",
                       "name": "Znak",
-                      "width": 30,
-                      "height": 30,
-                      "fill": "$color-ink-950",
-                      "cornerRadius": 9,
-                      "justifyContent": "center",
-                      "alignItems": "center",
+                      "width": 32,
+                      "height": 32,
+                      "layout": "none",
                       "children": [
                         {
-                          "type": "icon",
-                          "id": "VyN6N",
-                          "name": "icon sun",
-                          "width": 18,
-                          "height": 18,
-                          "icon": "sun",
-                          "library": "lucide",
-                          "fill": "$color-sun-500"
+                          "type": "path",
+                          "id": "BVt52",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sunce",
+                          "geometry": "M7.09 17.77a9.5 9.5 0 1 1 17.82 0l-8.91-7.42z",
+                          "viewBox": [
+                            0,
+                            0,
+                            32,
+                            32
+                          ],
+                          "fill": "$color-sun-500",
+                          "width": 32,
+                          "height": 32
+                        },
+                        {
+                          "type": "path",
+                          "id": "UHd1S",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Krov",
+                          "geometry": "M4 24l12-10 12 10",
+                          "viewBox": [
+                            0,
+                            0,
+                            32,
+                            32
+                          ],
+                          "width": 32,
+                          "height": 32,
+                          "stroke": "$color-ink-950",
+                          "strokeWidth": 3.4,
+                          "strokeLinejoin": "round",
+                          "strokeLinecap": "round"
                         }
                       ]
                     },
@@ -7727,29 +7751,53 @@
                       "id": "Sd16A",
                       "name": "Logo/Svijetli",
                       "reusable": true,
-                      "gap": 9,
+                      "gap": 8,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "frame",
-                          "id": "rjXJU",
+                          "id": "NhNoa",
                           "name": "Znak",
-                          "width": 30,
-                          "height": 30,
-                          "fill": "$color-primary",
-                          "cornerRadius": 9,
-                          "justifyContent": "center",
-                          "alignItems": "center",
+                          "width": 32,
+                          "height": 32,
+                          "layout": "none",
                           "children": [
                             {
-                              "type": "icon",
-                              "id": "bgDTl",
-                              "name": "icon sun",
-                              "width": 18,
-                              "height": 18,
-                              "icon": "sun",
-                              "library": "lucide",
-                              "fill": "$color-ink-950"
+                              "type": "path",
+                              "id": "U8gDx",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Sunce",
+                              "geometry": "M7.09 17.77a9.5 9.5 0 1 1 17.82 0l-8.91-7.42z",
+                              "viewBox": [
+                                0,
+                                0,
+                                32,
+                                32
+                              ],
+                              "fill": "$color-sun-500",
+                              "width": 32,
+                              "height": 32
+                            },
+                            {
+                              "type": "path",
+                              "id": "rxdI4",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Krov",
+                              "geometry": "M4 24l12-10 12 10",
+                              "viewBox": [
+                                0,
+                                0,
+                                32,
+                                32
+                              ],
+                              "width": 32,
+                              "height": 32,
+                              "stroke": "#FFFFFF",
+                              "strokeWidth": 3.4,
+                              "strokeLinejoin": "round",
+                              "strokeLinecap": "round"
                             }
                           ]
                         },
@@ -7770,44 +7818,125 @@
                 },
                 {
                   "type": "frame",
-                  "id": "SwNI1",
-                  "name": "Logo znak (generisan, prijedlog)",
-                  "clip": true,
+                  "id": "OZ8Op",
+                  "name": "Logo/Znak",
+                  "reusable": true,
                   "width": 64,
                   "height": 64,
                   "layout": "none",
                   "children": [
                     {
                       "type": "path",
-                      "id": "Nqidv",
+                      "id": "lXGC7",
                       "x": 0,
-                      "y": 14.5455,
-                      "geometry": "M0 0l64 0 0 34.90909-64 0 0-34.90909z",
-                      "fill": "#ffffff",
+                      "y": 0,
+                      "name": "Sunce",
+                      "geometry": "M7.09 17.77a9.5 9.5 0 1 1 17.82 0l-8.91-7.42z",
+                      "viewBox": [
+                        0,
+                        0,
+                        32,
+                        32
+                      ],
+                      "fill": "$color-sun-500",
                       "width": 64,
-                      "height": 34.9091
+                      "height": 64
                     },
                     {
                       "type": "path",
-                      "id": "Y2qSU",
-                      "x": 25.5598,
-                      "y": 24.5799,
-                      "geometry": "M6.15271 0.0108c0.67594-0.05413 1.65375 0.10238 2.29531 0.30949 1.62531 0.52917 2.97375 1.6822 3.74875 3.20555 0.82594 1.61941 0.8725 3.27836 0.32031 4.98446-1.7075-1.18825-3.4825-2.32813-5.21093-3.48766-0.16375-0.10995-0.40625-0.16736-0.59969-0.20657-0.27719-0.02972-0.71969-0.02069-0.95875 0.10516-0.5435 0.28587-1.13338 0.72678-1.64656 1.07168l-3.73247 2.50964c-0.20166-0.57539-0.30819-1.04327-0.35278-1.65669-0.11856-1.67426 0.42962-3.32752 1.525-4.59922 1.22016-1.40805 2.77069-2.10711 4.61181-2.23584z",
-                      "fill": "#f4a504",
-                      "width": 12.8829,
-                      "height": 8.5103
-                    },
-                    {
-                      "type": "path",
-                      "id": "Ppso9",
-                      "x": 20.1248,
-                      "y": 30.2447,
-                      "geometry": "M11.82833 0c0.33062 0.02635 0.43781 0.04835 0.72532 0.23502 0.74844 0.48645 1.48469 1.00055 2.225 1.49944l4.495 3.02455 2.86875 1.92344c0.66781 0.45107 2.12719 1.11484 1.46375 2.11905-0.13937 0.21167-0.3575 0.35868-0.60625 0.40822-0.13594 0.0271-0.3525 0.02613-0.47469-0.04063-0.42532-0.23195-0.84125-0.5346-1.24344-0.80772l-2.08437-1.40477-7.29532-4.91131c-0.10562 0.01228-1.17978 0.75991-1.37243 0.88923l-6.15388 4.1384c-0.967 0.65018-1.92725 1.31304-2.90034 1.95238-0.24019 0.1286-0.4485 0.27533-0.72366 0.19673-0.44597-0.12736-0.68309-0.36412-0.74372-0.83819-0.03237-0.24167 0.03369-0.48623 0.18338-0.67868 0.19859-0.25552 2.28112-1.60207 2.66128-1.8564l4.44978-2.99202 2.53706-1.70921c0.46578-0.31493 0.93606-0.6394 1.40972-0.94254 0.21969-0.14061 0.32219-0.17408 0.57907-0.20499z",
-                      "fill": "#0b1727",
-                      "width": 23.7751,
-                      "height": 9.2441
+                      "id": "UKwOO",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Krov",
+                      "geometry": "M4 24l12-10 12 10",
+                      "viewBox": [
+                        0,
+                        0,
+                        32,
+                        32
+                      ],
+                      "width": 64,
+                      "height": 64,
+                      "stroke": "$color-ink-950",
+                      "strokeWidth": 6.8,
+                      "strokeLinejoin": "round",
+                      "strokeLinecap": "round"
                     }
                   ]
+                },
+                {
+                  "type": "frame",
+                  "id": "h3DcsX",
+                  "name": "Logo/Ikona aplikacije",
+                  "reusable": true,
+                  "width": 64,
+                  "height": 64,
+                  "fill": "$color-ink-950",
+                  "cornerRadius": 14,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "TY751",
+                      "name": "Znak",
+                      "width": 48,
+                      "height": 48,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "CFoFr",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sunce",
+                          "geometry": "M7.09 17.77a9.5 9.5 0 1 1 17.82 0l-8.91-7.42z",
+                          "viewBox": [
+                            0,
+                            0,
+                            32,
+                            32
+                          ],
+                          "fill": "$color-sun-500",
+                          "width": 48,
+                          "height": 48
+                        },
+                        {
+                          "type": "path",
+                          "id": "EOyaQ",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Krov",
+                          "geometry": "M4 24l12-10 12 10",
+                          "viewBox": [
+                            0,
+                            0,
+                            32,
+                            32
+                          ],
+                          "width": 48,
+                          "height": 48,
+                          "stroke": "#FFFFFF",
+                          "strokeWidth": 5.1,
+                          "strokeLinejoin": "round",
+                          "strokeLinecap": "round"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "RfaZ3",
+                  "name": "Opis logoa",
+                  "fill": "$color-muted-foreground",
+                  "textGrowth": "fixed-width",
+                  "width": 320,
+                  "content": "Znak: sunce izlazi iza sljemena krova. Wordmark: Bricolage Grotesque 700. SVG fajlovi: docs/design/logo/",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font-sans",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
                 }
               ]
             },
@@ -10769,13 +10898,13 @@
           "id": "Tmslk",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 1440,
           "height": 900,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-3.png",
+            "url": "prototypes/shots/landing-1-1440.jpg",
             "mode": "cover"
           }
         },
@@ -11242,22 +11371,14 @@
           "id": "ntwAW",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 1440,
           "height": 900,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated.png",
-            "mode": "cover",
-            "transform": [
-              1.25,
-              0,
-              0,
-              1.25,
-              -0.25,
-              -0.0875
-            ]
+            "url": "prototypes/shots/landing-2-1440.jpg",
+            "mode": "cover"
           }
         },
         {
@@ -11765,13 +11886,13 @@
           "id": "bQjYY",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 1440,
           "height": 900,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-5.png",
+            "url": "prototypes/shots/landing-3-1440.jpg",
             "mode": "cover"
           }
         },
@@ -12538,22 +12659,14 @@
           "id": "Y1vNuv",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 1440,
           "height": 900,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-6.png",
-            "mode": "cover",
-            "transform": [
-              1.4286,
-              0,
-              0,
-              1.4286,
-              -0.4286,
-              -0.2143
-            ]
+            "url": "prototypes/shots/landing-4-1440.jpg",
+            "mode": "cover"
           }
         },
         {
@@ -13145,13 +13258,13 @@
           "id": "U7bMWZ",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 1440,
           "height": 900,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-2.png",
+            "url": "prototypes/shots/landing-5-1440.jpg",
             "mode": "cover"
           }
         },
@@ -13757,13 +13870,13 @@
           "id": "r7bkT",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 1440,
           "height": 900,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-1.png",
+            "url": "prototypes/shots/landing-6-1440.jpg",
             "mode": "cover"
           }
         },
@@ -14434,13 +14547,13 @@
           "id": "I3q2E",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa montenegro.html)",
           "width": 1440,
           "height": 900,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-4.png",
+            "url": "prototypes/shots/montenegro-1440.jpg",
             "mode": "cover"
           }
         },
@@ -14735,29 +14848,21 @@
           "id": "afTk8",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 390,
-          "height": 520,
+          "height": 844,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-3.png",
-            "mode": "cover",
-            "transform": [
-              1.961,
-              0,
-              0,
-              1,
-              -0.912,
-              0
-            ]
+            "url": "prototypes/shots/landing-1-390.jpg",
+            "mode": "cover"
           }
         },
         {
           "type": "rectangle",
           "id": "OrbCh",
           "x": 0,
-          "y": 300,
+          "y": 230,
           "name": "Preliv dolje",
           "fill": {
             "type": "gradient",
@@ -14773,13 +14878,17 @@
                 "position": 0
               },
               {
+                "color": "#0A1220F2",
+                "position": 0.55
+              },
+              {
                 "color": "#0A122000",
                 "position": 1
               }
             ]
           },
           "width": 390,
-          "height": 220
+          "height": 614
         },
         {
           "type": "rectangle",
@@ -14975,29 +15084,21 @@
           "id": "Ur9Wl",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 390,
-          "height": 470,
+          "height": 844,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated.png",
-            "mode": "cover",
-            "transform": [
-              2.1,
-              0,
-              0,
-              1.07,
-              -1.03,
-              -0.07
-            ]
+            "url": "prototypes/shots/landing-2-390.jpg",
+            "mode": "cover"
           }
         },
         {
           "type": "rectangle",
           "id": "dAhTB",
           "x": 0,
-          "y": 250,
+          "y": 230,
           "name": "Preliv dolje",
           "fill": {
             "type": "gradient",
@@ -15013,13 +15114,17 @@
                 "position": 0
               },
               {
+                "color": "#0A1220F2",
+                "position": 0.55
+              },
+              {
                 "color": "#0A122000",
                 "position": 1
               }
             ]
           },
           "width": 390,
-          "height": 220
+          "height": 614
         },
         {
           "type": "rectangle",
@@ -15305,29 +15410,21 @@
           "id": "PoSnN",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 390,
-          "height": 330,
+          "height": 844,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-5.png",
-            "mode": "cover",
-            "transform": [
-              1.961,
-              0,
-              0,
-              1,
-              -0.9217,
-              0
-            ]
+            "url": "prototypes/shots/landing-3-390.jpg",
+            "mode": "cover"
           }
         },
         {
           "type": "rectangle",
           "id": "Z9E5fl",
           "x": 0,
-          "y": 110,
+          "y": 230,
           "name": "Preliv dolje",
           "fill": {
             "type": "gradient",
@@ -15343,13 +15440,17 @@
                 "position": 0
               },
               {
+                "color": "#0A1220F2",
+                "position": 0.55
+              },
+              {
                 "color": "#0A122000",
                 "position": 1
               }
             ]
           },
           "width": 390,
-          "height": 220
+          "height": 614
         },
         {
           "type": "rectangle",
@@ -15885,29 +15986,21 @@
           "id": "TB0IL",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 390,
-          "height": 500,
+          "height": 844,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-6.png",
-            "mode": "cover",
-            "transform": [
-              1.961,
-              0,
-              0,
-              1,
-              -0.892,
-              0
-            ]
+            "url": "prototypes/shots/landing-4-390.jpg",
+            "mode": "cover"
           }
         },
         {
           "type": "rectangle",
           "id": "NmrWm",
           "x": 0,
-          "y": 280,
+          "y": 230,
           "name": "Preliv dolje",
           "fill": {
             "type": "gradient",
@@ -15923,13 +16016,17 @@
                 "position": 0
               },
               {
+                "color": "#0A1220F2",
+                "position": 0.55
+              },
+              {
                 "color": "#0A122000",
                 "position": 1
               }
             ]
           },
           "width": 390,
-          "height": 220
+          "height": 614
         },
         {
           "type": "rectangle",
@@ -16231,29 +16328,21 @@
           "id": "C7eoKY",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 390,
-          "height": 300,
+          "height": 844,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-2.png",
-            "mode": "cover",
-            "transform": [
-              1.961,
-              0,
-              0,
-              1,
-              -0.882,
-              0
-            ]
+            "url": "prototypes/shots/landing-5-390.jpg",
+            "mode": "cover"
           }
         },
         {
           "type": "rectangle",
           "id": "rS9aY",
           "x": 0,
-          "y": 80,
+          "y": 150,
           "name": "Preliv dolje",
           "fill": {
             "type": "gradient",
@@ -16269,13 +16358,17 @@
                 "position": 0
               },
               {
+                "color": "#0A1220F5",
+                "position": 0.72
+              },
+              {
                 "color": "#0A122000",
                 "position": 1
               }
             ]
           },
           "width": 390,
-          "height": 220
+          "height": 694
         },
         {
           "type": "rectangle",
@@ -16597,29 +16690,21 @@
           "id": "nb4vK",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html)",
           "width": 390,
-          "height": 300,
+          "height": 844,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-1.png",
-            "mode": "cover",
-            "transform": [
-              1.961,
-              0,
-              0,
-              1,
-              -0.882,
-              0
-            ]
+            "url": "prototypes/shots/landing-6-390.jpg",
+            "mode": "cover"
           }
         },
         {
           "type": "rectangle",
           "id": "xtGUG",
           "x": 0,
-          "y": 80,
+          "y": 230,
           "name": "Preliv dolje",
           "fill": {
             "type": "gradient",
@@ -16635,13 +16720,17 @@
                 "position": 0
               },
               {
+                "color": "#0A1220F2",
+                "position": 0.55
+              },
+              {
                 "color": "#0A122000",
                 "position": 1
               }
             ]
           },
           "width": 390,
-          "height": 220
+          "height": 614
         },
         {
           "type": "rectangle",
@@ -17040,23 +17129,15 @@
           "type": "frame",
           "id": "E0kXGE",
           "x": 0,
-          "y": 150,
-          "name": "Scena (koncept kadar)",
+          "y": 0,
+          "name": "Scena (snimak prototipa montenegro.html)",
           "width": 390,
-          "height": 520,
+          "height": 844,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-4.png",
-            "mode": "cover",
-            "transform": [
-              1.25,
-              0,
-              0,
-              1,
-              -0.125,
-              0
-            ]
+            "url": "prototypes/shots/montenegro-390.jpg",
+            "mode": "cover"
           }
         },
         {
@@ -17221,19 +17302,6 @@
           ]
         },
         {
-          "type": "text",
-          "id": "DPaJ8",
-          "x": 20,
-          "y": 808,
-          "name": "07 / 07 · NA MAPU ↓ podnožje",
-          "fill": "#FFFFFF99",
-          "content": "07 / 07 · PRONAĐI SVOJ KROV",
-          "fontFamily": "$font-mono",
-          "fontSize": 11,
-          "fontWeight": "normal",
-          "letterSpacing": 1.2
-        },
-        {
           "id": "nVpn9",
           "type": "ref",
           "ref": "TI0Am",
@@ -17265,18 +17333,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "NiWZl",
+          "type": "frame",
+          "id": "n0GY2R",
           "x": 0,
           "y": 64,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 1440,
           "height": 836,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "browse",
-            "scale": 4.2
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-browse-1440.png",
+            "mode": "cover"
           }
         },
         {
@@ -17294,14 +17362,6 @@
           "name": "Zum i kompas",
           "x": 1372,
           "y": 88
-        },
-        {
-          "id": "riXqn",
-          "type": "ref",
-          "ref": "d6hjR",
-          "name": "Atribucija",
-          "x": 24,
-          "y": 864
         },
         {
           "id": "y3e3ot",
@@ -17398,20 +17458,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "CavWM",
+          "type": "frame",
+          "id": "q4AOQS",
           "x": 0,
           "y": 64,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 1440,
           "height": 836,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "selected",
-            "scale": 6.5,
-            "cx": 0.36,
-            "cy": 0.5
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-selected-1440.png",
+            "mode": "cover"
           }
         },
         {
@@ -17429,14 +17487,6 @@
           "name": "Zum i kompas",
           "x": 1372,
           "y": 88
-        },
-        {
-          "id": "X7gM9",
-          "type": "ref",
-          "ref": "d6hjR",
-          "name": "Atribucija",
-          "x": 24,
-          "y": 864
         },
         {
           "id": "jR72Z",
@@ -17473,8 +17523,8 @@
           "type": "ref",
           "ref": "Kt92i",
           "name": "Ručka azimuta · etiketa",
-          "x": 250,
-          "y": 508,
+          "x": 236,
+          "y": 506,
           "descendants": {
             "HeYkZ": {
               "enabled": false
@@ -18064,20 +18114,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "aiB4E",
+          "type": "frame",
+          "id": "DCEMj",
           "x": 0,
           "y": 64,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 1440,
           "height": 836,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "draw",
-            "scale": 6.5,
-            "cx": 0.5,
-            "cy": 0.5
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-draw-1440.png",
+            "mode": "cover"
           }
         },
         {
@@ -18095,14 +18143,6 @@
           "name": "Zum i kompas",
           "x": 1372,
           "y": 88
-        },
-        {
-          "id": "FQmvN",
-          "type": "ref",
-          "ref": "d6hjR",
-          "name": "Atribucija",
-          "x": 24,
-          "y": 864
         },
         {
           "id": "zLhMG",
@@ -18228,8 +18268,8 @@
         {
           "type": "frame",
           "id": "JdW0A",
-          "x": 690,
-          "y": 596,
+          "x": 600,
+          "y": 520,
           "name": "Očitavanje površine",
           "height": 30,
           "fill": "$color-ink-950",
@@ -18293,20 +18333,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "fxUu8",
+          "type": "frame",
+          "id": "WFMuy",
           "x": 0,
           "y": 64,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 1440,
           "height": 836,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "selected",
-            "scale": 6.5,
-            "cx": 0.36,
-            "cy": 0.5
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-chat-1440.png",
+            "mode": "cover"
           }
         },
         {
@@ -18324,14 +18362,6 @@
           "name": "Zum i kompas",
           "x": 972,
           "y": 88
-        },
-        {
-          "id": "ek4Zy",
-          "type": "ref",
-          "ref": "d6hjR",
-          "name": "Atribucija",
-          "x": 24,
-          "y": 864
         },
         {
           "id": "eswHc",
@@ -18368,8 +18398,8 @@
           "type": "ref",
           "ref": "Kt92i",
           "name": "Ručka azimuta · etiketa",
-          "x": 250,
-          "y": 508,
+          "x": 262,
+          "y": 506,
           "descendants": {
             "HeYkZ": {
               "enabled": false
@@ -18925,8 +18955,8 @@
         {
           "type": "frame",
           "id": "EtO5a",
-          "x": 640,
-          "y": 440,
+          "x": 610,
+          "y": 300,
           "name": "Sinhronizacija chat ↔ mapa",
           "height": 30,
           "fill": "$color-primary",
@@ -19856,20 +19886,16 @@
                           "layout": "vertical",
                           "children": [
                             {
-                              "type": "script",
-                              "id": "m2dEzq",
-                              "name": "3D maketa grada (MapLibre)",
-                              "clip": true,
+                              "type": "frame",
+                              "id": "dmIYs",
+                              "name": "Mapa (snimak prototipa map.html)",
                               "width": 380,
                               "height": 200,
-                              "scriptUri": "scripts/city.js",
-                              "inputs": {
-                                "mode": "selected",
-                                "scale": 5.2,
-                                "cx": 0.5,
-                                "cy": 0.55,
-                                "labels": false,
-                                "fog": false
+                              "fill": {
+                                "type": "image",
+                                "enabled": true,
+                                "url": "prototypes/shots/map-mini-380.png",
+                                "mode": "cover"
                               }
                             },
                             {
@@ -23690,22 +23716,22 @@
             {
               "type": "frame",
               "id": "qUv7C",
-              "name": "Scena",
+              "name": "Scena (snimak prototipa, pogl. 1)",
               "clip": true,
               "width": "fill_container",
               "height": "fill_container",
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "generated-3.png",
+                "url": "prototypes/shots/landing-1-1440.jpg",
                 "mode": "cover",
                 "transform": [
                   1.5,
                   0,
                   0,
                   1.5,
-                  -0.5,
-                  -0.3
+                  -0.42,
+                  -0.2
                 ]
               },
               "layout": "none",
@@ -23999,22 +24025,22 @@
             {
               "type": "frame",
               "id": "XO4MW",
-              "name": "Scena",
+              "name": "Scena (snimak prototipa, pogl. 1)",
               "clip": true,
               "width": "fill_container",
               "height": "fill_container",
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "generated-3.png",
+                "url": "prototypes/shots/landing-1-1440.jpg",
                 "mode": "cover",
                 "transform": [
                   1.5,
                   0,
                   0,
                   1.5,
-                  -0.5,
-                  -0.3
+                  -0.42,
+                  -0.2
                 ]
               },
               "layout": "none",
@@ -24100,21 +24126,21 @@
             {
               "type": "frame",
               "id": "I9ffP",
-              "name": "Scena",
+              "name": "Scena (snimak prototipa, pogl. 1)",
               "width": "fill_container",
               "height": 150,
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "generated-3.png",
+                "url": "prototypes/shots/landing-1-1440.jpg",
                 "mode": "cover",
                 "transform": [
-                  1.4,
+                  1.5,
                   0,
                   0,
-                  1.4,
-                  -0.4,
-                  -0.3
+                  1.5,
+                  -0.42,
+                  -0.26
                 ]
               }
             },
@@ -24311,21 +24337,21 @@
             {
               "type": "frame",
               "id": "p4xVz",
-              "name": "Scena",
+              "name": "Scena (snimak prototipa, pogl. 1)",
               "width": "fill_container",
               "height": 150,
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "generated-3.png",
+                "url": "prototypes/shots/landing-1-1440.jpg",
                 "mode": "cover",
                 "transform": [
-                  1.4,
+                  1.5,
                   0,
                   0,
-                  1.4,
-                  -0.4,
-                  -0.3
+                  1.5,
+                  -0.42,
+                  -0.26
                 ]
               }
             },
@@ -35313,20 +35339,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "Q4Cpvc",
+          "type": "frame",
+          "id": "W1qA1z",
           "x": 0,
           "y": 64,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 1440,
           "height": 836,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "missing",
-            "scale": 6.5,
-            "cx": 0.5,
-            "cy": 0.5
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-missing-1440.png",
+            "mode": "cover"
           }
         },
         {
@@ -35443,14 +35467,6 @@
               ]
             }
           ]
-        },
-        {
-          "id": "WYxxV",
-          "type": "ref",
-          "ref": "d6hjR",
-          "name": "Atribucija",
-          "x": 24,
-          "y": 864
         }
       ]
     },
@@ -36260,20 +36276,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "yxMwD",
+          "type": "frame",
+          "id": "SKdRr",
           "x": 0,
           "y": 56,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 390,
           "height": 724,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "missing",
-            "scale": 5,
-            "cx": 0.5,
-            "cy": 0.36
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-missing-390.png",
+            "mode": "cover"
           }
         },
         {
@@ -36390,20 +36404,6 @@
               ]
             }
           ]
-        },
-        {
-          "id": "i2z2c",
-          "type": "ref",
-          "ref": "d6hjR",
-          "name": "Atribucija",
-          "x": 8,
-          "y": 744,
-          "descendants": {
-            "GzzGt": {
-              "content": "© OpenStreetMap · Overture · OpenFreeMap · Mapzen/AWS",
-              "fontSize": 10
-            }
-          }
         }
       ]
     },
@@ -36420,20 +36420,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "grKlg",
+          "type": "frame",
+          "id": "BPgBU",
           "x": 0,
           "y": 56,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 390,
           "height": 724,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "browse",
-            "labels": false,
-            "scale": 3.6,
-            "cy": 0.5
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-browse-390.png",
+            "mode": "cover"
           }
         },
         {
@@ -36600,20 +36598,6 @@
               "enabled": false
             }
           }
-        },
-        {
-          "id": "gbLLC",
-          "type": "ref",
-          "ref": "d6hjR",
-          "name": "Atribucija",
-          "x": 8,
-          "y": 748,
-          "descendants": {
-            "GzzGt": {
-              "content": "© OpenStreetMap · Overture · OpenFreeMap · Mapzen/AWS",
-              "fontSize": 10
-            }
-          }
         }
       ]
     },
@@ -36630,21 +36614,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "WqcaB",
+          "type": "frame",
+          "id": "RvMOd",
           "x": 0,
           "y": 56,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 390,
           "height": 724,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "selected",
-            "labels": false,
-            "scale": 5.5,
-            "cx": 0.42,
-            "cy": 0.3
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-selected-390.png",
+            "mode": "cover"
           }
         },
         {
@@ -37013,8 +36994,8 @@
           "type": "ref",
           "ref": "Kt92i",
           "name": "Ručka azimuta · etiketa",
-          "x": 28,
-          "y": 298,
+          "x": 16,
+          "y": 206,
           "descendants": {
             "HeYkZ": {
               "enabled": false
@@ -37039,21 +37020,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "AGN58",
+          "type": "frame",
+          "id": "BZOQF",
           "x": 0,
           "y": 56,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 390,
           "height": 724,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "draw",
-            "labels": false,
-            "scale": 5.5,
-            "cx": 0.5,
-            "cy": 0.42
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-draw-390.png",
+            "mode": "cover"
           }
         },
         {
@@ -37211,21 +37189,18 @@
       "layout": "none",
       "children": [
         {
-          "type": "script",
-          "id": "DbMEM",
+          "type": "frame",
+          "id": "kyiXs",
           "x": 0,
           "y": 56,
-          "name": "3D maketa grada (MapLibre)",
-          "clip": true,
+          "name": "Mapa (snimak prototipa map.html)",
           "width": 390,
           "height": 724,
-          "scriptUri": "scripts/city.js",
-          "inputs": {
-            "mode": "selected",
-            "labels": false,
-            "scale": 5,
-            "cx": 0.5,
-            "cy": 0.08
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "prototypes/shots/map-chat-390.png",
+            "mode": "cover"
           }
         },
         {
@@ -37704,13 +37679,13 @@
           "id": "QCnvc",
           "x": 0,
           "y": 0,
-          "name": "Scena (koncept kadar)",
+          "name": "Scena (snimak prototipa landing-scene.html, side=istok)",
           "width": 1440,
           "height": 900,
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "generated-5.png",
+            "url": "prototypes/shots/landing-3-istok-1440.jpg",
             "mode": "cover"
           }
         },
@@ -38458,19 +38433,6 @@
               "fontWeight": "600"
             }
           ]
-        },
-        {
-          "id": "B4mA35",
-          "type": "ref",
-          "ref": "fCbvy",
-          "name": "Napomena dizajna",
-          "x": 96,
-          "y": 782,
-          "descendants": {
-            "da2I7": {
-              "content": "NAPOMENA DIZAJNA · u sceni je kuća okrenuta na istok; koncept kadar je ostao isti"
-            }
-          }
         }
       ]
     },
@@ -39539,6 +39501,135 @@
           "ref": "Eal6y",
           "name": "Podnožje",
           "width": "fill_container"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "xwexl",
+      "x": 3800,
+      "y": 0,
+      "name": "Prototipi · uživo (browser čvorovi)",
+      "width": 2120,
+      "height": 2330,
+      "fill": "$color-card",
+      "layout": "none",
+      "children": [
+        {
+          "type": "text",
+          "id": "ZKv17",
+          "x": 64,
+          "y": 56,
+          "name": "VOLTIS · PROTOTIPI",
+          "fill": "$color-muted-foreground",
+          "content": "VOLTIS · PROTOTIPI",
+          "fontFamily": "$font-mono",
+          "fontSize": 12,
+          "fontWeight": "normal",
+          "letterSpacing": 1
+        },
+        {
+          "type": "text",
+          "id": "kG16R",
+          "x": 64,
+          "y": 80,
+          "name": "Prototipi uživo",
+          "fill": "$color-foreground",
+          "content": "Prototipi uživo",
+          "fontFamily": "$font-display",
+          "fontSize": 56,
+          "fontWeight": "600",
+          "letterSpacing": -1.5
+        },
+        {
+          "type": "text",
+          "id": "EKmdn",
+          "x": 64,
+          "y": 160,
+          "name": "Ovo je ono što sajt stvarno pr",
+          "fill": "$color-ink-600",
+          "textGrowth": "fixed-width",
+          "width": 1100,
+          "content": "Ovo je ono što sajt stvarno prikazuje: three.js scena od osnovnih oblika, MapLibre mapa sa OSM zgradama i Crna Gora sa stvarnim terenom. Čvorovi rade dok je pokrenut lokalni server: iz docs/design/ → python3 -m http.server 8765. Ekrani ispod koriste snimke iz ovih prototipa (docs/design/prototypes/shots/).",
+          "lineHeight": 1.5,
+          "fontFamily": "$font-sans",
+          "fontSize": 16,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "wNAeV",
+          "x": 64,
+          "y": 270,
+          "name": "landing-scene.html · poglavlja",
+          "fill": "$color-muted-foreground",
+          "content": "landing-scene.html · poglavlja 1–6 (klizač = skrol; u pogl. 3 prevuci kuću ili izaberi stranu)",
+          "fontFamily": "$font-mono",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "browser",
+          "id": "aYiNJ",
+          "x": 64,
+          "y": 296,
+          "name": "Prototip · landing-scene.html",
+          "width": 980,
+          "height": 612,
+          "url": "http://localhost:8765/prototypes/landing-scene.html?ch=3&progress=0.5",
+          "cornerRadius": 12,
+          "stroke": "$color-border",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "cGIkU",
+          "x": 1076,
+          "y": 270,
+          "name": "montenegro.html · landing 7: s",
+          "fill": "$color-muted-foreground",
+          "content": "montenegro.html · landing 7: stvarni teren, OSM granica i 1.013 naselja",
+          "fontFamily": "$font-mono",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "browser",
+          "id": "fzbmw",
+          "x": 1076,
+          "y": 296,
+          "name": "Prototip · montenegro.html",
+          "width": 980,
+          "height": 612,
+          "url": "http://localhost:8765/prototypes/montenegro.html?progress=1",
+          "cornerRadius": 12,
+          "stroke": "$color-border",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "YXGrR",
+          "x": 64,
+          "y": 950,
+          "name": "map.html · /mapa: OSM zgrade o",
+          "fill": "$color-muted-foreground",
+          "content": "map.html · /mapa: OSM zgrade oko Aerodromske, izabrana zgrada 2090/144 (prekidač stanja gore lijevo)",
+          "fontFamily": "$font-mono",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "browser",
+          "id": "xZKm9",
+          "x": 64,
+          "y": 976,
+          "name": "Prototip · map.html",
+          "width": 1992,
+          "height": 1300,
+          "url": "http://localhost:8765/prototypes/map.html?state=selected",
+          "cornerRadius": 12,
+          "stroke": "$color-border",
+          "strokeWidth": 1
         }
       ]
     }

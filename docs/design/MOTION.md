@@ -3,7 +3,7 @@
 Prati dizajn u `docs/design/voltis.pen`. Namijenjeno tokovima `landing`, `map`, `assess-ui`, `monitoring-ui`, `chat`, `cedis-pack`.
 Tehnika: React Three Fiber + drei (landing scena), `motion` (`useScroll`, DOM), MapLibre GL JS (mapa).
 
-> Slike `generated*.png` u landing okvirima su **koncept kadrovi** (raspoloženje, kadar, svjetlo). Ne idu u produkciju: scena se pravi kodom od osnovnih oblika (SPEC §0.1), a rezervne slike se renderuju iz te scene.
+> Scena, mapa i Crna Gora postoje kao radni prototipi u `docs/design/prototypes/` (`landing-scene.html`, `map.html`, `montenegro.html`). Vrijednosti u ovom dokumentu su iste kao u njima; ako se razlikuju, važi prototip. Pokretanje: iz `docs/design/` → `python3 -m http.server 8765`, pa `http://localhost:8765/prototypes/…`. Okviri u `voltis.pen` koriste snimke iz tih prototipa (`prototypes/shots/`); AI koncept kadrovi su uklonjeni.
 
 ## 1. Tokeni kretanja
 
@@ -43,56 +43,72 @@ Pravila:
 - Navigacija poglavlja (7 tačaka desno) su dugmad: klik skroluje na početak opsega (`behavior: "smooth"`, a uz reduced motion `"auto"`).
 - Na vrhu stranice postoji link „Preskoči priču" koji vodi na `/mapa`.
 
-### 2.1 Scena (jedinice su metri, Y je gore, jug je +Z)
+### 2.1 Scena (jedinice su metri, Y je gore, jug je +Z, istok je +X)
+
+Prototip: `prototypes/landing-scene.html?ch=1…6&progress=0…1&side=jug|jugoistok|istok|sjever` (ili `?p=0…1`). Sve je od osnovnih oblika.
 
 | Objekat | Geometrija | Napomena |
 |---|---|---|
-| Kuća | kutija 8 × 3 × 6, bijeli mat materijal | u ishodištu, grupa `house` |
-| Krov | dvovodna prizma, sljeme po X osi, nagib 30° | grupa `roof`; ploha ka +Z je „južna" |
-| Susjedi | 3 kutije sa prizmom | statični |
-| Drveće | 6–8 kupa na valjku | statično |
-| Tlo | disk r = 22 | prima sjenke |
-| Postolje (pogl. 3) | prsten r = 11 sa 72 crtice | vidljiv samo u pogl. 3 |
-| Paneli (pogl. 4+) | 10 instanci 1,0 × 0,04 × 1,7, tamnoplavi | `InstancedMesh`, raspored 5 × 2 na južnoj plohi |
-| Tok energije | `Line` (drei), isprekidan, boja `sun-500` | krov → zid → tlo → stub |
-| Stub mreže | valjak + 2 prečke | desno, x = 12 |
-| Satelit (pogl. 5) | kutija + 2 pločice | visoko, sporo klizi |
-| Sunce | sfera r = 1,2, emisivna `sun-400` + `directionalLight` | putanja po luku, vidi 2.3 |
-| Crna Gora (pogl. 7) | `PlaneGeometry` 128 × 128, visine iz male slike reljefa | posebna grupa `country`, vidi 2.4 |
+| Kuća | kutija 8 × 3 × 6, zidovi `#E9EDF3`, mat, ravno sjenčenje | u ishodištu, grupa `house` |
+| Krov | dvije ploče 8,7 × 0,18 × 4,0 pod 30°, sljeme po X, zabati su trouglovi | ploha ka +Z je „strana krova" koja se prati |
+| Prozori | 3 ploče sa `emissive #FFB35C` | svijetle u pogl. 1 (1,6), gase se do `t = 0,2` pogl. 2, opet 0,9 od pogl. 4 |
+| Susjedi | 3 umanjene kuće (0,55–0,7) | statični |
+| Drveće | 8 kupa (6 stranica) na valjku | u pogl. 6 `scale` 0,9 → 1 i zelenija boja |
+| Tlo | valjak r = 22, visina 0,6, boja `#3A4A6B` (pogl. 6: `#3F6B4F`) | prima sjenke |
+| Planine | 6 kupa (5 stranica) na 90–110 m, boja `ink-800` | u magli |
+| Postolje (pogl. 3) | prsten r 10,4–11,6 + 72 crtice (`InstancedMesh`) | `opacity` po `t`, vidi 2.2 |
+| Strelica strane krova (pogl. 3) | ploča 0,28 × 2,6 + kupa, `sun-500`, na tlu ispred plohe | dijete grupe `house`, okreće se sa kućom |
+| Paneli (pogl. 4+) | 10 instanci 1,45 × 0,06 × 1,62, tamnoplavi, raspored 5 × 2 | dijete grupe `house` |
+| Tok energije | cijev r = 0,05, `emissive sun-500`, krov → zid → tlo → stub | crta se preko `setDrawRange` |
+| Stub mreže | valjak 7,2 m + 2 prečke na (12, 0, 6,5) | vidljiv od pogl. 4 |
+| Satelit (pogl. 5) | kutija + 2 pločice na visini 17 | klizi po X |
 
-Svjetla: jedan `directionalLight` (sunce, baca sjenku, mapa sjenki 1024, telefon 512) i jedan `hemisphereLight`. Bez tekstura većih od 512 × 512.
+Svjetla: jedan `DirectionalLight` (sunce, sjenka 2048, telefon 1024; `bias −0,0002`, `normalBias 0,09`) i jedan `HemisphereLight`. `ACESFilmicToneMapping`, ekspozicija 1,25. Magla `Fog(boja dna neba, 50, 170)`.
+Nebo nije u WebGL-u: platno je providno (`alpha: true`), a iza njega je DOM element sa `linear-gradient` (+ `radial-gradient` za sjaj zore na desnoj ivici horizonta).
+
+**Kadar:** kamera `fov 35` gleda u kuću; da kuća stoji u desnoj polovini, pomjera se prozor pogleda: `camera.setViewOffset(w, h, −0,2 w, 0,02 h, w, h)`. Na telefonu `fov 58` i `setViewOffset(w, h, 0, 0,2 h, w, h)` (kuća u gornjem dijelu).
 
 ### 2.2 Poglavlja i opsezi napretka
 
 `p` je izglađeni napredak 0–1. Lokalni napredak poglavlja: `t = clamp((p − početak) / (kraj − početak), 0, 1)`.
-Kamera: `fov 35`, interpolacija položaja i cilja između ključnih kadrova krivom `--ease-in-out`.
-Na desktopu je kuća u desnoj polovini (cilj kamere pomjeren 3,2 m ulijevo); na telefonu je u gornjih 55 % ekrana (vidi §5).
+Položaj kamere se interpolira između ključnih kadrova na granicama poglavlja, krivom `--ease-in-out`; cilj kamere je kuća.
 
-| # | Opseg `p` | Okvir u dizajnu | Kamera: položaj → cilj | Sunce i objekti | DOM |
-|---|---|---|---|---|---|
-| 1 | 0,00–0,12 | `Landing 1 · Zora · 1440` | (14, 6, 16) → (−3,2, 1,5, 0); blago prilazi do (12, 7, 15) | elevacija −6° → 2°, sa istoka; intenzitet 0,15 → 0,6; nebo `ink-950` → topao pojas na horizontu; prozor svijetli | naslov, uvod i dugmad vidljivi odmah pri učitavanju, bez čekanja |
-| 2 | 0,12–0,28 | `Landing 2 · Sunce i sjenke · 1440` | (12, 7, 15) → (9, 8, 13), cilj isti | sunce ide lukom od istoka do zapada, elevacija 2° → 60° → 8° (stilizovano); sjenke se kreću preko krova i tla; prozor se gasi do `t = 0,2` | vremenska traka 06:00–18:00 prati `t`; tri stavke sa izvorima ulaze redom |
-| 3 | 0,28–0,44 | `Landing 3 · Strana krova · 1440` | (9, 9, 12) → cilj (−3,2, 2, 0); kadar odozgo, bliže | sunce stoji na jugu, elevacija 45°; pojavljuje se postolje (opacity 0 → 1 za `t` 0–0,15) | kartica: izbor strane krova, procenat „koliko struje" i četiri trake; vidi 2.5 |
-| 4 | 0,44–0,60 | `Landing 4 · Paneli i tok energije · 1440` | (10, 6, 13), cilj (−3,2, 2, 0) | paneli dolijeću (vidi 2.6); linija energije se crta `t` 0,5–0,85; sumrak | čvorovi Krov → Kuća → Mreža ulaze redom; tooltip na hover panela |
-| 5 | 0,60–0,74 | `Landing 5 · Realno vrijeme · 1440` | (13, 5, 15), cilj (−3,6, 3, 0) | satelit klizi (vremenski, 40 s po krugu); nebo tamnije | tri linije grafikona se crtaju (vidi 2.7) |
-| 6 | 0,74–0,88 | `Landing 6 · Zelena agenda · 1440` | (12, 5, 14), cilj isti | `hemisphereLight` prelazi u zeleniji ton tla; drveće `scale` 0,9 → 1; jutro | kartica CO₂ i kartica CEDIS; redovi se „pune" (vidi 2.8) |
-| 7 | 0,88–1,00 | `Landing 7 · Crna Gora iz vazduha + podnožje · 1440` | uzlet do (0, 220, 160), cilj (0, 0, 0), `fov 30` | magla raste `t` 0–0,3, zamjena grupe `house` → `country` na `t = 0,3`, magla pada do `t = 0,65`; tačke krovova trepere blago (vremenski, ±10 % sjaja) | naslov na `t = 0,5`, dugmad na `t = 0,65` |
+| # | Opseg `p` | Okvir u dizajnu | Kamera na početku → cilj | Sunce: azimut (kompas), elevacija, jačina | Objekti | DOM |
+|---|---|---|---|---|---|---|
+| 1 | 0,00–0,12 | `Landing 1 · Zora · 1440` | (22, 9, 25) → (0, 2, 0) | 95°, −6° → 2°, 0,4 → 1,4 (ispod 0° svjetlo 0,05) | prozori svijetle; nebo `#070C17 → #1B2740`, sjaj zore 0,45 → 1 | naslov, uvod i dugmad vidljivi odmah, bez čekanja |
+| 2 | 0,12–0,28 | `Landing 2 · Sunce i sjenke · 1440` | (20, 11, 24) → (0, 2, 0) | 95° → 265°, `lerp(2, 8, t) + 52·sin(πt)`, 3,2 | sjenke prelaze preko krova i tla; prozori se gase do `t = 0,2`; nebo `#1B2740 → #6C7FA0` | vremenska traka 06:00–18:00 prati `t`; tri stavke sa izvorima |
+| 3 | 0,28–0,44 | `Landing 3 · Strana krova · 1440` | (14, 15, 19) → (0, 2, 0) | 180°, 45°, 3,2 | postolje `opacity = clamp(t/0,15)·clamp((1−t)/0,1)`; praćena ploha krova `sun-500`; strelica na tlu; kuća se okreće (2.5) | kartica: strana krova, procenat, trake |
+| 4 | 0,44–0,60 | `Landing 4 · Paneli i tok energije · 1440` | (17, 10, 21) → (0, 2, 0) | 238°, 16°, 2,2 | paneli dolijeću (2.6); tok energije `t` 0,5–0,85; stub | čvorovi Krov → Kuća → Mreža; tooltip panela |
+| 5 | 0,60–0,74 | `Landing 5 · Realno vrijeme · 1440` | (21, 8, 24) → (0, 2,6, 0) | 205°, 32°, 2,0 | satelit `x = −16 + 6t`; nebo `#070C17 → #16223A` | grafikon (2.7) |
+| 6 | 0,74–0,88 | `Landing 6 · Zelena agenda · 1440` | (19, 9, 22) → (0, 2,2, 0) | 130°, 34°, 3,2 | tlo i drveće prelaze u zeleno (`t` 0–0,4); hemisfera sa zelenim tlom; nebo `#16283D → #3E6B73` | kartice CO₂ i CEDIS (2.8) |
+| 7 | 0,88–1,00 | `Landing 7 · Crna Gora iz vazduha + podnožje · 1440` | vidi 2.4 | usmjereno svjetlo (−60, 55, 40), `#FFE3A3`, 3,0 | stvarni teren, granica, naselja | naslov na `t = 0,5`, dugmad na `t = 0,65` |
 
+Boja neba se pretapa u sljedeće poglavlje u posljednjih 20 % opsega. Boja sunca: `#FFB35C` (nisko) → `#FFF4E0` (od 25° naviše).
 Prelaz teksta između poglavlja: izlazni blok `opacity 1 → 0`, `y 0 → −12` u posljednjih 0,02 opsega; ulazni `opacity 0 → 1`, `y 16 → 0` u prvih 0,03. Dva bloka se nikad ne vide u isto vrijeme.
 
 ### 2.3 Sunce
 
-- Položaj: `azimut` (kompas, 90° = istok, 180° = jug) i `elevacija`; `position = sferne → dekartove` na poluprečniku 60.
-- `directionalLight.position` prati sferu sunca; `target` je kuća.
-- Boja svjetla: zora i sumrak `#FFB35C`, podne `#FFF4E0`; interpolacija po elevaciji (0° → 25°).
+- Smjer: `(cos(el)·sin(az), sin(el), −cos(el)·cos(az))`; `DirectionalLight.position = smjer × 60`, cilj je ishodište.
+- Kamera stoji jugoistočno od kuće i gleda ka sjeverozapadu, pa je sunce iza posmatrača: **sunčev disk se ne vidi u kadru**. Kretanje sunca se čita iz sjenki koje prelaze preko krova i tla i iz vremenske trake u DOM-u.
 - Ovo je stilizovan prikaz, ne proračun. Stvarni položaj sunca računa pv-engine i ne prikazuje se na landingu.
 
 ### 2.4 Crna Gora (poglavlje 7)
 
-- Reljef: visinska mapa 128 × 128 napravljena jednom iz AWS Terrain Tiles (EU-DEM) u build skripti; atribucija je već u podnožju.
-- More: ravan na visini 0, boja `ink-800`. Kopno: ravno sjenčenje, `ink-500` → `ink-300` po visini.
-- Tačke krovova: `Points`, do 400 komada, boja `sun-500`, položaji iz `buildings` (uzorak) ili iz statičnog JSON-a.
-- Dugme „Otvori mapu" vodi na `/mapa`; prelaz stranice je običan (bez dijeljenog WebGL kadra).
+Prototip: `prototypes/montenegro.html?progress=0…1`. Sve su stvarni podaci:
+
+| Sloj | Izvor | Kako |
+|---|---|---|
+| Teren | AWS Terrain Tiles (terrarium, z = 9, pločice x 281–285, y 186–190; za Evropu EU-DEM) | `PlaneGeometry` 300 × 300 segmenata, širina 100 jedinica; visina = metri / 2.870 × 3 (trostruko naglašeno); ravno sjenčenje |
+| Boja | po visini | u Crnoj Gori `#3A4A6B → #C5CFDD` (0–2.300 m); van granice `#141E33 → #26334D`; more (≤ 0 m) `#0E1A30` |
+| Granica | `data/montenegro-border.geojson` (OSM, 355 tačaka) | cijev r = 0,1 u boji `sun-400`, 0,22 iznad terena; crta se samo kopneni dio (obalu daje teren) |
+| Naselja | `data/settlements.geojson` (OSM `place = city, town, village`; 1.013 tačaka) | `Points` sa aditivnim sjajem; veličina `min(9, 0,9 + √stanovnika / 48)`, bez podatka 0,7 (selo) ili 1,2 |
+| Nazivi | 7 gradova (`place = city`) | DOM etikete, `opacity = (e − 0,6) / 0,4` |
+
+- Kamera (`fov 30`, telefon 44): od niskog pogleda nad Podgoricom `(x_P, 9, z_P + 16)` do `(4, 82, 74)` (telefon `(4, 118, 84)`), cilj od Podgorice ka `(2, 0, 6)`; `e = easeInOut(t)`.
+- Prelaz iz scene kuće: magla scene raste `t` 0–0,3 poglavlja 7, na `t = 0,3` se platno scene zamijeni platnom Crne Gore (`opacity` 250 ms), pa uzlet.
+- Na sajtu se visinska mapa (jedna PNG slika ~1.280 px) pravi u build-u; pregledač ne povlači 25 pločica.
+- Atribucija je vidljiva u uglu: „© OpenStreetMap contributors · Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus)".
+- Dugme „Otvori mapu" vodi na `/mapa`; prelaz stranice je običan.
 
 ### 2.5 Poglavlje 3 — „Na koju stranu gleda tvoj krov?"
 
@@ -106,21 +122,23 @@ Procenti se računaju iz PVGIS tabele (SPEC §6.1, red za 30°) u odnosu na jug;
 | Istok | 1.123 | 80 % | −90° |
 | Sjever | 767 | 55 % | 180° |
 
+Rotacija je oko Y u stepenima, kao u prototipu (`SIDES`).
+
 - Nema kontrole za nagib (izbačena). Krov u sceni ima stalan nagib.
 - **Prevlačenje:** horizontalni pomak pokazivača okreće kuću (0,4° po pikselu). Na puštanje se kuća „zakači" na najbližu stranu iz tabele: opruga `stiffness 260, damping 28`.
 - **Segmenti „Strana krova":** klik okreće kuću na tu stranu (ista opruga). To je radio grupa; strelice lijevo/desno mijenjaju izbor.
 - **Veliki broj (procenat):** brojač sa stare na novu vrijednost, 400 ms, `--ease-out`, `tabular-nums`; ispod piše „struje u odnosu na jug".
 - **Trake:** četiri trake (jug, jugoistok, istok, sjever); izabrana je u boji `sun-500`, ostale bijele 45 %. Širina preko `scaleX`.
 - **Etiketa u sceni:** „KROV GLEDA NA JUG / JUGOISTOK / ISTOK / SJEVER"; tekst se mijenja uz `opacity` prelaz 150 ms.
-- **Osvjetljenje:** ploha krova okrenuta suncu je toplija (`sun-400`), ona u sjenci tamnija — da se razlika vidi i bez brojeva.
+- **Praćena ploha i strelica:** ploha krova koja se prati je u boji `sun-500`, a na tlu ispred nje je strelica iste boje. Sunce stoji na jugu, pa je ploha jarka kad gleda na jug i u sjenci kad gleda na sjever — razlika se vidi i bez brojeva.
 - **Demo:** ako korisnik 1,5 s ne dira ništa po ulasku u poglavlje, kuća jednom prođe Jug → Jugoistok → Istok → Sjever → Jug (4 s). Prvi dodir prekida demo.
 - Skrol u ovom poglavlju ne okreće kuću; `touch-action: pan-y` na platnu da vertikalni skrol uvijek radi.
 - Okviri: `Landing 3 · Strana krova · 1440`, `Landing 3 · Strana krova · stanje Istok · 1440`, `Landing 3 · Strana krova · 390`.
 
 ### 2.6 Poglavlje 4 — paneli i tok energije
 
-- Panel `i` (0–9) leti od `(x_i, 9 + 0,6 i, z_i − 4)` sa rotacijom `(0,6, 0,4 i, 0,3)` do svog mjesta na krovu.
-- Lokalni prozor panela: `t_i = clamp((t − 0,04 i) / 0,3, 0, 1)`, kriva `--ease-out`; pri slijetanju kratak „klik": `scale 1,04 → 1` za 120 ms.
+- Panel `i` (0–9) leti od `(x_i + 0,9·(i mod 5 − 2), 9 + 0,6 i, z_i − 4)` sa rotacijom `(0,6, 0,4 i, 0,3)` do svog mjesta na krovu (rotacija `(30°, 0, 0)`).
+- Lokalni prozor panela: `t_i = clamp((t − 0,04 i) / 0,3, 0, 1)`, kriva `--ease-out`; u letu `scale = 1 + 0,04·sin(π t_i)`.
 - Linija energije: `dashOffset` od pune dužine do 0 za `t` 0,5–0,85. Poslije toga crtice teku (vremenski, 1,2 s po ciklusu), prema kući pa prema stubu.
 - Hover (desktop) ili dodir (telefon) na panel: `emissive` 0 → 0,35 za 150 ms; DOM tooltip `opacity` + `y 4 → 0`, 150 ms. Položaj tooltipa: projekcija centra panela na ekran.
 
@@ -160,11 +178,15 @@ Uz karticu CO₂ nema brojača dok je emisioni faktor nepotvrđen; prikazuje se 
 
 ### 3.1 Mapa (`/mapa`, MapLibre)
 
+Prototip: `prototypes/map.html?state=browse|selected|draw|missing|chat` (parametri `padT`, `padR`, `padB`, `zoom`, `pitch`, `bearing`).
+Podloga je OpenFreeMap „positron" prebojena našim tokenima; teren i sjenčenje reljefa su AWS Terrain Tiles (`exaggeration 1,2`); zgrade su OSM zgrade iz OpenFreeMap pločica, iscrtane iz GeoJSON izvora kojem se u pregledaču dodaje indikativni potencijal (SPEC §12.2: odstupanje duže stranice obrisa od juga → 1.402 … 1.116 kWh/kWp) i boja; zgrade sa podrazumijevanom visinom su bljeđe. U aplikaciji isto dolazi iz `buildings.pmtiles` (Overture).
+Kamera: `pitch 56`, `bearing −18`, `zoom 16,9` (pregled) i `18,5` (izabrana zgrada); `map.setPadding` ostavlja mjesto panelu (desktop 440 px desno, chat 400 px, telefon 396 px dolje).
+
 | Događaj | Animacija |
 |---|---|
 | Pretraga adrese ili izbor iz chata | `map.flyTo({ center, zoom: 17.5, pitch: 55, bearing: -20, duration: 1600, essential: false })` |
-| Klik na zgradu | obris `line-width 0 → 3` (200 ms); boja krova prelazi u `sun-400` preko `fill-extrusion-color-transition: { duration: 250 }` |
-| Strelica azimuta | prati pokazivač bez kašnjenja; tastaturom korak 5° (Shift 15°) sa prelazom 150 ms; etiketa mijenja tekst bez animacije |
+| Klik na zgradu | obris na tlu `line-width 0 → 2` (200 ms); zgrada prelazi u `sun-400` (`fill-extrusion-color-transition: { duration: 250 }`); ivica krova i strelica su tanke ekstruzije sa `fill-extrusion-base = visina zgrade`, pa lebde u visini krova (vidi `prototypes/map.html`) |
+| Strelica strane krova | ručka (bijeli disk sa tamnim prstenom) na vrhu strelice; prati pokazivač bez kašnjenja; tastaturom korak 5° (Shift 15°) sa prelazom 150 ms; etiketa mijenja tekst bez animacije |
 | Panel krova (desktop) | `x 24 → 0`, `opacity 0 → 1`, 250 ms `--ease-out`; mapa dobija `padding.right = 440` kroz `easeTo` (250 ms) |
 | Panel krova (telefon) | donji panel: `y 100 % → 0`, opruga `stiffness 380, damping 36`; povlačenje nadolje zatvara |
 | Crtanje poligona | novo tjeme `scale 0 → 1` (120 ms); ivica do pokazivača isprekidana, bez animacije; zatvaranje oblika: ispuna `opacity 0 → 0,24` (200 ms) |
@@ -243,7 +265,7 @@ Provjera: `useReducedMotion()` iz `motion` i `matchMedia("(prefers-reduced-motio
 2. Slab uređaj (`navigator.hardwareConcurrency <= 4` i `deviceMemory <= 4`, ili `saveData`) → statični režim.
 3. Tokom rada: drei `PerformanceMonitor`; ispod 30 fps duže od 2 s → prvo `dpr 1` i bez sjenki, zatim statični režim.
 
-Statični režim: isti DOM, a umjesto platna slika po poglavlju (`<picture>`, AVIF/WebP, do 120 KB po slici, `loading="lazy"` osim prve). Slike se renderuju iz naše scene skriptom u build-u. Poglavlje 3 i dalje mijenja procenat i trake; kuća na slici se ne okreće (po jedna slika za svaku od četiri strane, ako budžet dozvoli).
+Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna slika po poglavlju (`<picture>`, AVIF/WebP, do 120 KB po slici, `loading="lazy"` osim prve). Slike se renderuju iz naše scene skriptom u build-u. Poglavlje 3 i dalje mijenja procenat i trake; kuća na slici se ne okreće (po jedna slika za svaku od četiri strane, ako budžet dozvoli).
 
 ## 7. Budžet performansi
 
@@ -274,6 +296,7 @@ Fontovi: Bricolage Grotesque (600, 700), IBM Plex Sans (400, 500, 600), IBM Plex
 ## 9. Jezik i podaci
 
 - Landing je pisan običnim riječima: „strana krova", „koliko struje", „višak ide u mrežu i računa ti se". Stručni pojam u aplikaciji stoji samo uz kratko objašnjenje ispod.
+- Sve što se vidi na ekranima je ono što sajt prikazuje: scena je snimak three.js prototipa, mapa je snimak MapLibre prototipa sa OSM zgradama oko Aerodromske, Crna Gora je stvarni teren sa OSM granicom i naseljima.
 - Brojevi u dizajnu su stvarni podaci za krov na parceli 2090/144, K.O. Podgorica III (`data/real-data.json`). Gdje podatka nema, prikazano je stanje („nepotvrđeno", „čeka potvrdu tarife", „nema unosa"), ne broj.
 - Jedini izmišljeni podaci su u okviru `Moj krov · VARIJANTA sa unosima i kalibracijom (PRIMJER) · 1440` i u pregledu CSV fajla na ekranu `Unos proizvodnje` (oba označena).
 
@@ -290,4 +313,10 @@ Fontovi: Bricolage Grotesque (600, 700), IBM Plex Sans (400, 500, 600), IBM Plex
 | Papiri i izvori | `Dokumentacija (CEDIS)`, `Izvori` |
 | Stanja | `Stanje · učitavanje procjene`, `Stanje · prazno · nema sačuvanog krova`, `Stanje · izvor nedostupan`, `Stanje · zgrada nije nađena` |
 
-Skripte `scripts/city.js` (maketa grada) i `scripts/chart.js` (grafikoni) crtaju koncept u dizajnu. Nijesu kod aplikacije: mapa je MapLibre `fill-extrusion`, grafikoni su Recharts.
+| Prototipi | `Prototipi · uživo (browser čvorovi)` — tri žive stranice iz `prototypes/` (treba lokalni server na portu 8765) |
+
+Fajlovi uz dizajn:
+- `prototypes/landing-scene.html`, `prototypes/map.html`, `prototypes/montenegro.html` — prototipi (three.js i MapLibre sa CDN-a; nijesu kod aplikacije) i `prototypes/shots/` — snimci korišćeni u okvirima.
+- `data/real-data.json`, `data/montenegro-border.geojson`, `data/settlements.geojson` — stvarni podaci.
+- `logo/voltis-logo.svg`, `logo/voltis-logo-na-tamnoj.svg`, `logo/voltis-znak.svg`, `logo/voltis-ikona-aplikacije.svg`.
+- `scripts/chart.js` — crta grafikone u dizajnu iz stvarnih podataka; u aplikaciji su grafikoni Recharts.

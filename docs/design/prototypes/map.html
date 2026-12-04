@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="sr-Latn-ME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voltis · prototip mape (MapLibre)</title>
+<!--
+  PROTOTIP ZA DIZAJN (nije kod aplikacije). Pokretanje: iz docs/design/  →  python3 -m http.server 8765
+  http://localhost:8765/prototypes/map.html?state=browse|selected|draw|missing|chat&ui=1
+  Parametri: state, ui (0 = bez prekidača stanja), padT / padR / padB (px, prostor koji zauzimaju zaglavlje i paneli), zoom, bearing, pitch.
+  Podaci: OpenFreeMap (OSM) podloga i zgrade, AWS Terrain Tiles (terrarium), zgrada 2090/144 iz ../data/real-data.json.
+  Bez Google/Mapbox servisa, bez satelitskog snimka.
+-->
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  html, body, #map { height: 100%; margin: 0; background: #EEF1F5; }
+  body { font-family: "IBM Plex Sans", system-ui, sans-serif; }
+  #states { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; z-index: 2; }
+  #states a { font-size: 12px; font-weight: 600; text-decoration: none; color: #0A1220; background: #fff; border-radius: 999px; padding: 6px 10px; box-shadow: 0 6px 16px -4px rgb(10 18 32 / .12); }
+  #states a.on { background: #0A1220; color: #fff; }
+  .maplibregl-ctrl-attrib { font: 11px/1.4 "IBM Plex Sans", sans-serif; color: #2C3A55; background: rgb(255 255 255 / .85) !important; border-radius: 6px 0 0 0; }
+  .maplibregl-ctrl-attrib a { color: #2C3A55; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<nav id="states"></nav>
+<script>
+const Q = new URLSearchParams(location.search);
+const STATE = Q.get("state") || "browse";
+const num = (k, d) => (Q.has(k) ? Number(Q.get(k)) : d);
+const T = { land: "#EEF1F5", road: "#FFFFFF", water: "#CFE0F2", green: "#DCE9DD", ink950: "#0A1220", ink700: "#2C3A55", ink500: "#5A6781", ink400: "#8691A6", ink200: "#D8DEE7", sun400: "#FFBE3D", sun500: "#F5A300", sun600: "#D98600" };
+const RAMP = [[1116, "#C5CFDD"], [1190, "#E9DDB4"], [1260, "#F8CD6B"], [1330, "#F5A300"], [1402, "#DD7A00"]];
+const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+
+if (Q.get("ui") !== "0") {
+  document.getElementById("states").innerHTML = [["browse", "ništa izabrano"], ["selected", "izabrana zgrada"], ["draw", "crtanje"], ["missing", "nema zgrade"], ["chat", "chat otvoren"]]
+    .map(([s, t]) => `<a class="${s === STATE ? "on" : ""}" href="?state=${s}">${t}</a>`).join("");
+}
+
+const mix = (a, b, t) => { const h = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)); const A = h(a), B = h(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+const metres = (lat) => [111320 * Math.cos((lat * Math.PI) / 180), 110574];
+
+// Indikativni potencijal (SPEC §12.2): optimum × faktor orijentacije iz obrisa; tabela SPEC §6.1 (nagib 30°)
+function southDeviation(ring) {
+  const [kx, ky] = metres(ring[0][1]);
+  let best = 0, ridge = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const dx = (ring[i + 1][0] - ring[i][0]) * kx, dy = (ring[i + 1][1] - ring[i][1]) * ky, L = Math.hypot(dx, dy);
+    if (L > best) { best = L; ridge = (Math.atan2(dx, dy) * 180) / Math.PI; }
+  }
+  const dev = (a) => Math.abs((((a - 180) % 360) + 540) % 360 - 180);
+  return Math.min(dev(ridge + 90), dev(ridge + 270));
+}
+const potentialOf = (dev) => (dev <= 45 ? 1402 - ((1402 - 1320) * dev) / 45 : 1320 - ((1320 - 1116) * (dev - 45)) / 45);
+const centroid = (ring) => { let x = 0, y = 0; for (const p of ring) { x += p[0]; y += p[1]; } return [x / ring.length, y / ring.length]; };
+
+(async () => {
+  const [style, real] = await Promise.all([
+    fetch("https://tiles.openfreemap.org/styles/positron").then((r) => r.json()),
+    fetch("../data/real-data.json").then((r) => r.json()),
+  ]);
+  const roof = real.roof;
+  const C = [roof.centroid.lng, roof.centroid.lat];
+  const outline = roof.outline_lonlat;
+
+  // --- podloga po Voltis tokenima
+  delete style.sources.ne2_shaded;
+  style.layers = style.layers.filter((l) => l.source !== "ne2_shaded" && !/shield|airport|label_country|label_state/.test(l.id));
+  for (const l of style.layers) {
+    l.paint = l.paint || {};
+    if (l.id === "background") l.paint["background-color"] = T.land;
+    else if (l.id === "water") l.paint["fill-color"] = T.water;
+    else if (l.id === "waterway") l.paint["line-color"] = T.water;
+    else if (l.id === "park" || l.id === "landcover_wood") { l.paint["fill-color"] = T.green; l.paint["fill-opacity"] = 0.8; }
+    else if (l.id === "landuse_residential") l.paint["fill-color"] = T.land;
+    else if (l.id === "building") { l.layout = { ...(l.layout || {}), visibility: "none" }; }
+    else if (l.type === "line" && l["source-layer"] === "transportation") l.paint["line-color"] = /casing/.test(l.id) ? T.ink200 : /rail/.test(l.id) ? T.ink200 : T.road;
+    else if (l.type === "line" && l["source-layer"] === "aeroway") l.paint["line-color"] = T.road;
+    else if (l.type === "symbol") { l.paint["text-color"] = /highway-name/.test(l.id) ? T.ink400 : T.ink500; l.paint["text-halo-color"] = "#FFFFFF"; l.paint["text-halo-width"] = 1.2; }
+  }
+
+  const mobile = innerWidth < 600;
+  const padding = { top: num("padT", 0), left: 0, right: num("padR", STATE === "chat" ? 400 : STATE === "selected" && !mobile ? 440 : 0), bottom: num("padB", mobile && (STATE === "selected" || STATE === "chat" || STATE === "missing") ? 380 : 0) };
+  const map = new maplibregl.Map({
+    container: "map", style, center: C, zoom: num("zoom", STATE === "browse" ? 16.9 : 18.5), pitch: num("pitch", 56), bearing: num("bearing", -18),
+    maxPitch: 70, attributionControl: false, preserveDrawingBuffer: true, fadeDuration: 0,
+  });
+  map.setPadding(padding);
+  map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: innerWidth < 600 ? 'Teren: Mapzen / AWS · EU-DEM · © eMapa' : 'Teren: <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen / AWS Terrain Tiles</a> · EU-DEM (Copernicus) · © eMapa (TELETEH DOO), izvor: Uprava za nekretnine CG' }), "bottom-left");
+  window.map = map;
+
+  map.on("load", () => {
+    // teren, sjenčenje reljefa, nebo
+    map.addSource("dem", { type: "raster-dem", tiles: [DEM], encoding: "terrarium", tileSize: 256, maxzoom: 14 });
+    map.addSource("dem-hs", { type: "raster-dem", tiles: [DEM], encoding: "terrarium", tileSize: 256, maxzoom: 14 });
+    map.addLayer({ id: "hillshade", type: "hillshade", source: "dem-hs", paint: { "hillshade-exaggeration": 0.28, "hillshade-shadow-color": "#44526D", "hillshade-highlight-color": "#FFFFFF", "hillshade-accent-color": "#8691A6" } }, "waterway");
+    map.setTerrain({ source: "dem", exaggeration: 1.2 });
+    try { map.setSky({ "sky-color": "#DCE6F2", "horizon-color": "#F5F7FA", "fog-color": "#F5F7FA", "sky-horizon-blend": 0.7, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.35 }); } catch (e) {}
+    map.setLight({ anchor: "map", position: [1.3, 215, 45], intensity: 0.35, color: "#FFFFFF" });
+
+    // 3D zgrade (OSM preko OpenFreeMap) obojene po indikativnom potencijalu
+    map.addSource("bld", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({ id: "bld-3d", type: "fill-extrusion", source: "bld", paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": 0, "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true } });
+
+    // izabrana zgrada: stvarni obris iz eMape (parcela 2090/144)
+    const poly = { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [outline] } };
+    const [kx, ky] = metres(C[1]);
+    const dir = (compass, m) => [C[0] + (Math.sin((compass * Math.PI) / 180) * m) / kx, C[1] + (Math.cos((compass * Math.PI) / 180) * m) / ky];
+    const slope = 234; // kompas; aspect 54° (jugozapad)
+    const tip = dir(slope, 27);
+    const head = (a, m) => { const b = dir(slope, 27 - m); return [b[0] + (Math.sin(((slope + a) * Math.PI) / 180) * 3.2) / kx, b[1] + (Math.cos(((slope + a) * Math.PI) / 180) * 3.2) / ky]; };
+    const arc = []; for (let a = -45; a <= 45; a += 5) arc.push(dir(slope + a, 27));
+    map.addSource("sel", { type: "geojson", data: poly });
+    map.addSource("sel-arrow", { type: "geojson", data: { type: "FeatureCollection", features: [
+      { type: "Feature", properties: { k: "arc" }, geometry: { type: "LineString", coordinates: arc } },
+      { type: "Feature", properties: { k: "shaft" }, geometry: { type: "LineString", coordinates: [C, tip] } },
+      { type: "Feature", properties: { k: "head" }, geometry: { type: "Polygon", coordinates: [[dir(slope, 31), head(90, 0), head(-90, 0), dir(slope, 31)]] } },
+    ] } });
+    map.addSource("sel-pts", { type: "geojson", data: { type: "FeatureCollection", features: outline.slice(0, -1).map((p, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: p } })) } });
+    map.addSource("click", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: C } } });
+
+    if (STATE === "selected" || STATE === "chat") {
+      // Strelica strane krova lebdi u visini krova: tanke ekstruzije sa fill-extrusion-base = visina zgrade.
+      // Tako je vidljiva iznad susjednih zgrada i pravilno se zaklanja (isto se pravi na sajtu).
+      const H = roof.height_m;
+      const off = (p, compass, m) => [p[0] + (Math.sin((compass * Math.PI) / 180) * m) / kx, p[1] + (Math.cos((compass * Math.PI) / 180) * m) / ky];
+      const disc = (c, r) => { const o = []; for (let a = 0; a <= 360; a += 15) o.push(off(c, a, r)); return o; };
+      const inner = outline.map((p) => [C[0] + (p[0] - C[0]) * 0.9, C[1] + (p[1] - C[1]) * 0.9]).reverse();
+      const hc = dir(slope, 24.5);
+      const piece = (ring, color, b, h, holes) => ({ type: "Feature", properties: { color, b, h }, geometry: { type: "Polygon", coordinates: [ring, ...(holes || [])] } });
+      const s0 = C, s1 = dir(slope, 18);
+      const gizmo = [
+        piece(outline, T.ink950, H, H + 0.3, [inner]),
+        piece([off(s0, slope + 90, 0.45), off(s1, slope + 90, 0.45), off(s1, slope - 90, 0.45), off(s0, slope - 90, 0.45), off(s0, slope + 90, 0.45)], T.ink950, H + 0.1, H + 0.6),
+        piece([dir(slope, 21.5), off(s1, slope + 90, 1.9), off(s1, slope - 90, 1.9), dir(slope, 21.5)], T.ink950, H + 0.1, H + 0.6),
+        piece(disc(hc, 2.6), T.ink950, H + 0.1, H + 0.6),
+        piece(disc(hc, 1.8), "#FFFFFF", H + 0.1, H + 0.9),
+        piece(disc(C, 0.9), T.ink950, H + 0.1, H + 0.7),
+      ];
+      map.addLayer({ id: "sel-halo", type: "line", source: "sel", paint: { "line-color": T.ink950, "line-width": 2 } });
+      map.addLayer({ id: "sel-3d", type: "fill-extrusion", source: "sel", paint: { "fill-extrusion-color": T.sun400, "fill-extrusion-height": H, "fill-extrusion-opacity": 1 } });
+      map.addSource("gizmo", { type: "geojson", data: { type: "FeatureCollection", features: gizmo } });
+      map.addLayer({ id: "gizmo", type: "fill-extrusion", source: "gizmo", paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-vertical-gradient": false } });
+    } else if (STATE === "draw") {
+      map.addLayer({ id: "draw-fill", type: "fill", source: "sel", paint: { "fill-color": T.sun500, "fill-opacity": 0.24 } });
+      map.addLayer({ id: "draw-line", type: "line", source: "sel", paint: { "line-color": T.sun600, "line-width": 2.5 } });
+      map.addLayer({ id: "draw-pts", type: "circle", source: "sel-pts", paint: { "circle-radius": 6, "circle-color": "#FFFFFF", "circle-stroke-color": ["case", ["==", ["get", "i"], 0], T.ink950, T.sun600], "circle-stroke-width": 2.5 } });
+    } else if (STATE === "missing") {
+      map.addLayer({ id: "click-halo", type: "circle", source: "click", paint: { "circle-radius": 26, "circle-color": "rgba(10,18,32,0.08)", "circle-stroke-color": T.ink950, "circle-stroke-width": 1.5, "circle-stroke-opacity": 0.5, "circle-pitch-alignment": "map" } });
+      map.addLayer({ id: "click-dot", type: "circle", source: "click", paint: { "circle-radius": 7, "circle-color": "#FFFFFF", "circle-stroke-color": T.ink950, "circle-stroke-width": 3 } });
+    }
+
+    const rebuild = () => {
+      const seen = new Set(), feats = [];
+      for (const f of map.querySourceFeatures("openmaptiles", { sourceLayer: "building" })) {
+        const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
+        for (const rings of polys) {
+          const ring = rings[0]; if (!ring || ring.length < 4) continue;
+          const c = centroid(ring), key = c[0].toFixed(5) + "," + c[1].toFixed(5) + "," + ring.length;
+          if (seen.has(key)) continue; seen.add(key);
+          if (Math.hypot((c[0] - C[0]) * kx, (c[1] - C[1]) * ky) < 13) continue; // mjesto stvarne zgrade (eMapa)
+          const known = f.properties.render_height != null && f.properties.render_height !== 5;
+          const pot = potentialOf(southDeviation(ring));
+          let col = RAMP[0][1]; for (let i = 1; i < RAMP.length; i++) if (pot >= RAMP[i - 1][0]) { const t = Math.min(1, (pot - RAMP[i - 1][0]) / (RAMP[i][0] - RAMP[i - 1][0])); col = mix(RAMP[i - 1][1], RAMP[i][1], t); }
+          feats.push({ type: "Feature", properties: { h: f.properties.render_height || 6, potential: Math.round(pot), height_known: known, color: known ? col : mix(col, T.land, 0.6) }, geometry: { type: "Polygon", coordinates: rings } });
+        }
+      }
+      if (STATE === "browse") { const pot = potentialOf(roof.aspect_deg_pvgis); feats.push({ type: "Feature", properties: { h: roof.height_m, potential: Math.round(pot), height_known: true, color: "#F3B21F" }, geometry: poly.geometry }); }
+      map.getSource("bld").setData({ type: "FeatureCollection", features: feats });
+      window.__buildings = feats.length;
+    };
+    let t; const later = () => { clearTimeout(t); t = setTimeout(rebuild, 120); };
+    map.on("sourcedata", (e) => { if (e.sourceId === "openmaptiles" && e.isSourceLoaded) later(); });
+    map.on("moveend", later);
+    map.once("idle", () => { rebuild(); map.once("idle", () => { window.__ready = true; document.title = "ready · " + window.__buildings + " zgrada"; }); });
+  });
+})();
+</script>
+</body>
+</html>

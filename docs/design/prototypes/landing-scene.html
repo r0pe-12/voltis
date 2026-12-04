@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="sr-Latn-ME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voltis · prototip landing scene (three.js)</title>
+<!--
+  PROTOTIP ZA DIZAJN (nije kod aplikacije). Pokretanje: iz docs/design/  →  python3 -m http.server 8765
+  http://localhost:8765/prototypes/landing-scene.html?ch=3&progress=0.5&side=istok
+  Parametri:
+    ch        1–6 (poglavlje 7 je montenegro.html)       progress  0–1 unutar poglavlja
+    p         0–1 globalni napredak skrola (umjesto ch+progress)
+    side      jug | jugoistok | istok | sjever (poglavlje 3, strana na koju gleda krov)
+    ui        1 = klizač i dugmad za probu (podrazumijevano), 0 = samo scena (za snimke)
+  Sve je od osnovnih oblika (kutije, prizme, kupe, valjci). Vrijednosti kamere i sunca su iste kao u MOTION.md §2.2.
+-->
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #0A1220; font-family: "IBM Plex Sans", system-ui, sans-serif; }
+  #sky { position: fixed; inset: 0; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #ui { position: fixed; left: 16px; bottom: 16px; right: 16px; display: flex; gap: 12px; align-items: center; color: #fff; font-size: 12px; z-index: 2; flex-wrap: wrap; }
+  #ui[hidden] { display: none; }
+  #ui input[type=range] { flex: 1; min-width: 160px; accent-color: #F5A300; }
+  #ui button { font: 600 12px inherit; color: #0A1220; background: #fff; border: 0; border-radius: 999px; padding: 6px 10px; cursor: pointer; }
+  #ui button.on { background: #F5A300; }
+  #ui output { font-family: "IBM Plex Mono", monospace; min-width: 150px; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<div id="sky"></div>
+<div id="ui" hidden>
+  <output id="out"></output>
+  <input id="range" type="range" min="0" max="0.8799" step="0.0005">
+  <span id="sides"></span>
+</div>
+<script type="module">
+import * as THREE from "three";
+
+const Q = new URLSearchParams(location.search);
+// --- opsezi poglavlja (MOTION.md §2.2)
+const CH = [[0, 0.12], [0.12, 0.28], [0.28, 0.44], [0.44, 0.6], [0.6, 0.74], [0.74, 0.88], [0.88, 1]];
+if (Q.get("ch") === "7") location.replace("montenegro.html" + location.search);
+let P = Q.has("p") ? Number(Q.get("p")) : (() => { const c = Math.min(6, Math.max(1, Number(Q.get("ch") || 1))) - 1; const t = Math.min(0.999, Math.max(0, Number(Q.get("progress") ?? 0.5))); return CH[c][0] + (CH[c][1] - CH[c][0]) * t; })();
+const SIDES = { jug: 0, jugoistok: -45, istok: -90, sjever: 180 }; // rotacija kuće oko Y (stepeni)
+const PCT = { jug: 100, jugoistok: 95, istok: 80, sjever: 55 };   // iz PVGIS tabele (SPEC §6.1), u odnosu na jug
+let side = Q.get("side") in SIDES ? Q.get("side") : "jug";
+let houseRot = SIDES[side];
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2); // --ease-in-out
+const easeOut = (t) => 1 - Math.pow(1 - t, 4);                                     // --ease-out
+const col = (h) => new THREE.Color(h);
+const mixHex = (a, b, t) => "#" + col(a).lerp(col(b), t).getHexString();
+
+// --- renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog("#1B2740", 50, 170);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
+
+const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, flatShading: true, ...o });
+const box = (w, h, d, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+
+// --- tlo
+const groundMat = M("#3A4A6B");
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(22, 22, 0.6, 64), groundMat); ground.position.y = -0.3; ground.receiveShadow = true; scene.add(ground);
+const far = new THREE.Mesh(new THREE.CircleGeometry(260, 48), M("#111B2E")); far.rotation.x = -Math.PI / 2; far.position.y = -0.62; scene.add(far);
+// planine u daljini (kupe)
+for (const [x, z, r, h] of [[-60, -92, 30, 22], [-22, -104, 38, 30], [20, -98, 32, 24], [62, -90, 34, 26], [100, -60, 26, 18], [-104, -58, 26, 17]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), M("#1B2740")); m.position.set(x, h / 2 - 1, z); m.rotation.y = x; scene.add(m); }
+
+// --- kuća (8 × 3 × 6, dvovodni krov, nagib 30°, sljeme po X; ploha ka +Z je „strana krova“ koja se prati)
+const TILT = Math.PI / 6, HZ = 3.4, RISE = HZ * Math.tan(TILT), SLOPE = HZ / Math.cos(TILT);
+function makeHouse(scale = 1, wall = "#E9EDF3", roofC = "#2C3A55", tracked = null) {
+  const g = new THREE.Group();
+  box(8, 3, 6, M(wall), 0, 1.5, 0, g);
+  const tri = new THREE.Shape(); tri.moveTo(-3, 0); tri.lineTo(3, 0); tri.lineTo(0, 3 * Math.tan(TILT)); tri.closePath();
+  const gable = new THREE.ExtrudeGeometry(tri, { depth: 8, bevelEnabled: false }); gable.rotateY(Math.PI / 2); gable.translate(-4, 3, 0);
+  const gm = new THREE.Mesh(gable, M(wall)); gm.castShadow = gm.receiveShadow = true; g.add(gm);
+  const planes = [];
+  for (const s of [1, -1]) {
+    const mat = M(s === 1 && tracked ? tracked : roofC);
+    const pl = box(8.7, 0.18, SLOPE + 0.1, mat, 0, 3 + RISE / 2 + 0.05, (s * HZ) / 2, g);
+    pl.rotation.x = s * TILT; planes.push(pl);
+  }
+  box(0.7, 1.5, 0.7, M("#44526D"), 2.4, 4.6, -1.2, g);
+  g.scale.setScalar(scale);
+  g.userData.planes = planes;
+  return g;
+}
+const house = makeHouse(1, "#E9EDF3", "#26334D", "#33415F");
+scene.add(house);
+const winMat = new THREE.MeshStandardMaterial({ color: "#1B2740", emissive: "#FFB35C", emissiveIntensity: 0, roughness: 0.6 });
+for (const x of [-2.2, 2.2]) box(1.1, 1.2, 0.08, winMat, x, 1.6, 3.02, house);
+box(1.0, 2.0, 0.08, M("#44526D"), 0, 1.0, 3.02, house);
+box(0.08, 1.2, 1.1, winMat, 4.02, 1.6, 0.8, house);
+// strelica strane krova na tlu (okreće se sa kućom)
+const arrow = new THREE.Group(); house.add(arrow);
+const amber = new THREE.MeshStandardMaterial({ color: "#F5A300", emissive: "#F5A300", emissiveIntensity: 0.6, roughness: 0.6 });
+box(0.28, 0.06, 2.6, amber, 0, 0.04, 5.6, arrow).castShadow = false;
+{ const head = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.2, 3), amber); head.rotation.x = Math.PI / 2; head.position.set(0, 0.05, 7.4); head.scale.y = 1; arrow.add(head); }
+
+// susjedi i drveće
+const N1 = makeHouse(0.62, "#B5BDCB", "#26334D"); N1.position.set(-10.5, 0, -6.5); N1.rotation.y = 0.5; scene.add(N1);
+const N2 = makeHouse(0.55, "#B5BDCB", "#26334D"); N2.position.set(-14, 0, 3.5); N2.rotation.y = -0.3; scene.add(N2);
+const N3 = makeHouse(0.7, "#B5BDCB", "#26334D"); N3.position.set(10.5, 0, -10); N3.rotation.y = 1.2; scene.add(N3);
+const trees = new THREE.Group(); scene.add(trees);
+const treeMat = M("#33415F");
+for (const [x, z, s] of [[-6.5, -3, 1.2], [-7.8, 5.5, 0.9], [11.5, 1.5, 0.9], [8.5, -3.5, 1.4], [-3, -8.5, 1.1], [3.5, -9.5, 1.5], [14, 4, 1.1], [-16, -6, 1.3]]) {
+  const t = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.4, 6), treeMat); c.position.y = 2.6; c.castShadow = true;
+  const k = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1, 6), M("#1B2740")); k.position.y = 0.5; k.castShadow = true; t.add(c, k); t.position.set(x, 0, z); t.userData.s = s; t.scale.setScalar(s); trees.add(t);
+}
+
+// postolje sa crticama (poglavlje 3)
+const table = new THREE.Group(); scene.add(table);
+{ const ring = new THREE.Mesh(new THREE.RingGeometry(10.4, 11.6, 96), new THREE.MeshStandardMaterial({ color: "#44526D", roughness: 0.9, transparent: true })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.receiveShadow = true; table.add(ring);
+  const tick = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.03, 0.55), new THREE.MeshStandardMaterial({ color: "#B5BDCB", transparent: true }), 72); const d = new THREE.Object3D();
+  for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2; d.position.set(Math.sin(a) * 11, 0.04, Math.cos(a) * 11); d.rotation.y = a; d.scale.z = i % 9 === 0 ? 1.8 : 1; d.updateMatrix(); tick.setMatrixAt(i, d.matrix); } table.add(tick); }
+
+// paneli (10 komada, 5 × 2 na strani krova koja se prati)
+const PANELS = 10, panelMat = new THREE.MeshStandardMaterial({ color: "#1B3A7A", roughness: 0.35, metalness: 0.3, emissive: "#0A1F4D", emissiveIntensity: 0.25 });
+const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(1.45, 0.06, 1.62), panelMat, PANELS); panels.castShadow = true; house.add(panels);
+const panelHome = []; const up = new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT)), down = new THREE.Vector3(0, -Math.sin(TILT), Math.cos(TILT)), ridge = new THREE.Vector3(0, 3 + RISE + 0.1, 0);
+for (let i = 0; i < PANELS; i++) { const c = i % 5, r = Math.floor(i / 5); panelHome.push(ridge.clone().addScaledVector(down, 1.05 + r * 1.72).addScaledVector(up, 0.16).add(new THREE.Vector3((c - 2) * 1.58, 0, 0))); }
+
+// tok energije: krov → zid → tlo → stub mreže
+const flowPts = [[3.2, 3.4, 3.1], [3.2, 0.08, 3.1], [3.2, 0.08, 6.5], [12, 0.08, 6.5], [12, 6.4, 6.5]].map((p) => new THREE.Vector3(...p));
+const flowCurve = new THREE.CurvePath(); for (let i = 0; i < flowPts.length - 1; i++) flowCurve.add(new THREE.LineCurve3(flowPts[i], flowPts[i + 1]));
+const flow = new THREE.Mesh(new THREE.TubeGeometry(flowCurve, 200, 0.05, 6), new THREE.MeshStandardMaterial({ color: "#F5A300", emissive: "#F5A300", emissiveIntensity: 1.6 })); scene.add(flow);
+const flowCount = flow.geometry.index.count;
+const pole = new THREE.Group(); scene.add(pole); box(0.28, 7.2, 0.28, M("#5A6781"), 12, 3.6, 6.5, pole); box(2.6, 0.18, 0.18, M("#5A6781"), 12, 6.6, 6.5, pole); box(1.8, 0.16, 0.16, M("#5A6781"), 12, 5.9, 6.5, pole);
+// satelit (poglavlje 5)
+const sat = new THREE.Group(); scene.add(sat); box(0.9, 0.6, 0.6, M("#B5BDCB"), 0, 0, 0, sat); box(1.6, 0.05, 0.6, panelMat, -1.4, 0, 0, sat); box(1.6, 0.05, 0.6, panelMat, 1.4, 0, 0, sat);
+
+// --- svjetla
+const hemi = new THREE.HemisphereLight("#8FA3C0", "#1B2740", 0.55); scene.add(hemi);
+const sun = new THREE.DirectionalLight("#FFF4E0", 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 160 }); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.09; scene.add(sun, sun.target);
+const sunBall = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: "#FFBE3D", fog: false })); scene.add(sunBall);
+
+// --- ključni kadrovi kamere (položaj; cilj je kuća). MOTION.md §2.2
+const KEYS = [[0, [22, 9, 25], [0, 2, 0]], [0.12, [20, 11, 24], [0, 2, 0]], [0.28, [14, 15, 19], [0, 2, 0]], [0.44, [17, 10, 21], [0, 2, 0]], [0.6, [21, 8, 24], [0, 2.6, 0]], [0.74, [19, 9, 22], [0, 2.2, 0]], [0.88, [19, 9, 22], [0, 2.2, 0]]];
+// nebo (gore, dolje, sjaj na horizontu 0–1) po poglavljima
+const SKY = [["#070C17", "#1B2740", 1], ["#1B2740", "#6C7FA0", 0.15], ["#0A1220", "#1B2740", 0], ["#0A1220", "#2C3A55", 0.45], ["#070C17", "#16223A", 0], ["#16283D", "#3E6B73", 0.1]];
+
+function sunDir(az, el) { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; return new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a)); }
+
+function state(p) {
+  let c = CH.findIndex(([a, b]) => p >= a && p < b); if (c < 0 || c > 5) c = 5;
+  const t = clamp((p - CH[c][0]) / (CH[c][1] - CH[c][0]));
+  // sunce: azimut (kompas), elevacija, jačina
+  const S = [
+    () => [95, lerp(-6, 2, t), lerp(0.4, 1.4, t)],
+    () => [lerp(95, 265, t), lerp(2, 8, t) + 52 * Math.sin(Math.PI * t), 3.2],
+    () => [180, 45, 3.2],
+    () => [238, 16, 2.2],
+    () => [205, 32, 2.0],
+    () => [130, 34, 3.2],
+  ][c]();
+  return { c, t, az: S[0], el: S[1], sunI: S[2] };
+}
+
+const dummy = new THREE.Object3D();
+function apply(p) {
+  const s = state(p), { c, t } = s;
+  // kamera
+  let k = 0; while (k < KEYS.length - 2 && p >= KEYS[k + 1][0]) k++;
+  const e = ease(clamp((p - KEYS[k][0]) / (KEYS[k + 1][0] - KEYS[k][0])));
+  const pos = KEYS[k][1].map((v, i) => lerp(v, KEYS[k + 1][1][i], e)), tgt = KEYS[k][2].map((v, i) => lerp(v, KEYS[k + 1][2][i], e));
+  camera.position.set(...pos); camera.lookAt(...tgt);
+  // sunce i sjenke
+  const d = sunDir(s.az, s.el);
+  sun.position.copy(d).multiplyScalar(60); sun.target.position.set(0, 0, 0);
+  sun.intensity = s.el > 0 ? s.sunI * clamp(s.el / 6 + 0.25) : 0.05;
+  sun.color.set(mixHex("#FFB35C", "#FFF4E0", clamp(s.el / 25)));
+  sunBall.position.copy(d).multiplyScalar(95); sunBall.visible = c <= 1 && s.el > -4;
+  hemi.intensity = [0.95, 1.3, 1.1, 0.85, 0.8, 1.3][c]; hemi.groundColor.set(c === 5 ? "#2F5A45" : "#1B2740");
+  // nebo (DOM iza providnog platna)
+  const n = Math.min(5, c + 1), w = c < 5 ? ease(clamp((t - 0.8) / 0.2)) : 0;
+  const top = mixHex(SKY[c][0], SKY[n][0], w), bot = mixHex(SKY[c][1], SKY[n][1], w), glow = lerp(SKY[c][2], SKY[n][2], w) * (c === 0 ? 0.45 + 0.55 * t : 1);
+  document.getElementById("sky").style.background = `radial-gradient(70% 34% at 96% 30%, rgba(245,163,0,${(0.55 * glow).toFixed(3)}), rgba(245,163,0,0) 70%), linear-gradient(${top}, ${bot} 46%)`;
+  scene.fog.color.set(bot);
+  // kuća: prozor svijetli u zoru, gasi se u pogl. 2
+  winMat.emissiveIntensity = c === 0 ? 1.6 : c === 1 ? 1.6 * (1 - clamp(t / 0.2)) : c >= 3 ? 0.9 : 0;
+  // poglavlje 3: postolje, strana krova, strelica
+  const tv = c === 2 ? clamp(t / 0.15) * clamp((1 - t) / 0.1) : 0;
+  table.visible = tv > 0.01; table.children.forEach((m) => (m.material.opacity = tv));
+  house.rotation.y = c === 2 ? (houseRot * Math.PI) / 180 : 0;
+  house.userData.planes[0].material.color.set(c === 2 ? "#F5A300" : c >= 3 ? "#26334D" : "#33415F");
+  arrow.visible = c === 2;
+  // paneli
+  panels.visible = c >= 3;
+  for (let i = 0; i < PANELS; i++) {
+    const ti = c === 3 ? easeOut(clamp((t - 0.04 * i) / 0.3)) : 1, home = panelHome[i];
+    dummy.position.set(lerp(home.x + (i % 5 - 2) * 0.9, home.x, ti), lerp(9 + 0.6 * i, home.y, ti), lerp(home.z - 4, home.z, ti));
+    dummy.rotation.set(lerp(0.6, TILT, ti), lerp(0.4 * i, 0, ti), lerp(0.3, 0, ti)); dummy.scale.setScalar(ti > 0.985 ? 1 : 1 + 0.04 * Math.sin(ti * Math.PI)); dummy.updateMatrix(); panels.setMatrixAt(i, dummy.matrix);
+  }
+  panels.instanceMatrix.needsUpdate = true;
+  // tok energije i stub
+  const f = c === 3 ? clamp((t - 0.5) / 0.35) : c > 3 ? 1 : 0;
+  flow.visible = f > 0; flow.geometry.setDrawRange(0, Math.floor((flowCount * f) / 3) * 3); pole.visible = c >= 3;
+  // satelit
+  sat.visible = c === 4; sat.position.set(-16 + t * 6, 17, -22); sat.rotation.set(0.3, 0.6, 0.2);
+  // zelenije tlo i drveće (poglavlje 6)
+  const g = c === 5 ? clamp(t / 0.4 + 0.5) : 0;
+  groundMat.color.set(mixHex("#3A4A6B", "#3F6B4F", g)); treeMat.color.set(mixHex("#33415F", "#2F6B4A", g));
+  trees.children.forEach((tr) => tr.scale.setScalar(tr.userData.s * (c === 5 ? lerp(0.9, 1, clamp(t / 0.5)) : 1)));
+  return s;
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 58 : 35;
+  // kadar: na desktopu je kuća u desnoj polovini, na telefonu u gornjih 55 % (pomak prozora pogleda)
+  if (w >= h) camera.setViewOffset(w, h, -w * 0.2, h * 0.02, w, h); else camera.setViewOffset(w, h, 0, h * 0.2, w, h);
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", () => { resize(); draw(); });
+
+let frames = 0;
+function draw() {
+  const s = apply(P); renderer.render(scene, camera);
+  const o = document.getElementById("out"); if (o) o.textContent = `p ${P.toFixed(3)} · pogl. ${s.c + 1} · t ${s.t.toFixed(2)}` + (s.c === 2 ? ` · ${side} ${PCT[side]} %` : "");
+  if (++frames >= 2) { window.__ready = true; document.title = `ready · pogl. ${s.c + 1}`; } else requestAnimationFrame(draw);
+}
+
+// --- UI za probu
+if (Q.get("ui") !== "0") {
+  const ui = document.getElementById("ui"); ui.hidden = false;
+  const range = document.getElementById("range"); range.value = P; range.oninput = () => { P = Number(range.value); draw(); };
+  const sides = document.getElementById("sides");
+  sides.innerHTML = Object.keys(SIDES).map((k) => `<button data-k="${k}" class="${k === side ? "on" : ""}">${k}</button>`).join(" ");
+  sides.onclick = (ev) => { const k = ev.target.dataset.k; if (!k) return; side = k; const from = houseRot, to = SIDES[k], t0 = performance.now();
+    [...sides.children].forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    const step = (now) => { const u = clamp((now - t0) / 500); houseRot = lerp(from, to, easeOut(u)); draw(); if (u < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+  // prevlačenje okreće kuću u poglavlju 3 (0,4° po pikselu), na puštanje se zakači na najbližu stranu
+  let drag = null; const cv = renderer.domElement; cv.style.touchAction = "pan-y";
+  cv.onpointerdown = (ev) => { if (state(P).c === 2) drag = { x: ev.clientX, r: houseRot }; };
+  addEventListener("pointermove", (ev) => { if (drag) { houseRot = drag.r + (ev.clientX - drag.x) * 0.4; draw(); } });
+  addEventListener("pointerup", () => { if (!drag) return; drag = null; const norm = ((houseRot % 360) + 540) % 360 - 180; let best = "jug", bd = 1e9; for (const [k, v] of Object.entries(SIDES)) { const dd = Math.abs((((norm - v) % 360) + 540) % 360 - 180); if (dd < bd) { bd = dd; best = k; } } sides.querySelector(`[data-k="${best}"]`).click(); });
+}
+resize(); draw();
+</script>
+</body>
+</html>
