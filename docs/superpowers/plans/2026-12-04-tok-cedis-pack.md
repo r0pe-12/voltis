@@ -6,17 +6,16 @@
 
 **Architecture:** Server daje samo tehnička polja (`GET /api/assessments/{id}/pack`, tok `pvgis-assess`) i čuva zapis paketa (`document_packs`: `assessment_id`, `step_status`, `dates`). Sve ostalo je u `resources/js/features/pack/`: čista logika (uslovi, popunjavanje, koraci i rokovi, JMB, nacrt u `localStorage`) sa vitest testovima; PDF ide u dva sloja — `layout*` funkcije prave listu crtačkih operacija (`PdfDoc`) iz podataka i funkcije za mjerenje teksta (testira se bez PDF-a), a `renderPdf` ih crta preko `pdf-lib` sa ugrađenim fontom IBM Plex Sans (`@pdf-lib/fontkit`, zbog č, ć, đ). `buildPack` pravi svih pet PDF-ova i ZIP (`jszip`). Stranica u `resources/js/pages/pack/` samo sklapa korake.
 
-**Tech Stack:** PHP 8.4, Laravel 13 (Form Request, session auth), Pest 5; React 19, TypeScript, Inertia 3, Wayfinder, Tailwind v4 (tokeni Faze A), shadcn, `motion`, `pdf-lib`, `@pdf-lib/fontkit` [ZIU-3], `jszip`, `date-fns`, vitest + jsdom + `@testing-library/react`.
+**Tech Stack:** PHP 8.4, Laravel 13 (Form Request, session auth), Pest 5; React 19, TypeScript, Inertia 3, Wayfinder, Tailwind v4 (tokeni Faze A), shadcn, `motion`, `pdf-lib`, `@pdf-lib/fontkit`, `jszip`, `date-fns`, vitest + jsdom + `@testing-library/react`.
 
 **Spec:** `docs/SPEC.md` §2 (FR-20, FR-21, „nije u obimu"), §7 (R9–R12), §9 (`document_packs`), §10, §12.1 t. 6, **§13** (cijela), §14, §16 (ručna provjera PDF-a); `docs/superpowers/specs/2026-12-04-voltis-design.md` §6.1, §6.3 (`/api/packs*`), §11 (nacrt samo u `localStorage`), §12.2; original **CEDIS Procedura 153-DEV v1** (SPEC §21, link) — obrasci na str. 10–14 PDF-a, procedura str. 6–7; plan Faze A Task 3 (`document_packs`), 4 (`DocumentPack`, `User::documentPacks`), 6 (`cedis_decision_days`, `simplified_max_kw`), 9 (rute, `pack/index`, primjeri), 10 (`lib/api`, `lib/format`, `SourceBadge`, layout); plan `2026-12-04-tok-pvgis-assess.md` ZIU-3 i Task 7 (oblik `pack.json`, potvrdio orkestrator 4.12.); dizajn `docs/design/export/dokumentacija-cedis-{1440,390}.png`, „korak postupka" u `ds-komponente.png`, `docs/design/MOTION.md` §3.5, §4, `docs/design/tokens.json`, `docs/design/data/real-data.json`.
 
-## Zahtjev za izmjenu ugovora
+## Zahtjev za izmjenu ugovora — riješeno
 
-Orkestrator odlučuje prije pokretanja. Koraci označeni sa **[ZIU-n]** zavise od tačke n.
+Orkestrator je prihvatio sve tri tačke i upisao ih u Fazu A i README. Plan prati upisano stanje:
 
-1. **Vlasništvo:** toku se dodaju `app/Http/Requests/Packs/` i `app/Services/Packs/`.
-   *Zašto:* validacija ide kroz Form Request (dizajn spec §10), a enum koraka i presenter nijesu kontroleri. *Ako se odbije:* `PackStep` i `PackRecordPresenter` idu u `app/Http/Controllers/Api/Packs/` (namespace `App\Http\Controllers\Api\Packs`), a pravila iz Task 2/3 u `$request->validate()` u kontroleru.
-2. **Oblik `pack-record.json` i `packs.json` (Faza A Task 9 Step 2 i TS tipovi, Task 10).** Faza A navodi imena, ali ne i sadržaj. Prijedlog:
+1. **Vlasništvo:** toku pripadaju i `app/Http/Requests/Packs/` (Form Request) i `app/Services/Packs/` (`PackStep`, `PackRecordPresenter`).
+2. **`pack-record.json`, `packs.json` i TS tipovi** (Faza A Task 9 Step 2 i Task 10) su ovakvi:
 
    ```jsonc
    // pack-record.json — ključevi step_status i dates su uvijek svih 7, ovim redom
@@ -47,11 +46,9 @@ Orkestrator odlučuje prije pokretanja. Koraci označeni sa **[ZIU-n]** zavise o
    ```
 
    Datumi su u primjeru `null`, jer `null` u primjeru dozvoljava i string (`expectMatchesContract`), pa isti primjer važi za tek napravljen i za ažuriran zapis. Priprema ugovornih testova (Faza A Task 9 Step 3): `actingAs(User::factory()->create())`; procjena `Assessment::factory()->create(['rules_fired' => ['kwp' => 3.9, 'regime' => 'net_metering', 'pack_eligible' => true, 'rules' => [], 'warnings' => []]])`; store = `POST /api/packs {assessment_id}`; index = isti POST pa `GET /api/packs`; update = isti POST pa `PATCH /api/packs/{id}` sa `{"step_status": {"submit_request": "done"}, "dates": {"submit_request": "2026-12-04"}}`.
-   *Zašto:* bez oblika nema ugovornog testa ni tipa; svih 7 ključeva uvijek čini oblik stabilnim. *Ako se odbije:* orkestrator upisuje svoj oblik, a Task 2–3 i `use-pack-progress.ts` prate njega.
-3. **NPM paket `@pdf-lib/fontkit`** (`npm install @pdf-lib/fontkit`; `package.json` je Faze A).
-   *Zašto:* standardni `pdf-lib` fontovi su WinAnsi i bacaju „WinAnsi cannot encode" za č, ć, đ, Č, Ć, Đ — a ta slova su u imenima, adresama i u stalnom tekstu obrazaca („Korišćena", „ĐURĐA"). Ugradnja TTF fonta traži `registerFontkit`. *Ako se odbije:* `renderPdf` koristi `StandardFonts.Helvetica`/`HelveticaBold`, `measure` njihove širine, a sav tekst prolazi kroz `toWinAnsi()` (č→c, ć→c, đ→dj, Č→C, Ć→C, Đ→Dj, „“”→"), uz red u Review Focus da paket tada nije vjeran originalu.
+3. **`@pdf-lib/fontkit`** je instaliran u Fazi A: standardni `pdf-lib` fontovi su WinAnsi i ne mogu ispisati č, ć, đ, Č, Ć, Đ, pa se TTF font ugrađuje preko `registerFontkit`.
 
-Bez zahtjeva: oblik `pack.json` je ZIU-3 iz plana `pvgis-assess` (potvrdio orkestrator); granica `simplified_max_kw` dolazi iz postojećeg `GET /api/parameters`.
+Uz to: oblik `pack.json` je ZIU-3 iz plana `pvgis-assess` (potvrdio orkestrator); granica `simplified_max_kw` dolazi iz postojećeg `GET /api/parameters`.
 
 ## Odluke ovog plana
 
@@ -65,7 +62,7 @@ Bez zahtjeva: oblik `pack.json` je ZIU-3 iz plana `pvgis-assess` (potvrdio orkes
 
 ## Global Constraints
 
-- Tok mijenja samo `resources/js/pages/pack/`, `resources/js/features/pack/`, `app/Http/Controllers/Api/Packs/`, `routes/api/packs.php`, `tests/Feature/Packs/` i [ZIU-1] `app/Http/Requests/Packs/`, `app/Services/Packs/`. Izuzetak (README pravilo 6): skidanje `->skip('tok: cedis-pack')` u `tests/Feature/Contract/`. `resources/js/{types,fixtures,stores,lib,components,layouts}/`, `app.tsx`, `app.css`, `vite.config.ts`, `package.json`, modeli, migracije, seed-ovi i `routes/web/` se samo čitaju; potrebna izmjena → `hc send t151`.
+- Tok mijenja samo `resources/js/pages/pack/`, `resources/js/features/pack/`, `app/Http/Controllers/Api/Packs/`, `routes/api/packs.php`, `tests/Feature/Packs/`, `app/Http/Requests/Packs/`, `app/Services/Packs/`. Izuzetak (README pravilo 6): skidanje `->skip('tok: cedis-pack')` u `tests/Feature/Contract/`. `resources/js/{types,fixtures,stores,lib,components,layouts}/`, `app.tsx`, `app.css`, `vite.config.ts`, `package.json`, modeli, migracije, seed-ovi i `routes/web/` se samo čitaju; potrebna izmjena → `hc send t151`.
 - Prije koda aktiviraj skill-ove `inertia-react-development`, `wayfinder-development`, `tailwindcss-development`, `laravel-best-practices`, `testing-best-practices`.
 - **Privatnost (SPEC §13, §14, NFR-6):** JMB, prezime, ime, ime oca, adresa stanovanja, telefon i e-mail iz forme ne napuštaju pregledač. Server prima samo `assessment_id`, `step_status`, `dates` i sve ostale ključeve ignoriše (`$request->validated()`).
 - **Nema konstanti ni izmišljenih vrijednosti:** granica 16 kW = `simplified_max_kw` iz `GET /api/parameters` (bez odgovora: tekst bez broja); rok CEDIS-a = `pack.cedis_decision_days`; snaga, proizvodnja, lokacija i parcela iz `pack.json`. Stalni tekst obrazaca i zakona (sunce, g) fotogeni sa invertorom, paralelan rad, 0,4 kV, članovi, „3 dana", „30 dana (čl. 74a)") je tekst, ne parametar. Dimenzije stranice i slova su UI konstante.
@@ -162,12 +159,12 @@ grep -c "Nije implementirano\|501" app/Http/Controllers/Api/Assessment/Assessmen
 
 Ako `/pack` još vraća 501: `hc send t151 "tok cedis-pack: main nema pvgis-assess"` i stani.
 
-- [ ] **Step 2: Ugovori i ZIU**
+- [ ] **Step 2: Ugovori**
 
 ```bash
 cat resources/js/fixtures/{pack,pack-record,packs}.json
 grep -n "PackResponse\|PackRecord\|PacksResponse\|PackStepKey\|PackStoreRequest\|PackUpdateRequest" resources/js/types/contracts.ts
-grep -n "fontkit" package.json                                                     # [ZIU-3]
+grep -n "fontkit" package.json
 cat routes/api/packs.php app/Http/Controllers/Api/Packs/DocumentPackController.php app/Models/DocumentPack.php
 grep -n "documentPacks" app/Models/User.php; grep -n "dokumentacija" routes/web/pages.php
 cat resources/js/pages/pack/index.tsx resources/js/lib/api.ts | head -120
@@ -175,7 +172,7 @@ ls resources/js/routes resources/js/actions/App/Http/Controllers/Api/Packs resou
 grep -rn "tok: cedis-pack" tests/
 ```
 
-Expected: `pack.json` ima ključeve ZIU-3 plana `pvgis-assess`; `pack-record.json`/`packs.json` i tipovi kao [ZIU-2]; `@pdf-lib/fontkit` u `dependencies` [ZIU-3]; tri rute `api.packs.*` sa `auth`; `DocumentPack` kastuje `step_status`/`dates` u `array`; stranica dobija prop `assessment: string`; Wayfinder ima `pack`, `api.assessments.pack`, `api.parameters`, `api.packs.{index,store,update}`, `assess.result`, `map`, `login` — zapiši tačne uvoze; `apiPatch` postoji; shadcn `button`, `input`, `label`, `checkbox`, `radio-group`, `skeleton`; tri ugovorna testa sa `skip('tok: cedis-pack')`, nijedan red u `ContainerTest.php`. Razlika → `hc send t151 "tok cedis-pack: <šta> se razlikuje od plana"` i čekaj.
+Expected: `pack.json` ima ključeve ZIU-3 plana `pvgis-assess`; `pack-record.json`/`packs.json` i tipovi kao u sekciji „Zahtjev za izmjenu ugovora — riješeno"; `@pdf-lib/fontkit` u `dependencies`; tri rute `api.packs.*` sa `auth`; `DocumentPack` kastuje `step_status`/`dates` u `array`; stranica dobija prop `assessment: string`; Wayfinder ima `pack`, `api.assessments.pack`, `api.parameters`, `api.packs.{index,store,update}`, `assess.result`, `map`, `login` — zapiši tačne uvoze; `apiPatch` postoji; shadcn `button`, `input`, `label`, `checkbox`, `radio-group`, `skeleton`; tri ugovorna testa sa `skip('tok: cedis-pack')`, nijedan red u `ContainerTest.php`. Razlika → `hc send t151 "tok cedis-pack: <šta> se razlikuje od plana"` i čekaj.
 
 - [ ] **Step 3: Testovi prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` (sve PASS ili SKIPPED sa `tok: …`); `npm run types:check && npm run test && npm run build`.
 
@@ -184,21 +181,21 @@ Expected: `pack.json` ima ključeve ZIU-3 plana `pvgis-assess`; `pack-record.jso
 ### Task 2: `POST /api/packs` i `GET /api/packs`
 
 **Files:**
-- Create: `app/Services/Packs/PackStep.php`, `app/Services/Packs/PackRecordPresenter.php` [ZIU-1]
-- Create: `app/Http/Requests/Packs/StorePackRequest.php` [ZIU-1]
+- Create: `app/Services/Packs/PackStep.php`, `app/Services/Packs/PackRecordPresenter.php`
+- Create: `app/Http/Requests/Packs/StorePackRequest.php`
 - Modify: `app/Http/Controllers/Api/Packs/DocumentPackController.php` (`index`, `store`)
 - Create: `tests/Feature/Packs/Support/PackFixtures.php`
 - Test: `tests/Feature/Packs/StorePackTest.php`, `tests/Feature/Packs/ListPacksTest.php`
 
 **Interfaces:**
-- Consumes: `DocumentPack`, `Assessment` (`rules_fired.pack_eligible`), `User::documentPacks()`; `expectMatchesContract`; primjeri [ZIU-2].
+- Consumes: `DocumentPack`, `Assessment` (`rules_fired.pack_eligible`), `User::documentPacks()`; `expectMatchesContract`; primjeri `pack-record.json`, `packs.json`.
 - Produces:
   - `enum PackStep: string` — `SubmitRequest = 'submit_request'`, `TechnicalConditions = 'technical_conditions'`, `BuildingNotice = 'building_notice'`, `Installation = 'installation'`, `CompletionNotice = 'completion_notice'`, `CedisInspection = 'cedis_inspection'`, `SupplyContract = 'supply_contract'` (ovim redom); `static keys(): list<string>`; `static initialStatus(): array<string, 'todo'>`; `static initialDates(): array<string, null>`.
   - `PackRecordPresenter::present(DocumentPack $pack): array{id: int, assessment_id: string, step_status: array<string, string>, dates: array<string, ?string>, created_at: string, updated_at: string}` — svih 7 ključeva redom `PackStep::keys()`; nepoznata ili nedostajuća vrijednost → `'todo'` / `null`; vremena `Y-m-d\TH:i:s\Z` u UTC.
   - `StorePackRequest`: `assessment_id` → `['required', 'uuid']`; u `after()`: nema procjene → greška `Procjena ne postoji.`, `rules_fired.pack_eligible !== true` → `Za ovu procjenu paket dokumenata nije dostupan.`; `attributes()` → `['assessment_id' => 'procjena']`; `assessment(): Assessment`.
   - `DocumentPackController::index(Request $request, PackRecordPresenter $presenter): JsonResponse` → 200 `{packs: [...]}`, samo paketi prijavljenog, `updated_at desc, id desc`.
   - `DocumentPackController::store(StorePackRequest $request, PackRecordPresenter $presenter): JsonResponse` — u transakciji zaključa procjenu (`lockForUpdate`), pa postojeći zapis (isti korisnik + procjena) → 200, inače novi (`forceFill` sa `initialStatus`/`initialDates`) → 201.
-  - `PackFixtures::eligibleAssessment(array $rulesFired = []): Assessment` (factory + `rules_fired` iz [ZIU-2]); `PackFixtures::pack(User $user, Assessment $assessment, array $attributes = []): DocumentPack`.
+  - `PackFixtures::eligibleAssessment(array $rulesFired = []): Assessment` (factory + `rules_fired` kao u pripremi ugovornih testova); `PackFixtures::pack(User $user, Assessment $assessment, array $attributes = []): DocumentPack`.
 
 - [ ] **Step 1: Napiši testove koji padaju** (`travelTo(CarbonImmutable::parse('2026-12-04T10:00:00Z'))`)
 
@@ -246,7 +243,7 @@ git commit -m "feat(packs): create and list document pack records without person
 ### Task 3: `PATCH /api/packs/{pack}`
 
 **Files:**
-- Create: `app/Http/Requests/Packs/UpdatePackRequest.php` [ZIU-1]
+- Create: `app/Http/Requests/Packs/UpdatePackRequest.php`
 - Modify: `app/Http/Controllers/Api/Packs/DocumentPackController.php` (`update`), `routes/api/packs.php` (`->where('pack', '[0-9]{1,18}')` na `api.packs.update`)
 - Test: `tests/Feature/Packs/UpdatePackTest.php`
 
@@ -305,7 +302,7 @@ it('marks a step done with its date and keeps the others', function () {
   - `form.ts`: `type Address = { street: string; houseNo: string; postalCode: string; place: string }`; `type PackFormState = { technical: { objectType, parcelNo, cadastralMunicipality, plantName, plantPurpose, generatorCount, sngKva, pngKw, ungKv, ingA, cosPhi, frequencyHz, certificate, contractorName, conditionsNo, conditionsDate: string; converterControl: 'grid' | 'own' | '' }; personal: { lastName, fatherName, firstName, jmb, phone, email: string; residence: Address; objectAddress: Address }; connection: { meterNo, billingPointNo, plannedConnection, place, date: string }; saveDraft: boolean }`; `emptyAddress(): Address`.
   - `eligibility.ts`: `packChecks(pack: PackResponse, simplifiedMaxKw: number | null): { label: string; ok: boolean }[]` (4 provjere iz `conditions`, redom); `packBlockReason(pack: PackResponse, simplifiedMaxKw: number | null): string | null` — `null` ako i samo ako je `pack.eligible`; inače prvi od `noPower` (`installed_kw.value === null`), `outside`, `apartment`, `overConnection`, `overSimplified` (`regime !== 'net_metering'`), `generic`; `monophaseWarning(pack: PackResponse): string | null` (`phases === 1`).
   - `prefill.ts`: `prefillForm(pack: PackResponse, today: string): PackFormState` — `objectType`: `house` → `porodična stambena kuća`, ostalo `''`; `parcelNo`, `cadastralMunicipality`, `objectAddress.place`, `connection.place` iz `pack` (`null` → `''`); `plantName` `Fotonaponska elektrana {3,9} kW`; `plantPurpose` `proizvodnja električne energije za sopstvenu potrošnju (kupac-proizvođač)`; `plannedConnection` = `monthYearAfter(today, 2)`; `connection.date` = `formatDotDate(today)`; `saveDraft: true`; ostalo `''`.
-  - `steps.ts`: `PACK_STEPS: readonly PackStepKey[]` (red iz [ZIU-2]); `type PackProgress = Pick<PackRecord, 'step_status' | 'dates'>`; `emptyProgress(): PackProgress`; `nextStep(p: PackProgress): PackStepKey | null` (prvi `todo`); `stepDeadline(p: PackProgress, decisionDays: number | null): string | null` (`dates.submit_request + decisionDays` dana, `YYYY-MM-DD`, preko `date-fns` `addDays`/`parseISO`/`format`); `stepStatusLabel(key: PackStepKey, p: PackProgress, decisionDays: number | null): string | null` (`done` → `predato:`/`urađeno: {datum}`; sljedeći korak → `rok: {datum}` kad postoji rok, inače `sljedeći korak`; ostali `null`).
+  - `steps.ts`: `PACK_STEPS: readonly PackStepKey[]` (red kao u `PackStepKey`); `type PackProgress = Pick<PackRecord, 'step_status' | 'dates'>`; `emptyProgress(): PackProgress`; `nextStep(p: PackProgress): PackStepKey | null` (prvi `todo`); `stepDeadline(p: PackProgress, decisionDays: number | null): string | null` (`dates.submit_request + decisionDays` dana, `YYYY-MM-DD`, preko `date-fns` `addDays`/`parseISO`/`format`); `stepStatusLabel(key: PackStepKey, p: PackProgress, decisionDays: number | null): string | null` (`done` → `predato:`/`urađeno: {datum}`; sljedeći korak → `rok: {datum}` kad postoji rok, inače `sljedeći korak`; ostali `null`).
   - `test/fixtures.ts`: `packFixture(overrides?: DeepPartial<PackResponse>): PackResponse` (iz `@/fixtures/pack.json`); `filledForm(): PackFormState` — `prefillForm(packFixture(), '2026-12-04')` + `lastName 'Đurović'`, `fatherName 'Šćepan'`, `firstName 'Čedo'`, `jmb '0101990210005'`, `residence {Ulica Slobode, 12, 81000, Podgorica}`, `objectAddress {Aerodromska, 22, 81000, Podgorica}`, `phone '067 123 456'`, `email 'ime@primjer.me'`, `meterNo '12345678'`, `billingPointNo '700123'`.
 
 - [ ] **Step 1: Napiši testove koji padaju**
@@ -398,7 +395,7 @@ it('never writes the JMB into the draft', () => {
 - Test: `resources/js/features/pack/pdf/{text,flow,render}.test.ts`
 
 **Interfaces:**
-- Consumes: `pdf-lib`, `@pdf-lib/fontkit` [ZIU-3]; `copy.footer`.
+- Consumes: `pdf-lib`, `@pdf-lib/fontkit`; `copy.footer`.
 - Produces:
   - `types.ts`: `type Weight = 'regular' | 'bold'`; `type Measure = (text: string, size: number, weight: Weight) => number`; `type PdfOp = { kind: 'text'; page: number; x: number; y: number; text: string; size: number; weight: Weight; chrome?: true } | { kind: 'line'; page: number; x1: number; y1: number; x2: number; y2: number; thickness: number } | { kind: 'rect'; page: number; x: number; y: number; width: number; height: number; thickness: number } | { kind: 'mark'; page: number; x: number; y: number; size: number; checked: boolean }` (`chrome` = zaglavlje i podnožje); `type PdfDoc = { title: string; pageCount: number; ops: PdfOp[] }`; `type PackFonts = { regular: Uint8Array; bold: Uint8Array }`; `PAGE = { width: 595.28, height: 841.89, marginX: 56, marginTop: 48, marginBottom: 64 }`; veličine slova 10 (tekst), 8 (napomene), 11 (naslovi sekcija), 7,5 (podnožje).
   - `text.ts`: `fitText(text: string, maxWidth: number, size: number, weight: Weight, measure: Measure): string[]` — prelom na razmacima; riječ šira od reda se lomi po znakovima; `''` → `['']`.
@@ -651,7 +648,7 @@ it('shows conditions and what Voltis already filled', async () => {
 - Test: `resources/js/features/pack/hooks/use-pack-progress.test.ts`, `resources/js/features/pack/components/{download-step,privacy}.test.tsx`
 
 **Interfaces:**
-- Consumes: Task 4 (`PackProgress`, `emptyProgress`, `todayIso`), Task 5 (`saveGuestProgress`, `loadGuestProgress`), Task 6 (`loadPackFonts`), Task 7 (`toDocumentData`), Task 9 (`buildPack`, `PACK_FILES`, `packZipName`, `downloadBytes`); `apiGet`, `apiPost`, `apiPatch`, `ApiError`; `PacksResponse`, `PackRecord`, `PackUpdateRequest` [ZIU-2]; Wayfinder `api.packs.{index,store,update}`, `login`.
+- Consumes: Task 4 (`PackProgress`, `emptyProgress`, `todayIso`), Task 5 (`saveGuestProgress`, `loadGuestProgress`), Task 6 (`loadPackFonts`), Task 7 (`toDocumentData`), Task 9 (`buildPack`, `PACK_FILES`, `packZipName`, `downloadBytes`); `apiGet`, `apiPost`, `apiPatch`, `ApiError`; `PacksResponse`, `PackRecord`, `PackUpdateRequest`; Wayfinder `api.packs.{index,store,update}`, `login`.
 - Produces:
   - `usePackProgress(assessmentId: string): { mode: 'loading' | 'guest' | 'account'; progress: PackProgress; error: string | null; setStep: (key: PackStepKey, done: boolean, date: string | null) => Promise<void> }` — `apiGet<PacksResponse>(index)`: 200 → `account` (zapis sa istim `assessment_id` ili `null`), `ApiError` 401 → `guest` (`loadGuestProgress`); `setStep` mijenja stanje odmah; `guest` → `saveGuestProgress`; `account` → bez zapisa `apiPost(store, { assessment_id })`, pa `apiPatch(update(id), { step_status: { [key]: done ? 'done' : 'todo' }, dates: { [key]: done ? date : null } })`; greška → vraća prethodno stanje i `error = copy.steps.saveError`.
   - `DownloadStep({ data, onEdit })` — na ulazu `loadPackFonts()` + `buildPack(data, fonts, onFileReady)`; lista od 5 dokumenata sa `Pravim…`/`Gotovo` redom kako stižu (MOTION §3.5); `Preuzmi paket (ZIP)` → `downloadBytes(zip, packZipName(data.today), 'application/zip')`; po dokumentu `PDF`; `Uz zahtjev 001 ponesi:`; greška → `copy.download.failed` + `Pokušaj ponovo`; `Izmijeni podatke` → korak 3. Dugme `Napravi PDF-ove` u koraku 3 je onemogućeno dok gradnja traje (jedna gradnja po kliku).
@@ -680,4 +677,4 @@ it('shows conditions and what Voltis already filled', async () => {
 - [ ] **Step 4: Stil i statika** — `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse`, `npm run types:check`, `npm run test`, `npm run build` → bez grešaka.
 - [ ] **Step 5: Vlasništvo** — `git diff --name-only main...HEAD` → samo putanje iz Global Constraints; `git diff main...HEAD -- tests/Feature/Contract` pokazuje samo uklonjene `->skip('tok: cedis-pack')`.
 - [ ] **Step 6: Commit** (ako je nešto promijenjeno) — `git commit -am "chore(cedis-pack): unskip contract tests and final checks"`
-- [ ] **Step 7: Javi** — `hc send t151 "tok cedis-pack: gotovo, stream/cedis-pack, /dokumentacija/{id} (4 koraka, ZIP sa 001, 002, Prilog 1, dopis, koraci; PDF u pregledaču, JMB nikad na serveru) + /api/packs* (samo step_status i dates); ZIU: <primijenjeni>"`
+- [ ] **Step 7: Javi** — `hc send t151 "tok cedis-pack: gotovo, stream/cedis-pack, /dokumentacija/{id} (4 koraka, ZIP sa 001, 002, Prilog 1, dopis, koraci; PDF u pregledaču, JMB nikad na serveru) + /api/packs* (samo step_status i dates)"`
