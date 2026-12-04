@@ -12,20 +12,20 @@
 
 ## Zahtjev za izmjenu ugovora
 
-Orkestrator odlučuje prije pokretanja toka. Plan pretpostavlja da su sva tri prihvaćena; uz svaki stoji šta tok radi ako se odbije.
+Orkestrator odlučuje prije pokretanja toka. Plan pretpostavlja da su oba prihvaćena; uz svaki stoji šta tok radi ako se odbije.
 
-1. **`AssessResponse` dobija `fetched_at`, `stale` i `inputs` (vlasnik: Faza A tip i `assess.json`, implementira `pvgis-assess`).** Dizajn spec §10 traži `stale: true` i `fetched_at` kad PVGIS ne odgovori, ali primjer §6.2 (pa i `assess.json`) ih nema. Ekran Procjena prikazuje vrijeme procjene („PROCJENA · 4.12.2026. U 10:45"), tekst sa korisnikovim brojevima („…koliko potrošiš (5.000 kWh) i manji je od tvoje priključne snage (11 kW)") i dugme „Izmijeni podatke", a odgovor nema ni vrijeme ni unos. Model `Assessment` već ima kolone `fetched_at` i `inputs`. Minimalno, na vrhu odgovora:
-   ```ts
-   fetched_at: string;     // ISO 8601 UTC, = assessments.fetched_at
-   stale: boolean;         // true kad je vraćen keširan rezultat jer PVGIS ne odgovara
-   inputs: AssessRequest;  // = assessments.inputs, zahtjev kako je primljen
-   ```
-   U `assess.json`: `"fetched_at": "2026-12-04T09:45:49Z"`, `"stale": false`, `"inputs"` = `assess.request.json`. **Ako se odbije:** mijenja se samo `assessmentMeta()` (Task 4): `fetchedAt = sources.pvgis?.date ?? null`, `stale = false`, `inputs = null`; nema žute poruke o zastarjelom rezultatu, tekst preporuke ide bez brojeva u zagradama, a „Izmijeni podatke" vraća samo nacrt iz `useAssessmentStore.draft`.
-2. **`GET /api/assessments/{assessment}` → `AssessResponse` (vlasnik: Faza A ruta i primjer, implementira `pvgis-assess`).** Stranica `/procjena/{assessment}` po Fazi A dobija samo ID i podatke uzima preko API-ja, ali nijedan endpoint ne vraća sačuvanu procjenu (`/pack` daje samo tehnička polja). Bez njega osvježena stranica, link iz emaila ili sa „Moj krov" ne može prikazati procjenu. Minimalno: ime `api.assessments.show`, kontroler `Api\Assessment\AssessmentShowController`, bez prijave (UUID kao kod `/pack`), primjer `assess.json`, ugovorni test sa `->skip('tok: pvgis-assess')`. **Ako se odbije:** `loadAssessment()` (Task 4) ne zove API; procjena se vidi samo iz memorije i `sessionStorage` istog taba, inače stanje „Ova procjena nije dostupna".
-3. **Predaja procjene na čuvanje (vlasnik: Faza A tipovi, implementira `auth-roofs`).** Faza A nema tip tijela za `POST /api/roofs` ni način da namjera „Sačuvaj i prati" preživi prijavu magic linkom (consume uvijek vodi na `/moj-krov`). Minimalno:
-   - `RoofStoreRequest = { assessment_id: string }` u `contracts.ts` + primjer `roof.request.json`; server pravi krov iz sačuvane procjene (`inputs`, `roof_geometry`, `horizon`).
-   - Gost ide na `/prijava?procjena=<uuid>`; stranica prijave šalje `POST /auth/magic-link` sa `{ email, assessment_id }` (`MagicLinkRequest = { email: string; assessment_id?: string | null }`); poslije `GET /auth/consume/{token}` server sačuva krov iz te procjene i preusmjeri na `/moj-krov/{roof}` umjesto na `/moj-krov`.
-   **Ako se odbije:** prijavljeni korisnik i dalje šalje `{ assessment_id }` (tok `auth-roofs` mora prihvatiti isto tijelo), a gost ide na `/prijava` bez namjere čuvanja.
+1. **`AssessResponse.inputs: AssessRequest` (vlasnik: Faza A tip i `assess.json`, implementira `pvgis-assess`).** Ekran Procjena prikazuje tekst sa korisnikovim brojevima („…koliko potrošiš (5.000 kWh) i manji je od tvoje priključne snage (11 kW)") i dugme „Izmijeni podatke". Procjena otvorena linkom ili poslije osvježavanja dolazi iz `GET /api/assessments/{id}`, a odgovor nema unos. Kolona `assessments.inputs` već postoji (normalizovan oblik `AssessInputMapper::toArray` iz plana `pvgis-assess`). Minimalno: ključ `inputs` na vrhu odgovora (= `assessments.inputs`), u `assess.json` = `assess.request.json`. **Ako se odbije:** mijenja se samo `assessmentMeta()` (Task 4): `inputs = null`; tekst preporuke ide bez brojeva u zagradama, a „Izmijeni podatke" vraća samo nacrt iz `useAssessmentStore.draft`.
+2. **`ApiError.errors: Record<string, string[]>` (vlasnik: Faza A `lib/api.ts`).** Za 422 Laravel vraća `{ message, errors }`, a `ApiError` nosi samo `status` i `message`. Kad je potrošnja zadata iznosom računa, a tarife nijesu potvrđene, `POST /api/assess` vraća 422 na `consumption.value` (T1 iz plana `pvgis-assess`). UI tu poruku prikazuje ispod polja potrošnje i nudi unos u kWh, pa mora znati polje. Minimalno: `ApiError.errors` = `errors` iz tijela odgovora 422, inače `{}`. **Ako se odbije:** `submitAssessment` (Task 4) za 422 vraća `fieldErrors: {}`, a stranica (Task 6) poruku servera vezuje za potrošnju samo kad je poslat račun (`consumption.kind === 'bill_monthly_eur'`); inače ide u gornju poruku.
+
+**Već u ugovoru (pinovi t151), plan ih samo koristi:**
+- `AssessResponse.stale` i `AssessResponse.fetched_at` (ZIU-2 iz plana `pvgis-assess`); zastarjeli rezultat se prikazuje kao posljednji podatak sa datumom.
+- `GET /api/assessments/{assessment}` → `AssessResponse` (`api.assessments.show`, ZIU-5) za `/procjena/{id}` poslije osvježavanja.
+- `AssessRequest.emapa_building_id?: number | null` (ZIU-1, dizajn spec §6.2): mapa ga upisuje u `useAssessmentStore.draft` za eMapa zgradu; ovaj tok ga šalje u `POST /api/assess` (`RoofTarget.emapaId`).
+- `roof_type` iz `useAssessmentStore.draft` (upisuje ga mapa prije prelaska na `/procjena`) ima prednost nad `suggestRoofType`, i kad se krov promijeni (plan `2026-12-04-tok-map.md`, tačka 3).
+- 422 na `consumption.value` za račun bez potvrđenih tarifa (T1): poruka ispod polja i dugme `Unesi u kWh`.
+- „Sačuvaj i prati" (dizajn spec §6.3, plan `2026-12-04-tok-auth-roofs.md`): prijavljen → `POST /api/roofs` sa `RoofStoreRequest = { assessment_id }`; gost → `/prijava?assessment=<uuid>`, a dalje (email, potvrda prijave, čuvanje krova, `/moj-krov`) vodi `auth-roofs`.
+- CO₂ je jedna vrijednost (IFI faktor), bez raspona.
+- `BuildingAtResponse.geometry` je uvijek `Polygon` (plan `buildings-import`, zahtjev 3).
 
 ## Global Constraints
 
@@ -46,12 +46,13 @@ Orkestrator odlučuje prije pokretanja toka. Plan pretpostavlja da su sva tri pr
 
 | Tip / store | Polja koja plan koristi |
 |---|---|
-| `AssessRequest` | `building_id`, `polygon`, `roof_type`, `tilt_deg`, `aspect_deg`, `consumption {kind, value, values}`, `connection_kw`, `phases`, `has_discount`, `building_type`, `overrides {kwp, price_per_kwp, usable_factor, panel_wp_per_m2}` |
-| `AssessResponse` | `id`; `roof.{area_m2, usable_area_m2, max_kwp, aspect_deg, tilt_deg}` (`Sourced`), `roof.centroid`, `roof.in_montenegro`; `production.{kwp, kwh_year, kwh_month, specific_yield}`; `recommendation.{kwp, regime, pack_eligible, rules[{id, fired, title, explanation, basis}], warnings: string[]}`; `economics.{investment, savings_year, payback_years, co2_kg_year}`; `sources`; uz Zahtjev 1 `fetched_at`, `stale`, `inputs` |
-| `BuildingAtResponse` | `source`, `geometry`, `area_m2`, `height_m`, `num_floors`, `roof_shape`, `parcel {parcel_no, cadastral_municipality, municipality}`, `building_id`, `emapa_id`, `sources` (ako postoji) |
-| `ParametersResponse` | po parametru `key`, `value`, `needs_source` i podaci izvora |
+| `AssessRequest` | `building_id`, `emapa_building_id`, `polygon`, `roof_type`, `tilt_deg`, `aspect_deg`, `consumption {kind, value, values}`, `connection_kw`, `phases`, `has_discount`, `building_type`, `overrides {kwp, price_per_kwp, usable_factor, panel_wp_per_m2}` |
+| `AssessResponse` | `id`; `roof.{area_m2, usable_area_m2, max_kwp, aspect_deg, tilt_deg}` (`Sourced`), `roof.centroid`, `roof.in_montenegro`; `production.{kwp, kwh_year, kwh_month, specific_yield}`; `recommendation.{kwp, regime, pack_eligible, rules[{id, fired, title, explanation, basis}], warnings: string[]}`; `economics.{investment, savings_year, payback_years, co2_kg_year}`; `sources`; `fetched_at`, `stale`; uz Zahtjev 1 `inputs` |
+| `BuildingAtResponse` | `source`, `geometry` (uvijek `Polygon`), `area_m2`, `height_m`, `num_floors`, `roof_shape`, `roof_code`, `parcel {parcel_no, cadastral_municipality, municipality}` (Overture: `null`), `building_id`, `emapa_id`, `sources` |
+| `ParametersResponse` | `parameters: ParameterItem[]`, `ParameterItem = { key, value: number \| null, unit, valid_from, valid_to, source: SourceInfo }` |
+| `ApiError` | `status`, `message`; uz Zahtjev 2 `errors: Record<string, string[]>` |
 | `useMapStore` | `selection` (`{kind:'building', building}` \| `{kind:'drawn', polygon}` \| `null`), `aspectDeg` |
-| `useAssessmentStore` | `draft: Partial<AssessRequest>`, `result: AssessResponse \| null`, `setDraft`, `setResult`, `reset` |
+| `useAssessmentStore` | `draft: Partial<AssessRequest>` (mapa upisuje `building_id`, `emapa_building_id`, `polygon`, `roof_type`, `aspect_deg`), `result: AssessResponse \| null`, `setDraft`, `setResult`, `reset` |
 
 ## Tekstovi (`features/assess/copy.ts`)
 
@@ -101,10 +102,10 @@ Dodatno pokriveno u zadacima: ravan krov ne šalje azimut sa mape (Task 3), izbo
 
 - [ ] **Step 1:** `git merge-base --is-ancestor faza-a HEAD && git branch --show-current` → `stream/assess-ui`.
 - [ ] **Step 2:** `php artisan test --compact` → sve PASS ili SKIPPED; `npm run types:check && npm run test && npm run build` → prolaze.
-- [ ] **Step 3:** `sed -n '1,400p' resources/js/types/contracts.ts` — zapiši tačna imena polja tipova iz tabele „Pretpostavljena polja ugovora". Ako je Zahtjev 1 prihvaćen, `AssessResponse` ima `fetched_at`, `stale`, `inputs`; ako je Zahtjev 3 prihvaćen, postoji `RoofStoreRequest`. Svako odstupanje upiši na vrh svog radnog dnevnika i koristi imena iz `contracts.ts`.
+- [ ] **Step 3:** `sed -n '1,400p' resources/js/types/contracts.ts` — zapiši tačna imena polja tipova iz tabele „Pretpostavljena polja ugovora". `AssessResponse` ima `fetched_at` i `stale` (uz Zahtjev 1 i `inputs`); `AssessRequest` ima `emapa_building_id`; postoji `RoofStoreRequest` sa `assessment_id`; `ParametersResponse` je `{ parameters: ParameterItem[] }`; uz Zahtjev 2 `ApiError` ima `errors`. Svako odstupanje upiši na vrh svog radnog dnevnika i koristi imena iz `contracts.ts`.
 - [ ] **Step 4:** `ls resources/js/fixtures/ && grep -c '' resources/js/fixtures/{assess,assess.request,buildings-at.emapa,buildings-at.overture,parameters}.json` → svih pet postoji. `assess.json` sadrži `4994`, `1280.4`, `3900`, `4145` i 12 mjesečnih vrijednosti (`246` … `219`); `parameters.json` sadrži ključeve `price_per_kwp`, `default_tilt_sloped`, `usable_factor`, `panel_wp_per_m2`, `discount_rate_a`, `energy_price_vt` (ako fali neki, Task 4 test gradi `ParametersResponse` sam).
 - [ ] **Step 5:** `sed -n '1,200p' resources/js/stores/{map,assessment}.ts resources/js/lib/{api,format}.ts resources/js/components/source-badge.tsx` → postoje `useMapStore`, `useAssessmentStore`, `apiGet`, `apiPost`, `ApiError`, `formatNumber`, `formatDate`, `SourceBadge` sa potpisima iz Faze A Task 10. Zapiši kako `lib/api.ts` bira primjer u režimu `VITE_USE_FIXTURES`.
-- [ ] **Step 6:** `cat resources/js/pages/assess/{details,result}.tsx resources/js/app.tsx routes/web/pages.php` → ljušture postoje; zapiši kako stranica dobija layout i props (`result` dobija `assessment: string`) i da li `/procjena/{assessment}` koristi vezivanje modela. `ls resources/js/routes resources/js/routes/api` → postoje `map`, `assess.details`, `assess.result`, `pack`, `login`, `roofs.show`, `api.assess`, `api.parameters`, `api.roofs.store` (i `api.assessments.show` uz Zahtjev 2).
+- [ ] **Step 6:** `cat resources/js/pages/assess/{details,result}.tsx resources/js/app.tsx routes/web/pages.php` → ljušture postoje; zapiši kako stranica dobija layout i props (`result` dobija `assessment: string`) i da li `/procjena/{assessment}` koristi vezivanje modela. `ls resources/js/routes resources/js/routes/api` → postoje `map`, `assess.details`, `assess.result`, `pack`, `login`, `roofs.show`, `api.assess`, `api.parameters`, `api.roofs.store`, `api.assessments.show`.
 - [ ] **Step 7:** `grep -n "auth" app/Http/Middleware/HandleInertiaRequests.php` → dijeli se `auth.user` (ili `null`). `ls resources/js/components/ui/` → postoje `button`, `toggle-group`, `slider`, `skeleton`, `badge`.
 - [ ] **Step 8:** `grep -rn "tok: assess-ui" tests/` → zapiši nalaze (očekuje se nijedan). Ako bilo koji korak 3–7 pokaže da nešto iz Faze A fali, stani i javi: `hc send t151 "tok assess-ui: Task 1, nedostaje <šta>"`.
 

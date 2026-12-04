@@ -12,13 +12,12 @@
 
 ## Zahtjev za izmjenu ugovora
 
-Orkestrator odlučuje prije pokretanja. Koraci i testovi označeni sa **[ZIU-n]** zavise od tačke n. Ako se tačka odbije, orkestrator ih briše prije pokretanja. Posljedica odbijanja je navedena uz svaku tačku.
+Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan ih izvršava bez uslova, a Task 1 Step 4 provjerava da su u kodu.
 
 1. **eMapa zgrada u zahtjevu procjene — prihvaćeno (pin orkestratora 4.12.).** `AssessRequest` i `AssessInput` imaju opciono `emapa_building_id` (`?int $emapaBuildingId = null`, iz klika na eMapa zgradu). Tok iz keširanog reda `buildings_emapa` uzima obris, katastarsku površinu, visinu `h` i parcelu i ne zove eMapu. Koraci ovog plana se zato izvršavaju bez uslova.
-2. **`stale` i `fetched_at` u odgovoru procjene.** U `assess.json` i u TS `AssessResponse` dodaju se ključevi na vrhu: `"stale": false` (`boolean`) i `"fetched_at": "2026-12-04T09:45:49Z"` (`string`, ISO 8601 UTC).
+2. **`stale` i `fetched_at` u odgovoru procjene — prihvaćeno.** U `assess.json` i u TS `AssessResponse` dodaju se ključevi na vrhu: `"stale": false` (`boolean`) i `"fetched_at": "2026-12-04T09:45:49Z"` (`string`, ISO 8601 UTC).
    *Zašto:* dizajn spec §10 i NFR-3 traže da se, kad PVGIS ne odgovori, vrati sačuvan rezultat „sa `stale: true` i `fetched_at`". To prikazuje ekran `stanje-izvor-nedostupan`.
-   *Ako se odbije:* tok ih ipak šalje, jer dodatni ključevi ne ruše ugovorni test. UI ih tada nema u tipu.
-3. **Oblik `pack.json`.** Faza A ga ne određuje, a dijele ga ovaj tok i `cedis-pack`. Prijedlog:
+3. **Oblik `pack.json` — prihvaćeno, ovo je ugovor** (dijele ga ovaj tok i `cedis-pack`):
 
    ```json
    {
@@ -43,16 +42,11 @@ Orkestrator odlučuje prije pokretanja. Koraci i testovi označeni sa **[ZIU-n]*
    ```
 
    Stalni tekst obrasca ostaje u frontendu `cedis-pack`, jer nije podatak procjene: „sunce", „g) fotonaponski sa invertorom", „paralelan rad sa mrežom", „0,4 kV" i podnožje 153-DEV. Polje bez podatka ima `{"value": null, "src": "user"}` i popunjava ga korisnik u pregledaču.
-   *Ako se odbije:* orkestrator prije pokretanja upisuje u Task 7 ključeve iz `pack.json` Faze A. Značenje polja ostaje kao u tabeli Task 7.
-4. **`AssessmentService::refreshStale(): int`.** Interfejs dobija ovu metodu, a tijelo `RefreshAssessments::handle` postaje `$service->refreshStale();`.
+4. **`AssessmentService::refreshStale(): int` — prihvaćeno.** Interfejs dobija ovu metodu, a tijelo `RefreshAssessments::handle` postaje `$service->refreshStale();`.
    *Zašto:* posao sedmično obnavlja procjene starije od 30 dana (SPEC §11), a ugovor ima samo `assess()`, pa tijelo posla „samo poziva servis" nema šta da pozove.
-   *Ako se odbije:* Task 9 se briše, a posao ostaje kakav ga je napravila Faza A.
-5. **`GET /api/assessments/{assessment}`** (ime `api.assessments.show`, kontroler `Api\Assessment\ShowAssessmentController`, bez middleware-a, primjer `assess.json`, tok `pvgis-assess`).
+5. **`GET /api/assessments/{assessment}` — prihvaćeno** (ime `api.assessments.show`, kontroler `Api\Assessment\ShowAssessmentController`, bez middleware-a, primjer `assess.json`, tok `pvgis-assess`).
    *Zašto:* stranice `/procjena/{assessment}` i `/dokumentacija/{assessment}` dobijaju samo id. Poslije osvježavanja stranice inače nema puta do rezultata.
-   *Ako se odbije:* Task 8 se briše.
-6. **`AssessResponse.id` je `string | null`.** Pin Faze A traži `assessments.kwp > 0`, a pravila za malu potrošnju vraćaju `kwp = null` (rules R3, „Voltis ne preporučuje sistem"). Takva procjena se ne upisuje i odgovor ima `"id": null`. TS tip `AssessResponse.id` postaje `string | null`, a `assess.json` ostaje sa uuid-om.
-   *Zašto:* bez upisa nema lažnog reda sa `kwp = 0` koji bi `auth-roofs` mogao pretvoriti u krov. Korisnik ipak vidi pravila i objašnjenje zašto nema sistema (dizajn spec §6.2, `result.hero` „Za ovaj unos Voltis ne preporučuje sistem.").
-   *Ako se odbije:* orkestrator bira jedno od dva: kolona `assessments.kwp` postaje nullable (tok tada upisuje `null` za `kwp`, `kwh_year`, `kwh_month`), ili tok vraća 422 na `consumption.value`. Tekst greške za 422 tada daje orkestrator.
+6. **Procjena bez preporučene snage — odluka: `id` ostaje `string`, a `assessments.kwp > 0`.** Procjena se uvijek upisuje (dizajn spec §6.3). Iznos računa koji se još ne može pretvoriti u kWh daje 422 na `consumption.value` sa T1. Za potrošnju premalu za sistem (rules R3 vraća `kwp = null`, npr. 50 kWh/god) odluka ne kaže ništa posebno. Plan zato i tu vraća 422 na `consumption.value`, sa T5 (tekst upozorenja R3 iz toka rules), i ništa ne upisuje.
 
 ## Global Constraints
 
@@ -64,16 +58,17 @@ Orkestrator odlučuje prije pokretanja. Koraci i testovi označeni sa **[ZIU-n]*
 - PVGIS se zove samo sa servera, sa keširanjem i najviše 2 ponovna pokušaja (dizajn spec §10, NFR-7). Nijedan test ne izlazi na mrežu (`Http::preventStrayRequests()`). Jedini mrežni koraci su jednokratna snimanja fixture-a u Task 2 i Task 10, van Pest-a.
 - Zaokruživanje: `area_m2` na 2 decimale (eMapa vrijednost ide kakva jeste), `usable_area_m2` i `max_kwp` na 1 decimalu (`max_kwp` se računa iz nezaokružene iskoristive površine), `specific_yield` na 1 decimalu, `kwh_year` i svaki `kwh_month` na cijeli kWh (kao `real-data.json`: 4.994). U testovima su brojevi iz JSON-a `float` (`4994.0`).
 - Kolone `assessments.{lat, lng, tilt_deg, aspect_deg, kwp, kwh_year, specific_yield}` i `roofs.{tilt_deg, aspect_deg}` su `real` (float4), a model Faze A nema float cast. Ko ih čita iz baze (presenteri, `voltis:validate`) radi `round((float) $v, n)` sa brojem decimala iz pravila iznad (lat/lng 6, uglovi 1, `kwp` 1). Tako u JSON-u nema stringa ni ostatka float4 (`1280.4000244`).
-- Pinovi Faze A za tabelu `assessments`: `inputs` je tačno tijelo `AssessRequest` (isti ključevi kao `resources/js/fixtures/assess.request.json`, ništa više); `horizon` je tačno `{terrain: 36, buildings: 36|null, combined: 36}`; `kwp > 0`. Ključevi izvora horizonta (`HorizonResult::$sourceKeys`) zato idu u `roof_geometry.horizon_source_keys`, a procjena bez preporučene snage se ne upisuje [ZIU-6]. `auth-roofs` pravi krov iz `inputs`, `horizon.combined`, `kwp`, `tilt_deg` i `aspect_deg`.
+- Pinovi Faze A za tabelu `assessments`: `inputs` je tačno tijelo `AssessRequest` (isti ključevi kao `resources/js/fixtures/assess.request.json`, ništa više); `horizon` je tačno `{terrain: 36, buildings: 36|null, combined: 36}`; `kwp > 0`. Ključevi izvora horizonta (`HorizonResult::$sourceKeys`) zato idu u `roof_geometry.horizon_source_keys`. Procjena se uvijek upisuje, a `id` je uvijek uuid; kad nema preporučene snage, zahtjev dobija 422 (T5). `auth-roofs` pravi krov iz `inputs`, `horizon.combined`, `kwp`, `tilt_deg` i `aspect_deg`.
 - eMapa se iz ovog toka ne zove. Sve o eMapa zgradi dolazi iz keširanog reda `buildings_emapa` po `emapa_building_id`: obris, `area_m2`, `height_m` (= `h`) i parcela. `roof_code` se ne koristi u računu, jer `roof_type` stiže u zahtjevu (UI ga predlaže iz `roof_code`). Susjedi za horizont od zgrada su samo iz baze (FR-17, roof-geometry).
 - CO₂ je jedna vrijednost: `Co2Result::$ifi` sa faktorom `emission_factor_ifi` (odluka tima). `gridLow` i `gridHigh` se ne prikazuju.
 - Svaki broj u odgovoru je `Sourced` (`App\Support\Sourced::of`). Odgovor nosi `sources` iz `App\Support\Sources::collect(...)` nad svim korišćenim ključevima. `sources.pvgis.date` je datum `fetched_at` te procjene.
 - Privatnost (SPEC §13, §14): server ne prima i ne vraća ime, JMB, adresu stanovanja ni telefon. Paket sadrži samo tehnička polja.
 - Tekstovi za korisnike su na crnogorskom (ijekavica) i moraju biti tačno ovakvi:
-  - **T1:** `Iznos računa još ne možemo pretvoriti u kWh jer tarife nijesu potvrđene. Unesi potrošnju u kWh.`
+  - **T1:** `Iznos računa još ne možemo pretvoriti u kWh — unesite potrošnju u kWh.` (dizajn spec §6.3)
   - **T2:** `Potrošnja mora biti veća od 0 kWh godišnje.`
   - **T3:** `Obris krova nije ispravan. Nacrtaj krov ponovo.`
   - **T4:** `PVGIS ne odgovara, a za ovaj krov još nema sačuvanog rezultata. Pokušaj ponovo za nekoliko minuta.`
+  - **T5:** `Preporučena snaga je manja od 0,1 kWp, pa Voltis ne preporučuje sistem.` (upozorenje R3 iz toka rules, doslovno)
   Kod, izuzeci, log ključevi i izlaz komande su na engleskom.
 - PHP: vitičaste zagrade uvijek, promovisani konstruktori, eksplicitni povratni tipovi, PHPDoc oblici nizova. Model se upisuje sa `forceFill(...)->save()`, nezavisno od `$fillable` Faze A. `vendor/bin/pint --dirty --format agent` ide prije svakog commita.
 
@@ -82,7 +77,7 @@ Orkestrator odlučuje prije pokretanja. Koraci i testovi označeni sa **[ZIU-n]*
 1. **PVGIS ne odgovara** (timeout, 5xx). Za isti unos koji već ima sačuvanu procjenu vraća se 200 sa `stale: true`, istim `id` i starim `fetched_at`. Bez sačuvane procjene vraća se 503 sa T4, bez reda u bazi i bez ijednog izmišljenog broja. → Task 5, Task 6.
 2. **Potrošnja koja se ne može pretvoriti** (mjesečni račun dok tarife nemaju vrijednost) ili je 0 (dvanaest nula, mali račun). Očekuje se 422 na `consumption.value` sa T1 ili T2, prije bilo kog poziva PVGIS-a. → Task 5, Task 6.
 3. **Neispravan nacrtan obris** (dvije tačke, kolinearne tačke, lat > 90, previše tačaka). Očekuje se 422 na `polygon` sa T3, nikad 500 i nikad pogrešna površina. „Leptir" se popravlja (to radi roof-geometry). → Task 4, Task 6.
-4. **Nema preporučene snage** (potrošnja 50 kWh/god → `kwp = null`). Proizvodnja, investicija, ušteda i CO₂ su `null`, a ne 0. Procjena se ne upisuje (`assessments.kwp > 0`), pa je `id` `null` [ZIU-6]. Izabrana snaga iznad priključka ostaje, ali je `pack_eligible = false`. → Task 5, Task 6.
+4. **Nema preporučene snage** (potrošnja 50 kWh/god → rules `kwp = null`). Očekuje se 422 na `consumption.value` sa T5, bez reda u bazi i bez nula u proizvodnji. Izabrana snaga iznad priključka ostaje, ali je `pack_eligible = false`. → Task 5, Task 6.
 5. **Neispravan ili nepostojeći UUID** u `/api/assessments/{assessment}/pack` daje 404, nikad 500 (Postgres ne prima `not-a-uuid` kao `uuid`). → Task 7.
 
 ## Struktura fajlova
@@ -93,12 +88,12 @@ Orkestrator odlučuje prije pokretanja. Koraci i testovi označeni sa **[ZIU-n]*
 | `app/Services/Assessment/AssessInputData.php` | `AssessInput` ↔ normalizovan niz (zahtjev, kolona `inputs`, ključ za „posljednji rezultat") |
 | `app/Services/Assessment/RoofSubject.php`, `RoofSubjectResolver.php` | od `building_id` / `emapa_building_id` / `polygon` do obrisa, izvora, površine iz katastra, visine i ključa isključenja |
 | `app/Services/Assessment/AssessedRoof.php`, `RoofAssessor.php` | geometrija, azimut, nagib, horizont, iskoristiva površina, maks. snaga — blok `roof` |
-| `app/Services/Assessment/PvgisAssessmentService.php` | `AssessmentService`: potrošnja, PVGIS, pravila, isplativost, CO₂, upis; `refreshStale` [ZIU-4] |
+| `app/Services/Assessment/PvgisAssessmentService.php` | `AssessmentService`: potrošnja, PVGIS, pravila, isplativost, CO₂, upis; `refreshStale` |
 | `app/Services/Assessment/AssessmentUnavailable.php` | izuzetak: PVGIS pao, uz posljednji rezultat za isti unos ili `null` |
 | `app/Services/Assessment/AssessmentPresenter.php`, `PackPresenter.php` | `Assessment` → JSON iz ugovora (`assess.json`, `pack.json`) |
 | `app/Http/Requests/Assessment/AssessRequest.php` | validacija i `toAssessInput()` |
-| `app/Http/Controllers/Api/Assessment/{AssessController,AssessmentPackController,ShowAssessmentController}.php` | tanki kontroleri (Show: [ZIU-5]) |
-| `routes/api/assess.php` | `whereUuid('assessment')`; ruta show [ZIU-5] |
+| `app/Http/Controllers/Api/Assessment/{AssessController,AssessmentPackController,ShowAssessmentController}.php` | tanki kontroleri (Show:) |
+| `routes/api/assess.php` | `whereUuid('assessment')`; ruta show |
 | `app/Console/Commands/Assessment/ValidateEngineCommand.php` | `voltis:validate`: pv-engine naspram PVGIS-a nad TMY |
 | `tests/Feature/Assessment/Support/{PvgisFake,AssessFixtures}.php` | lažni PVGIS po URL-u, podaci krova 2090/144, upis zgrada, parcela i parametara |
 | `tests/Feature/Assessment/Fixtures/{pvgis_optimal,pvgis_tmy_48h}.json` | snimljeni PVGIS odgovori (Task 2, Task 10) |
@@ -148,14 +143,13 @@ Ako se potpis razlikuje: `hc send t151 "tok pvgis-assess: ugovor se razlikuje: <
 - [ ] **Step 4: Stanje zahtjeva za izmjenu ugovora**
 
 ```bash
-grep -n '"stale"\|"fetched_at"' resources/js/fixtures/assess.json            # [ZIU-2]
-cat resources/js/fixtures/pack.json                                          # [ZIU-3]
-grep -n "refreshStale" app/Contracts/AssessmentService.php app/Jobs/RefreshAssessments.php   # [ZIU-4]
-grep -n "api.assessments.show" routes/api/assess.php                         # [ZIU-5]
-grep -n "id: string | null" resources/js/types/contracts.ts                 # [ZIU-6]
+grep -n '"stale"\|"fetched_at"' resources/js/fixtures/assess.json
+cat resources/js/fixtures/pack.json
+grep -n "refreshStale" app/Contracts/AssessmentService.php app/Jobs/RefreshAssessments.php
+grep -n "api.assessments.show" routes/api/assess.php
 ```
 
-Expected: za svaku prihvaćenu tačku postoji pogodak, a `pack.json` ima ključeve iz ZIU-3. Za tačku koja nije primijenjena, a njeni koraci nijesu obrisani iz plana: `hc send t151 "tok pvgis-assess: ZIU-<n> nije primijenjen"` i čekaj odgovor.
+Expected: svaka komanda ima pogodak, a `pack.json` ima ključeve iz tačke 3 gore. Ako nešto fali: `hc send t151 "tok pvgis-assess: Faza A nema <šta>"` i čekaj odgovor.
 
 ---
 
@@ -407,8 +401,8 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
        - `econ = savings->calculate(new EconomicsInput(rec.kwp, kwhYear, kwhMonth, annual, hasDiscount, overrides.price_per_kwp))`;
        - `co2 = co2->calculate(kwhYear)`.
 
-       Kad je `rec.kwp` `null`, ništa od ovoga se ne poziva.
-    6. Model se puni sa `forceFill` po tabeli ispod. Kad je `rec.kwp !== null`, slijedi `save()`. Kad je `null`, model se vraća neupisan (`exists === false`, `id === null`), jer je `assessments.kwp > 0` [ZIU-6]. Tada su `kwp`, `kwh_year` i `kwh_month` `null`.
+       Kad je `rec.kwp` `null`, baca se `ValidationException::withMessages(['consumption.value' => [T5]])` i ništa se ne upisuje (`assessments.kwp > 0`, dizajn spec §6.3).
+    6. Upis (`forceFill`, pa `save`):
 
 | Kolona | Vrijednost |
 |---|---|
@@ -437,7 +431,7 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
        - `breakdown` = `econ.breakdown` 1:1;
        - `source_keys` = `econ.sourceKeys`.
 
-       Bez sistema sve četiri vrijednosti su `null`, `investment.src` je `param:price_per_kwp`, `breakdown` je `null`, a `source_keys` je `[]`. Za krov van Crne Gore (`in_montenegro === false`) `savings_year` i `payback_years` su uvijek `null`, jer crnogorske tarife i neto mjerenje tu ne važe (R4: „crnogorska pravila za kupce-proizvođače ne važe"). Investicija i CO₂ ostaju.
+       Za krov van Crne Gore (`in_montenegro === false`) `savings_year` i `payback_years` su uvijek `null`, jer crnogorske tarife i neto mjerenje tu ne važe (R4: „crnogorska pravila za kupce-proizvođače ne važe"). Investicija i CO₂ ostaju.
     7. `SourceUnavailable` iz koraka 2 ili 3 hvata se i baca se `AssessmentUnavailable`. Njen `lastKnown` je posljednja procjena (`created_at desc`) sa istim unosom: `whereRaw('inputs = ?::jsonb', [json_encode(AssessInputData::toArray(in))])`, ili `null`.
 
 - [ ] **Step 1: Napiši test koji pada** — `AssessmentServiceTest` (`beforeEach`: seed `ParametersSeeder` i `MontenegroBorderSeeder`, `travelTo('2026-12-04 10:45:00')`, `Sleep::fake()`, `PvgisFake::up()`):
@@ -481,11 +475,7 @@ it('assesses the showcase roof like real-data.json', function () {
     - `economics.investment.value === 5000.0`;
     - `explanation` pravila R2 i R3 je `'Ne važi: snagu si izabrao sam (5 kWp).'`.
   - `it('keeps a chosen power above the connection but withholds the pack')` — `overrides.kwp: 12` → `kwp === 12.0`, `pack_eligible === false`, `warnings` sadrži `'Snaga (12 kW) prelazi priključnu snagu (11 kW): paket dokumenata se ne pravi.'`.
-  - `it('recommends no system for tiny consumption')` — `consumption.value: 50`:
-    - [ZIU-6] `exists === false`, `id === null`, `Assessment::count() === 0`;
-    - `rules_fired.kwp === null`, `kwp`, `kwh_year` i `kwh_month` su `null`, `specific_yield === 1280.4`;
-    - četiri vrijednosti u `economics` su `null`, `economics.breakdown === null`, `economics.source_keys === []`;
-    - `rules_fired.warnings === ['Preporučena snaga je manja od 0,1 kWp, pa Voltis ne preporučuje sistem.']`.
+  - `it('refuses consumption too small for a system')` — `consumption.value: 50` → `ValidationException`, `errors()['consumption.value'] === [T5]`, `Assessment::count() === 0`.
   - `it('refuses a bill it cannot convert yet')` — `consumption: {kind: bill_monthly_eur, value: 50, values: null}` → `ValidationException`, `errors()['consumption.value'] === [T1]`, `Http::recorded()` je prazan.
   - `it('refuses zero consumption')` — `kwh_monthly` sa 12 nula → `[T2]` i nijedan PVGIS poziv.
   - `it('reuses PVGIS answers for the same roof')` — dvaput isti unos → dva reda u `assessments`, `PvgisFake::calls('PVcalc') === 1`, `calls('printhorizon') === 1`.
@@ -555,17 +545,17 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
 
     Za `attributes()` ključ ide u naziv: `building_id` → `zgrada`, `emapa_building_id` → `zgrada (eMapa)`, `polygon` → `obris krova`, `roof_type` → `tip krova`, `tilt_deg` → `nagib`, `aspect_deg` → `strana krova`, `consumption.kind` → `vrsta potrošnje`, `consumption.value` → `potrošnja`, `consumption.values` → `mjesečna potrošnja`, `connection_kw` → `priključna snaga`, `phases` → `broj faza`, `has_discount` → `popust`, `building_type` → `tip objekta`, `overrides.kwp` → `snaga sistema`, `overrides.price_per_kwp` → `cijena po kWp`, `overrides.usable_factor` → `iskoristivi dio krova`, `overrides.panel_wp_per_m2` → `snaga panela po m²`.
   - `AssessmentPresenter::__construct()` (bez zavisnosti) i `present(Assessment $a, bool $stale = false): array`. Rezultat ima ključeve:
-    - `id` (`null` za neupisanu procjenu [ZIU-6]);
+    - `id`;
     - `roof` — iz `roof_geometry`, samo ključevi ugovora: `area_m2`, `usable_area_m2`, `max_kwp`, `aspect_deg`, `tilt_deg`, `centroid`, `in_montenegro`;
     - `horizon` — `{terrain, buildings, combined}`;
     - `production`:
       - `kwp` = `Sourced::of(rules_fired.kwp, inputs.overrides.kwp !== null ? 'user' : 'rules')`;
-      - `kwh_year` i `kwh_month` = `Sourced` sa `src 'pvgis'` i `unit 'kWh'`, a `null` kad je `rules_fired.kwp` `null`;
+      - `kwh_year` i `kwh_month` = `Sourced` sa `src 'pvgis'` i `unit 'kWh'`;
       - `specific_yield` = `Sourced` sa `unit 'kWh/kWp'` i `src 'pvgis'`;
     - `recommendation` — `rules_fired` bez promjena;
     - `economics` — bez `source_keys`;
     - `sources` — `Sources::collect` nad sortiranim jedinstvenim skupom: svi `src` iz `roof_geometry` (uključujući `roof_height_m`), `production` i `economics`, plus `roof_geometry.horizon_source_keys`, `economics.source_keys` i `rules`. Datum u `sources.pvgis.date` je `fetched_at->toDateString()`;
-    - [ZIU-2] `stale` i `fetched_at` (`toIso8601ZuluString()`).
+    - `stale` i `fetched_at` (`toIso8601ZuluString()`).
   - `AssessController::__invoke(AssessRequest $request, AssessmentService $service, AssessmentPresenter $presenter): JsonResponse`:
     - uspjeh → 200 sa `present($a)`;
     - `AssessmentUnavailable` sa `lastKnown` → 200 sa `present($lastKnown, stale: true)`;
@@ -579,12 +569,9 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
     - `roof.area_m2.src === 'user'`, `roof.aspect_deg === ['value' => 54.0, 'src' => 'user']`;
     - `recommendation.pack_eligible === true`, `economics.co2_kg_year.value === 4145.0`;
     - `sources` ima ključeve `pvgis`, `user`, `rules`, `voltis`, `param:price_per_kwp`, `param:emission_factor_ifi`, `param:usable_factor`, `param:panel_wp_per_m2`, a `sources['param:price_per_kwp']['needs_source'] === true` i `sources.pvgis.date === '2026-12-04'`;
-    - [ZIU-2] `stale === false`, `fetched_at === '2026-12-04T10:45:00Z'`.
+    - `stale === false`, `fetched_at === '2026-12-04T10:45:00Z'`.
   - `it('marks the chosen power as the user\'s')` — `overrides.kwp: 5` → `production.kwp === ['value' => 5.0, 'src' => 'user']`.
-  - `it('shows no production or money without a recommended system')` — `consumption.value: 50`:
-    - 200, [ZIU-6] `id === null`, `Assessment::count() === 0`;
-    - `production.kwp.value`, `production.kwh_year.value` i `production.kwh_month.value` su `null`, a `production.specific_yield.value === 1280.4`;
-    - `economics.investment.value`, `economics.co2_kg_year.value` i `economics.breakdown` su `null`.
+  - `it('refuses consumption too small for a system')` — `consumption.value: 50` → 422, `json('errors')['consumption.value'] === [T5]`, `Assessment::count() === 0`.
   - `it('rejects invalid requests', fn (array $changes, string $field) => …)` — svaki slučaj vraća 422 sa `assertJsonValidationErrors([$field])` i `PvgisFake::calls(...)` je 0 za sve. Dataset:
     - `roof_type: null` → `roof_type`, sa porukom `'Polje tip krova je obavezno.'` (oblik iz `lang/cnr/validation.php`);
     - `roof_type: 'hip'` → `roof_type`;
@@ -602,7 +589,7 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
   - `it('serves the last result when PVGIS is down')`:
     - prvi POST → 200;
     - `Cache::flush()`, `PvgisFake::down()`, isti POST → 200, `id` je isti kao prvi;
-    - [ZIU-2] `stale === true` i `fetched_at === '2026-12-04T10:45:00Z'`, i kad se `travelTo` pomjeri za 1 h prije drugog POST-a.
+    - `stale === true` i `fetched_at === '2026-12-04T10:45:00Z'`, i kad se `travelTo` pomjeri za 1 h prije drugog POST-a.
   - `it('explains a PVGIS outage without a stored result')` — `PvgisFake::down()` → 503 sa `message === T4`, a `Assessment::count() === 0`.
   - `it('throttles assessments per IP')` — 10 POST-ova sa `{}` → 422, a 11. → 429.
 
@@ -635,7 +622,7 @@ git commit -m "feat(assess): POST /api/assess with validation, sources, stale fa
 **Interfaces:**
 - Consumes: `Assessment` iz Task 5; tabele `parcels` i `buildings_emapa`; `Sources::collect`; `Parameters` (`cedis_decision_days`); `resources/js/fixtures/pack.json`.
 - Produces:
-  - `PackPresenter::__construct(Parameters $parameters)`; `present(Assessment $a): array`. Oblik je iz [ZIU-3]:
+  - `PackPresenter::__construct(Parameters $parameters)`; `present(Assessment $a): array`. Oblik je ugovor `pack.json` (tačka 3 gore):
 
 | Ključ | Izvor vrijednosti |
 |---|---|
@@ -648,7 +635,7 @@ git commit -m "feat(assess): POST /api/assess with validation, sources, stale fa
 | `installed_kw` | `Sourced::of(rules_fired.kwp, <'user' ili 'rules' kao u presenteru>, 'kW')` |
 | `connection_kw` | `Sourced::of(inputs.connection_kw, 'user', 'kW')` |
 | `phases` | `inputs.phases` |
-| `kwh_year`, `kwh_month` | kolone, `src 'pvgis'`, `unit 'kWh'`; `null` kad je `rules_fired.kwp` `null` |
+| `kwh_year`, `kwh_month` | kolone, `src 'pvgis'`, `unit 'kWh'` |
 | `cedis_decision_days` | `Sourced::of(value('cedis_decision_days'), 'param:cedis_decision_days', 'days')` |
 | `assessed_at` | `fetched_at` (ISO 8601 Zulu) |
 | `sources` | `Sources::collect` nad svim `src` iz odgovora |
@@ -692,7 +679,7 @@ git commit -m "feat(assess): technical pack fields for the CEDIS forms"
 
 ---
 
-### Task 8: [ZIU-5] `GET /api/assessments/{assessment}`
+### Task 8: `GET /api/assessments/{assessment}`
 
 **Files:**
 - Create: `app/Http/Controllers/Api/Assessment/ShowAssessmentController.php`
@@ -713,7 +700,7 @@ git commit -m "feat(assess): technical pack fields for the CEDIS forms"
 
 ---
 
-### Task 9: [ZIU-4] `refreshStale` — sedmično osvježavanje
+### Task 9: `refreshStale` — sedmično osvježavanje
 
 **Files:**
 - Modify: `app/Services/Assessment/PvgisAssessmentService.php`
