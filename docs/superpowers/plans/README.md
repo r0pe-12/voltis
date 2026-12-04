@@ -30,7 +30,7 @@ Svaki tok radi u svom worktree-ju (`.worktrees/<ime>`, grana `stream/<ime>`, baz
 | `monitoring-api` | 2 | `app/Http/Controllers/Api/Monitoring/`, `app/Http/Requests/Monitoring/`, `app/Services/Monitoring/`, `routes/api/monitoring.php`, `tests/Feature/Monitoring/` | `Calibrator`, `/forecast`, `/daily`, `/production` | `series` | – |
 | `monitoring-ui` | 2 | `resources/js/pages/monitoring/`, `resources/js/features/monitoring/` | stranice `/moj-krov*` | – (primjeri) | `moj-krov-*`, `unos-proizvodnje-*`, `stanje-prazno-*` |
 | `chat` | 3 | `resources/js/components/chat-panel.tsx`, `resources/js/features/chat/` | `<ChatPanel>` oba izgleda | `map`, `assess-ui` | `mapa-chat-otvoren-*`, chat u `ds-komponente` i `landing-*` |
-| `cedis-pack` | 3 | `resources/js/pages/pack/`, `resources/js/features/pack/`, `app/Http/Controllers/Api/Packs/`, `routes/api/packs.php`, `tests/Feature/Packs/` | stranica `/dokumentacija/{id}`, `/api/packs*` | `pvgis-assess` | `dokumentacija-cedis-*` |
+| `cedis-pack` | 3 | `resources/js/pages/pack/`, `resources/js/features/pack/`, `app/Http/Controllers/Api/Packs/`, `app/Http/Requests/Packs/`, `app/Services/Packs/`, `routes/api/packs.php`, `tests/Feature/Packs/` | stranica `/dokumentacija/{id}`, `/api/packs*` | `pvgis-assess` | `dokumentacija-cedis-*` |
 
 ## Pravila za pisce planova tokova
 
