@@ -6,17 +6,19 @@
 
 **Architecture:** Tri klase u `app/Services/Economics/` čitaju sve brojeve preko `App\Support\Parameters`. Mala vrijednosna klasa `TariffSnapshot` čita grupu ključeva na jedan datum i kaže koji nemaju vrijednost ili čekaju izvor. Ušteda se računa za prvu godinu rada, sa vrijednostima važećim na dan početka rada; u eurima je samo kad su svi korišćeni parametri potvrđeni, inače `null` (investicija i raspodjela kWh se i dalje vraćaju). Testovi su Feature testovi (čitaju tabelu `parameters`) u `tests/Feature/Economics/`.
 
+**Potrošači:** servise poziva samo `pvgis-assess` i rezultat čuva u `assessments.economics` (oblik kolone propisuje plan `pvgis-assess`, oblik `breakdown` ovaj plan). Landing čita CO₂ iz sačuvanog `assessments.economics` i ne zove `Co2Calculator`.
+
 **Tech Stack:** PHP 8.4, Laravel 13, Pest 5, PostgreSQL (tabela `parameters`), Larastan nivo 7.
 
-**Spec:** `docs/SPEC.md` §7 (R4, R5, R8), §8, §16, §20; `docs/superpowers/specs/2026-12-04-voltis-design.md` §6.2 (`economics` u odgovoru), §10, §12.2, §13 (odluke tima: IFI, PDV); plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 5 (`Parameters`), Task 6 (ključevi parametara), Task 7 (ugovori); `docs/design/data/real-data.json` (`pvgis`, `example_inputs`, `economics`); odluke orkestratora od 4.12.2026 (ispod).
+**Spec:** `docs/SPEC.md` §7 (R4, R5, R8), §8, §16, §20; `docs/superpowers/specs/2026-12-04-voltis-design.md` §6.2 (`economics` u odgovoru), §10, §12.2, §13 (odluke tima: IFI, PDV); plan Faze A `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 5 (`Parameters`), Task 6 (ključevi parametara), Task 7 (ugovori), Task 9 (`assess.json`); `docs/design/data/real-data.json` (`pvgis`, `example_inputs`, `economics`); odluke orkestratora od 4.12.2026 (ispod).
 
-## Zahtjev za izmjenu ugovora
+## Zahtjev za izmjenu ugovora — riješeno (4.12.2026)
 
-Stanje poslije odluka orkestratora (4.12.2026):
+Sve stavke su prihvaćene i upisane u Fazu A ili u plan `pvgis-assess`. Nema otvorenih grana: svaka razlika od ovoga u Task 1 je stop.
 
-1. **`ContainerTest` — prihvaćeno.** Provjera `NotImplemented` je dataset sa redom po interfejsu; tok briše samo svoje redove (Task 6).
-2. **Parametri — prihvaćeno u izmijenjenom obliku.** Faza A seed-uje `vat_rate`, `consumption_nt_share` (null), `fixed_fee_monthly_le_8kw` 0.6916, `fixed_fee_monthly_le_16kw` 1.3832, `fixed_fee_monthly_le_34_5kw` 2.9824, `oie_free_kwh_month` 300, `discount_max_kwh_period` 500 (sve `needs_source = true`). Emisioni faktor je samo `emission_factor_ifi` 0.83.
-3. **Oblik `Economics::$breakdown` — prihvaćeno, sa dopunom:** zbog PDV-a i datuma važenja oblik iz Task 3 dobija `valid_on` i `items.vat`. Primjer za krov 2090/144 (tarife nepotvrđene, 5.000 kWh/god, procjena 4.12.2026):
+1. **`ContainerTest` — prihvaćeno.** Provjera `NotImplemented` je dataset sa redom po interfejsu (komentar `// tok: economics`); tok briše samo svoje redove (Task 6).
+2. **Parametri — prihvaćeno u izmijenjenom obliku.** Faza A seed-uje `vat_rate` (null), `consumption_nt_share` (null), `fixed_fee_monthly_le_8kw` 0.6916, `fixed_fee_monthly_le_16kw` 1.3832, `fixed_fee_monthly_le_34_5kw` 2.9824, `oie_free_kwh_month` 300, `discount_max_kwh_period` 500 (sve `needs_source = true`). Emisioni faktor je samo `emission_factor_ifi` 0.83.
+3. **Oblik `Economics::$breakdown` — prihvaćeno, sa dopunom `valid_on` i `items.vat`.** Faza A pravi `economics.breakdown` u `assess.json` po ovom primjeru (krov 2090/144, tarife nepotvrđene, 5.000 kWh/god, procjena 4.12.2026); to je i stvaran ishod `calculate()` nad `ParametersSeeder`-om:
 
    ```json
    {
@@ -39,14 +41,20 @@ Stanje poslije odluka orkestratora (4.12.2026):
    }
    ```
 
-4. **Novo — `ConsumptionConverter` treba priključnu snagu (blokira `bill_monthly_eur`).** Fiksna mjesečna naknada zavisi od stepena priključka, a ni potpis `toAnnualKwh(Consumption $c)` ni `Consumption` je nemaju. Minimalno: `ConsumptionConverter::toAnnualKwh(Consumption $c, float $connectionKw): ?float` (interfejs i prazna klasa u Fazi A); `pvgis-assess` prosljeđuje `AssessInput::$connectionKw`. Ako se odbije: potpis ostaje, a `bill_monthly_eur` uvijek vraća `null` (pvgis-assess daje 422 T1).
-5. **Usklađivanje plana `pvgis-assess` (nije ugovor Faze A, ali tamošnji test inače pada).** Test `values savings once tariffs are confirmed` potvrđuje samo šest tarifa i očekuje 749,1 / 5,2. Po novim pravilima mora potvrditi i `vat_rate` 0.21 i `oie_free_kwh_month` 300 (`needsSource: false`), a za krov 2090/144 očekuje `savings_year` **862.92** i `payback_years` **4.5** (vrijeme testa 4.12.2026).
+4. **`ConsumptionConverter` prima priključnu snagu — prihvaćeno.** Fiksna mjesečna naknada zavisi od stepena priključka, pa je potpis u Fazi A (Task 7) `toAnnualKwh(Consumption $c, float $connectionKw): ?float`; `pvgis-assess` prosljeđuje `AssessInput::$connectionKw`.
+5. **Usklađivanje plana `pvgis-assess` — urađeno.** Tamošnji test `values savings once tariffs are confirmed, but not outside Montenegro` potvrđuje i `vat_rate` 0.21 i `oie_free_kwh_month` 300 (`needsSource: false`) i za krov 2090/144 očekuje `savings_year` **862.92** i `payback_years` **4.5** (vrijeme testa 4.12.2026) — isti brojevi kao Task 4 ovdje.
 
-**Odluke** — prihvaćene od orkestratora: veći popust (38 %); režim iz `kwp` i pragova 16/50 kW; mjesečna ušteda srazmjerno proizvodnji; račun → kWh bez popusta. Nove u ovoj verziji (tim može promijeniti prije pokretanja):
+**Odluke** — sve prihvaćene od orkestratora (4.12.2026):
+- Veći od dva popusta (38 %).
+- Režim iz `kwp` i pragova `simplified_max_kw` / `prosumer_max_kw` (16/50 kW).
+- Mjesečna ušteda srazmjerno mjesečnoj proizvodnji.
+- Račun → kWh bez popusta.
 - Mjesečna potrošnja = godišnja / 12 (ugovor nema mjesečni profil). Pokriveni kWh skidaju vrh mjesečne potrošnje, pa naknada za OIE štedi samo na kWh iznad `oie_free_kwh_month`, a popust umanjuje vrijednost samo onih kWh koji padaju do `discount_max_kwh_period`.
 - PDV se primjenjuje na sve stavke, uključujući višak.
-- Datum važenja `valid_on` = danas (`Europe/Podgorica`) + `cedis_decision_days` — najraniji početak rada (CEDIS odlučuje u 30 dana). Za 4.12.2026 to je 3.1.2027, pa važe cijene mreže od 1.1.2027. `price_per_kwp`, pragovi i tarife se čitaju na taj datum; CO₂ i konverzija računa na današnji (račun je izdat po današnjim cijenama).
+- Datum važenja `valid_on` = danas (`Europe/Podgorica`) + `cedis_decision_days` — najraniji početak rada (CEDIS odlučuje u 30 dana). Za 4.12.2026 to je 3.1.2027, pa važe cijene od 1.1.2027. `price_per_kwp`, pragovi i tarife se čitaju na taj datum; CO₂ i konverzija računa na današnji (račun je izdat po današnjim cijenama).
 - Stepen fiksne naknade se čita iz imena ključa `fixed_fee_monthly_le_<granica>kw` (`34_5` = 34,5), pa granice nijesu u kodu: bira se najmanja granica ≥ priključne snage; iznad najveće → `null`.
+- Kad za ključ važi više redova, `Parameters::get` vraća red sa najkasnijim `valid_from` ≤ datum (Faza A Task 5). Nove cijene se dodaju kao novi red bez zatvaranja starog; test u Task 4 to koristi.
+- Van Crne Gore `pvgis-assess` vraća cijeli blok `economics` (uključujući `breakdown`) kao `null`. Servisi ovog toka ne znaju za lokaciju i `EconomicsInput` ostaje bez `inMontenegro`; `breakdown.regime` zato nikad ne protivreči `recommendation.regime: out_of_scope`.
 
 ## Global Constraints
 
@@ -64,7 +72,7 @@ Stanje poslije odluka orkestratora (4.12.2026):
 ## Review Focus
 
 1. **Parametar ima broj, ali `needs_source = true`** (uključujući `vat_rate` i `oie_free_kwh_month`) — korisnik ne smije vidjeti uštedu u eurima dok tim ne potvrdi izvor; investicija se ipak prikazuje. → test u Task 3.
-2. **Promjena cijena 1.1.2027** — procjena urađena u decembru 2026. mora koristiti cijene važeće na početku rada (3.1.2027), a procjena iz novembra 2026. one iz 2026. → test u Task 4.
+2. **Promjena cijena 1.1.2027** — procjena urađena u decembru 2026. mora koristiti cijene važeće na početku rada (3.1.2027), a procjena iz novembra 2026. one iz 2026.; red iz 2026. ostaje otvoren (`valid_to = null`), a pobjeđuje kasniji `valid_from`. → test u Task 4.
 3. **Proizvodnja veća od potrošnje, potrošnja 0, ili mjesečna potrošnja ispod 300 / iznad 500 kWh** — višak vrijedi samo energiju; OIE ušteda samo iznad 300 kWh mjesečno; popust samo do 500 kWh. → testovi u Task 4.
 4. **Mjesečni račun manji od PDV-a i fiksne naknade, račun tačno oko praga od 300 kWh, priključak iznad 34,5 kW** — 0 kWh (nikad negativno), obje grane formule, `null` bez stepena. → testovi u Task 5.
 5. **Snaga tačno na granici 16 kW ili 50 kW** — 16,00 je neto mjerenje, 16,01 neto obračun, 50,00 neto obračun, 50,01 van obima (ušteda `null`). → test u Task 3.
@@ -79,12 +87,12 @@ Stanje poslije odluka orkestratora (4.12.2026):
 - Consumes (Faza A, mora postojati tačno ovako):
   - `App\Contracts\SavingsCalculator::calculate(EconomicsInput $in): Economics`
   - `App\Contracts\Co2Calculator::calculate(float $kwhYear): Co2Result`
-  - `App\Contracts\ConsumptionConverter::toAnnualKwh(Consumption $c, float $connectionKw): ?float` (Zahtjev 4)
+  - `App\Contracts\ConsumptionConverter::toAnnualKwh(Consumption $c, float $connectionKw): ?float`
   - `App\Contracts\Data\EconomicsInput(float $kwp, float $kwhYear, array $kwhMonth, float $annualConsumptionKwh, bool $hasDiscount, ?float $pricePerKwpOverride)`
   - `App\Contracts\Data\Economics(?float $investment, ?float $savingsYear, ?float $paybackYears, array $breakdown, array $sourceKeys)`
   - `App\Contracts\Data\Co2Result(?float $ifi, ?float $gridLow, ?float $gridHigh)`
   - `App\Contracts\Data\Consumption(string $kind, ?float $value, ?array $values)` — `kind`: `kwh_year`|`bill_monthly_eur`|`kwh_monthly`
-  - `App\Support\Parameters::get(string $key, ?CarbonInterface $at = null): ParameterValue`, `all(): Collection<ParameterValue>` (singleton, keš ključ `voltis.parameters`); `ParameterValue->key: string`, `->value: ?float`, `->needsSource: bool`
+  - `App\Support\Parameters::get(string $key, ?CarbonInterface $at = null): ParameterValue` (važeći red: `valid_from` ≤ datum i `valid_to` null ili ≥ datum; od više važećih pobjeđuje najkasniji `valid_from`; nijedan → `MissingParameter`), `value(string $key): ?float`, `all(): Collection<ParameterValue>` (singleton, keš 10 min, ključ `voltis.parameters`); `ParameterValue->key: string`, `->value: ?float`, `->needsSource: bool`
   - Vezivanje u `VoltisServiceProvider`: ugovori → `App\Services\Economics\{NetMeteringSavingsCalculator, EmissionFactorCo2Calculator, TariffConsumptionConverter}`
   - `Database\Seeders\ParametersSeeder` sa ključevima iz Faze A Task 6 (uključujući one iz Zahtjeva 2), `valid_from = 2026-01-01`
 
@@ -96,12 +104,12 @@ Expected: `stream/economics`, `faza-a-ok`, `.env:DB_DATABASE=voltis_economics`, 
 - [ ] **Step 2: Potpisi ugovora**
 
 Run: `cat app/Contracts/{SavingsCalculator,Co2Calculator,ConsumptionConverter}.php app/Contracts/Data/{EconomicsInput,Economics,Co2Result,Consumption}.php`
-Expected: potpisi i redosljed polja tačno kao u Interfaces iznad. Ako `toAnnualKwh` nema `float $connectionKw`, Zahtjev 4 nije primijenjen — vidi Task 5 Step 3. Svaka druga razlika: `hc send t151 "tok economics: ugovor se razlikuje od plana: <razlika>"` i stani.
+Expected: potpisi i redosljed polja tačno kao u Interfaces iznad. Svaka razlika: `hc send t151 "tok economics: ugovor se razlikuje od plana: <razlika>"` i stani.
 
 - [ ] **Step 3: Parametri i provjera `NotImplemented`**
 
-Run: `grep -c -E "vat_rate|consumption_nt_share|fixed_fee_monthly_le_|oie_free_kwh_month|discount_max_kwh_period|cedis_decision_days|emission_factor_ifi" database/seeders/ParametersSeeder.php; grep -n -E "Economics|Co2|Consumption" tests/Feature/Foundation/ContainerTest.php`
-Expected: 9 (ili više) pogodaka u seederu; u `ContainerTest` po jedan red dataset-a za `SavingsCalculator`, `Co2Calculator`, `ConsumptionConverter`. Ako nešto fali: `hc send t151 "tok economics: <šta fali>"` i nastavi.
+Run: `grep -oE "vat_rate|consumption_nt_share|fixed_fee_monthly_le_[0-9_]+kw|oie_free_kwh_month|discount_max_kwh_period|cedis_decision_days|emission_factor_ifi" database/seeders/ParametersSeeder.php | sort -u | wc -l; grep -c "tok: economics" tests/Feature/Foundation/ContainerTest.php; grep -n "tok: economics" tests/Feature/Foundation/ContainerTest.php`
+Expected: `9` (različitih ključeva, bez obzira na raspored seedera); `3`; tri reda dataset-a — za `SavingsCalculator`, `Co2Calculator`, `ConsumptionConverter`. Ako nešto fali: `hc send t151 "tok economics: <šta fali>"` i nastavi.
 
 - [ ] **Step 4: Testovi Faze A prolaze**
 
@@ -125,7 +133,7 @@ Expected: sve PASS ili SKIPPED (skip samo sa razlogom `tok: …`). Ako nešto pa
     - `TARIFFS = ['energy_price_vt' => 0.10, 'energy_price_nt' => 0.05, 'network_fee_vt' => 0.04, 'network_fee_nt' => 0.02, 'network_losses_fee' => 0.01, 'oie_fee' => 0.01, 'oie_free_kwh_month' => 300.0, 'vat_rate' => 0.21]` — sve što ušteda neto mjerenja bez popusta traži
     - `DISCOUNT = ['discount_rate_a' => 0.38, 'discount_rate_b' => 0.215, 'discount_max_kwh_period' => 500.0]`
     - `BILL = ['consumption_nt_share' => 0.3]`
-    - `setParameters(array<string, ?float> $values, bool $needsSource = false, string $validFrom = '2026-01-01', ?string $validTo = null): void` — `DB::table('parameters')->updateOrInsert(['key' => $key, 'valid_from' => $validFrom], ['value' => …, 'needs_source' => …, 'valid_to' => $validTo, 'source_label' => 'test'])` za svaki ključ, zatim `Cache::forget('voltis.parameters')` i `app()->forgetInstance(Parameters::class)` (singleton i keš bi inače vratili stare vrijednosti).
+    - `setParameters(array<string, ?float> $values, bool $needsSource = false, string $validFrom = '2026-01-01'): void` — `DB::table('parameters')->updateOrInsert(['key' => $key, 'valid_from' => $validFrom], ['value' => …, 'needs_source' => …, 'valid_to' => null, 'source_label' => 'test'])` za svaki ključ (podrazumijevani `validFrom` prepisuje red iz `ParametersSeeder`-a), zatim `Cache::forget('voltis.parameters')` i `app()->forgetInstance(Parameters::class)` (singleton i keš bi inače vratili stare vrijednosti).
     - `input(float $kwp = 3.9, float $kwhYear = 4994.0, ?array $kwhMonth = null, float $annualConsumptionKwh = 5000.0, bool $hasDiscount = false, ?float $pricePerKwpOverride = null): EconomicsInput` — `null` mjeseci → `SHOWCASE_KWH_MONTH`.
   - `EmissionFactorCo2Calculator::__construct(Parameters $parameters)`; `calculate(float $kwhYear): Co2Result`.
 
@@ -479,7 +487,7 @@ it('values net billing surplus below the energy price', function () {
 });
 
 it('uses prices valid when the system starts working', function (string $today, string $validOn, float $energy) {
-    EconomicsFixture::setParameters(['energy_price_vt' => 0.10], validTo: '2026-12-31');
+    EconomicsFixture::setParameters(['energy_price_vt' => 0.10]);
     EconomicsFixture::setParameters(['energy_price_vt' => 0.20], validFrom: '2027-01-01');
     $this->travelTo(CarbonImmutable::parse($today, 'Europe/Podgorica'));
 
@@ -652,8 +660,6 @@ Sve vrijednosti važe danas (`Parameters::get($key)` bez datuma).
   result   = round(E × 12, 1)                       // base ≤ 0 → null
   ```
 - Svaki drugi `kind` i svako kršenje gore → `InvalidArgumentException`.
-
-Ako Zahtjev 4 nije primijenjen (Task 1 Step 2): potpis ostaje `toAnnualKwh(Consumption $c): ?float`, `bill_monthly_eur` uvijek vraća `null` (nakon provjere `value ≥ 0`), testovi sa računom koji očekuju broj i test sa 40 kW se ne pišu, a `annualKwh()` ne prosljeđuje snagu.
 
 - [ ] **Step 4: Pokreni — PASS** (ista komanda)
 
