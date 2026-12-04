@@ -195,7 +195,7 @@ git commit -m "feat(series): Open-Meteo forecast and satellite client"
   - `TrackedRoofRepository::tracked(): Collection<int, TrackedRoof>` — svi ispravni krovovi, po `id`; `lat`/`lng` su centroid `geom` (`ST_Y`/`ST_X` od `ST_Centroid`) u jednom upitu.
 
 - [ ] **Step 1: Napiši testove koji padaju**
-  - `it('tracks the showcase roof at its centroid and cell')` — `SeriesFixtures::showcaseRoof()` → jedan `TrackedRoof`: `cell '42.4375_19.2875'`, `lat` 42.43226 ± 0.00005, `lng` 19.27724 ± 0.00005, `aspectDeg 54.0`, `tiltDeg 30.0`, `kwp 3.9`.
+  - `it('tracks the showcase roof at its centroid and cell')` — `SeriesFixtures::showcaseRoof()` → jedan `TrackedRoof`: `cell '42.4375_19.2875'`, `lat` 42.43226 ± 0.00005, `lng` 19.27724 ± 0.00005, `aspectDeg 55.0`, `tiltDeg 30.0`, `kwp 3.9`.
   - `it('sends the stored horizon')` — `SeriesFixtures::showcaseRoof()` → `horizon` je `SeriesFixtures::terrain36()` (prvi 3.8, deveti 5.3).
   - `it('skips a roof without a stored horizon')` — `Log::spy()`; `SeriesFixtures::showcaseRoof()` i `$bez = SeriesFixtures::roof(['horizon_json' => null])` → `tracked()` vraća samo showcase krov; `Log::shouldHaveReceived('warning')->with('series.roof_skipped', ['roof_id' => $bez->id, 'reason' => 'horizon_missing'])->once()`.
   - `it('skips a roof that pv-engine would reject', ...)->with([...])` — dataset atributa za `SeriesFixtures::roof($attributes)`: `kwp 0`; `tilt_deg 95`; `aspect_deg 200`; `horizon_json` sa 35 vrijednosti; `horizon_json` sa jednim elementom `"x"`; `horizon_json` kao objekat `['combined' => <36 vrijednosti>]` (nije ugovoreni oblik). Uz njega postoji `SeriesFixtures::showcaseRoof()` → `tracked()` vraća samo showcase krov.

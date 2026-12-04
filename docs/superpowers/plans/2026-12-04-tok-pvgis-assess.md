@@ -952,7 +952,7 @@ Expected: broj (offset u satima) i `int(48)`. Ako je `MISSING`: `hc send t151 "t
   - `PvgisTmyTest`:
     - `it('maps the TMY hours with the irradiance offset')` — `PvgisFake::up()`, pa `tmy(42.43226, 19.27724)` ima 48 sati. Za prvi sat se `ts` (do sekunde), `ghi`, `dni`, `dhi`, `tempC` i `windMs` računaju iz prvog reda fixture-a po pravilu iz Interfaces. Upit ima `usehorizon '1'`.
     - `it('refuses a TMY without the offset')` — kopija fixture-a bez `irradiance_time_offset` → `SourceUnavailable`.
-  - `ValidateEngineCommandTest` (seed `ParametersSeeder`; krov `Roof::factory()->showcase()->create(['horizon_json' => AssessFixtures::terrain36()])`; `PvgisFake::up()`):
+  - `ValidateEngineCommandTest` (seed `ParametersSeeder`; krov `Roof::factory()->showcase()->create(['horizon_json' => AssessFixtures::terrain36(), 'aspect_deg' => 54.0])` — strana 54 kao u `pvgis_roof.json`, izuzetak odluke N6; `PvgisFake::up()`):
     - `it('compares the engine with PVGIS for a roof')` — `$this->mock(PvEngineClient::class)` očekuje `validate` jednom. `withArgs` provjerava:
       - `roof['kwp'] === 1.0`, `roof['aspect'] === 54.0`, `roof['tilt'] === 30.0`, `roof['loss'] === 0.14`, `roof['gamma_pdc'] === -0.0035`, `roof['cell'] === '42.4375_19.2875'`, `roof['horizon'] === terrain36()`;
       - `count($r->tmy) === 48`, `$r->pvgisKwhYear === 1280.4`;
