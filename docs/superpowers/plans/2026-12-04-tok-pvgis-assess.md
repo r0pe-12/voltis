@@ -548,22 +548,25 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
 
 **Files:**
 - Modify: `app/Services/Assessment/PvgisAssessmentService.php` (placeholder Faze A)
-- Create: `app/Services/Assessment/AssessmentUnavailable.php`
+- Create: `app/Services/Assessment/{AssessmentUnavailable,OrientationVariants}.php`
 - Test: `tests/Feature/Assessment/AssessmentServiceTest.php`
 
 **Interfaces:**
 - Consumes: `RoofAssessor`, `AssessedRoof` (Task 4); `AssessInputData` (Task 3); `PvgisClient::pvcalc` (Task 2); `ConsumptionConverter::toAnnualKwh(Consumption $c, float $connectionKw): ?float`; `ExpertSystem::evaluate(RuleInput $in): Recommendation` sa `RuleInput(..., ?float $kwpOverride = null)`; `SavingsCalculator::calculate(EconomicsInput $in): Economics`; `Co2Calculator::calculate(float $kwhYear): Co2Result`; model `App\Models\Assessment`.
 - Produces:
   - `final class AssessmentUnavailable extends RuntimeException` sa `__construct(public readonly ?Assessment $lastKnown, SourceUnavailable $previous)`. Poruka je poruka `$previous`.
-  - `PvgisAssessmentService::__construct(RoofAssessor $roofs, PvgisClient $pvgis, ConsumptionConverter $consumption, ExpertSystem $experts, SavingsCalculator $savings, Co2Calculator $co2, Parameters $parameters)`; `assess(AssessInput $in): Assessment`. Koraci redom:
+  - `OrientationVariants::__construct(Parameters $parameters)`; `for(Recommendation $rec, float $specificYield): array` (`list<array{side: 'istok'|'zapad', aspect_deg: float, kwh_year: array{value: float, unit: string, src: string}}>`):
+    - prazna lista kad je `rec.kwp` `null`, kad pravilo R6 nema `fired === true`, ili kad bilo koji od `orientation_yield_east_30`, `orientation_yield_west_30`, `orientation_yield_south_30` nema vrijednost;
+    - inače dva elementa, tim redom: `['side' => 'istok', 'aspect_deg' => -90.0, 'kwh_year' => Sourced::of(round(rec.kwp × specificYield × east_30 ÷ south_30), 'param:orientation_yield_east_30', 'kWh')]` i `['side' => 'zapad', 'aspect_deg' => 90.0, 'kwh_year' => Sourced::of(round(rec.kwp × specificYield × west_30 ÷ south_30), 'param:orientation_yield_west_30', 'kWh')]`.
+  - `PvgisAssessmentService::__construct(RoofAssessor $roofs, PvgisClient $pvgis, ConsumptionConverter $consumption, ExpertSystem $experts, SavingsCalculator $savings, Co2Calculator $co2, OrientationVariants $variants, Parameters $parameters)`; `assess(AssessInput $in): Assessment`. Koraci redom:
     1. `annual = toAnnualKwh(consumption, connectionKw)`. Kad je `null`, baca `ValidationException` na `consumption.value` sa T1. Kad je `<= 0`, isto sa T2. Oba slučaja se dešavaju prije bilo kog poziva izvora.
     2. `roof = roofs->assess(in)`.
     3. `pv = pvgis->pvcalc(new PvcalcRequest(centroidLat, centroidLng, tilt, aspect, 1.0, system_loss × 100, horizon.combined36))`. Kad `system_loss` nema vrijednost, baca `MissingParameter('system_loss')`.
-    4. `rec = experts->evaluate(new RuleInput(annual, pv.specificYield, maxKwp.value, connectionKw, phases, aspect, buildingType, inMontenegro, hasDiscount, overrides.kwp))`.
+    4. `rec = experts->evaluate(new RuleInput(annual, pv.specificYield, roof.roofMaxKwp, connectionKw, phases, aspect, buildingType, inMontenegro, hasDiscount, overrides.kwp))` — `roofMaxKwp` je nezaokružen ili `null`, nikad 0.
     5. Kad je `rec.kwp !== null`:
        - `kwhYear = round(rec.kwp × pv.kwhYear)` i `kwhMonth[i] = round(rec.kwp × pv.kwhMonth[i])`;
-       - `econ = savings->calculate(new EconomicsInput(rec.kwp, kwhYear, kwhMonth, annual, hasDiscount, overrides.price_per_kwp))`;
-       - `co2 = co2->calculate(kwhYear)`.
+       - `variants = variants->for(rec, pv.specificYield)`;
+       - samo kad je `inMontenegro`: `econ = savings->calculate(new EconomicsInput(rec.kwp, kwhYear, kwhMonth, annual, hasDiscount, overrides.price_per_kwp))` i `co2 = co2->calculate(kwhYear)`. Van Crne Gore se ne zovu, a `economics` je `null`.
 
        Kad je `rec.kwp` `null`, baca se `ValidationException::withMessages(['consumption.value' => [T5]])` i ništa se ne upisuje (`assessments.kwp > 0`, dizajn spec §6.3).
     6. Upis (`forceFill`, pa `save`):
@@ -582,8 +585,8 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
 | `roof_geometry` | `roof->roofBlock()` + `horizon_source_keys` = `horizon.sourceKeys` |
 | `horizon` | tačno `{terrain, buildings, combined}` |
 | `in_montenegro` | iz analize krova |
-| `rules_fired` | `{kwp, regime, pack_eligible, rules: [{id, fired, title, explanation, basis}], warnings}` |
-| `economics` | `{investment, savings_year, payback_years, co2_kg_year, breakdown, source_keys}` |
+| `rules_fired` | `{kwp, regime, pack_eligible, rules: [{id, fired, title, explanation, basis}], warnings, variants}` (sekcija „Ugovor") |
+| `economics` | `{investment, savings_year, payback_years, co2_kg_year, breakdown, source_keys}` (sekcija „Ugovor"); `null` van Crne Gore |
 | `source_version` | `pv.sourceVersion` |
 | `fetched_at` | `pv.fetchedAt` |
 
@@ -595,7 +598,7 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
        - `breakdown` = `econ.breakdown` 1:1;
        - `source_keys` = `econ.sourceKeys`.
 
-       Za krov van Crne Gore (`in_montenegro === false`) `savings_year` i `payback_years` su uvijek `null`, jer crnogorske tarife i neto mjerenje tu ne važe (R4: „crnogorska pravila za kupce-proizvođače ne važe"). Investicija i CO₂ ostaju.
+       Za krov van Crne Gore (`in_montenegro === false`) kolona `economics` je `NULL`, uključujući `breakdown`: Voltis računa po crnogorskim propisima i cijenama (R4: „crnogorska pravila za kupce-proizvođače ne važe"), pa tu nema investicije, uštede ni CO₂.
     7. `SourceUnavailable` iz koraka 2 ili 3 hvata se i baca se `AssessmentUnavailable`. Njen `lastKnown` je posljednja procjena (`created_at desc`) sa istim unosom: `whereRaw('inputs = ?::jsonb', [json_encode(AssessInputData::toArray(in))])`, ili `null`.
 
 - [ ] **Step 1: Napiši test koji pada** — `AssessmentServiceTest` (`beforeEach`: seed `ParametersSeeder` i `MontenegroBorderSeeder`, `travelTo('2026-12-04 10:45:00')`, `Sleep::fake()`, `PvgisFake::up()`):
@@ -625,7 +628,11 @@ it('assesses the showcase roof like real-data.json', function () {
         ->and($assessment->economics['investment'])->toBe(['value' => 3900.0, 'unit' => 'EUR', 'src' => 'param:price_per_kwp'])
         ->and($assessment->economics['savings_year']['value'])->toBeNull()
         ->and($assessment->economics['co2_kg_year'])->toBe(['value' => 4145.0, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'])
-        ->and($assessment->economics['breakdown']['status'])->toBe('awaiting_tariffs');
+        ->and($assessment->economics['breakdown']['status'])->toBe('awaiting_tariffs')
+        ->and($assessment->rules_fired['variants'])->toBe([])
+        ->and(array_keys($assessment->roof_geometry))->toBe(['area_m2', 'usable_area_m2', 'max_kwp', 'aspect_deg', 'tilt_deg', 'centroid', 'in_montenegro', 'roof_height_m', 'aspect_method', 'horizon_source_keys'])
+        ->and(array_keys($assessment->rules_fired))->toBe(['kwp', 'regime', 'pack_eligible', 'rules', 'warnings', 'variants'])
+        ->and(array_keys($assessment->economics))->toBe(['investment', 'savings_year', 'payback_years', 'co2_kg_year', 'breakdown', 'source_keys']);
 
     $query = PvgisFake::query(Http::recorded(fn ($r) => PvgisFake::endpoint($r) === 'PVcalc')->first()[0]);
     expect($query)->toMatchArray(['peakpower' => '1', 'loss' => '14', 'angle' => '30', 'aspect' => '54'])
@@ -650,7 +657,11 @@ it('assesses the showcase roof like real-data.json', function () {
     - u bazi ostaje jedan red.
   - `it('values savings once tariffs are confirmed, but not outside Montenegro')` — `setParameter` za `energy_price_vt` 0.10, `energy_price_nt` 0.05, `network_fee_vt` 0.04, `network_fee_nt` 0.02, `network_losses_fee` 0.01, `oie_fee` 0.01, `vat_rate` 0.21, `oie_free_kwh_month` 300 (`needsSource: false`; test vrijednosti iz plana economics):
     - krov 2090/144 → `economics.savings_year.value === 862.92`, `economics.payback_years.value === 4.5`;
-    - `polygon: AssessFixtures::square(42.0683, 19.5126, 10)`, `roof_type: 'flat'` (Skadar, isti PVGIS fixture) → `in_montenegro === false`, `rules_fired.regime === 'out_of_scope'`, `kwp === 3.9`, `economics.investment.value === 3900.0`, a `economics.savings_year.value` i `payback_years.value` su `null`.
+    - `polygon: AssessFixtures::square(42.0683, 19.5126, 10)`, `roof_type: 'flat'` (Skadar, isti PVGIS fixture) → `in_montenegro === false`, `rules_fired.regime === 'out_of_scope'`, `kwp === 3.9`, `kwh_year === 4994.0`, a `economics` je `null` (ni `breakdown` ne postoji).
+  - `it('does not price a roof outside Montenegro')` — `$this->mock(SavingsCalculator::class)->shouldNotReceive('calculate')` i `$this->mock(Co2Calculator::class)->shouldNotReceive('calculate')`, Skadar kao gore → procjena je upisana, `economics === null`, `pack_eligible === false`.
+  - `it('offers east and west variants for a roof facing north')` — `aspect_deg: 180` → R6 ima `fired === true`, a `rules_fired['variants']` je:
+    `[['side' => 'istok', 'aspect_deg' => -90.0, 'kwh_year' => ['value' => 4000.0, 'unit' => 'kWh', 'src' => 'param:orientation_yield_east_30']], ['side' => 'zapad', 'aspect_deg' => 90.0, 'kwh_year' => ['value' => 3950.0, 'unit' => 'kWh', 'src' => 'param:orientation_yield_west_30']]]`
+    (3,9 × 1.280,4 × 1.123 ÷ 1.402 = 3.999,8; 3,9 × 1.280,4 × 1.109 ÷ 1.402 = 3.950,0). Poslije `setParameter('orientation_yield_south_30', null)` i novog servisa → `variants === []`.
 
 - [ ] **Step 2: Pokreni — očekuje se FAIL**
 
@@ -679,7 +690,7 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
 - Test: `tests/Feature/Assessment/AssessEndpointTest.php`
 
 **Interfaces:**
-- Consumes: `AssessmentService` (Task 5), `AssessmentUnavailable`, `AssessInputData`; `Sources::collect(array $srcKeys): array`; `expectMatchesContract(TestResponse $response, string $fixture): void` (Faza A `tests/Support/Contract.php`); `resources/js/fixtures/assess.json`.
+- Consumes: `AssessmentService` (Task 5), `AssessmentUnavailable`, `AssessInputData`; `Sources::collect(array $srcKeys): array`; `expectMatchesContract(TestResponse $response, string $fixture): void` (Faza A, globalna funkcija u `tests/Pest.php`; pravila u odlukama gore); `resources/js/fixtures/{assess,assess.request}.json`.
 - Produces:
   - `AssessRequest`: `authorize(): bool` (`true`), `rules(): array`, `attributes(): array`, `toAssessInput(): AssessInput` (`AssessInputData::fromArray($this->validated())`). Pravila:
 
@@ -687,7 +698,7 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
 |---|---|
 | `building_id` | `nullable`, `string`, `exists:buildings,id` |
 | `emapa_building_id` | `nullable`, `integer`, `exists:buildings_emapa,id` |
-| `polygon` | `nullable`, `required_without_all:building_id,emapa_building_id`, `prohibits:building_id,emapa_building_id`, `array:type,coordinates` |
+| `polygon` | `nullable`, `required_without_all:building_id,emapa_building_id`, `prohibits:building_id`, `array:type,coordinates` (uz `emapa_building_id` je dozvoljen) |
 | `polygon.type` | `required_with:polygon`, `in:Polygon,MultiPolygon` |
 | `polygon.coordinates` | `required_with:polygon`, `array`, `min:1`, `max:50` |
 | `polygon.coordinates.*` | `array`, `max:1000` |
@@ -708,17 +719,18 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
 | `overrides.usable_factor` | `nullable`, `numeric`, `gt:0`, `lte:1` |
 
     Za `attributes()` ključ ide u naziv: `building_id` → `zgrada`, `emapa_building_id` → `zgrada (eMapa)`, `polygon` → `obris krova`, `roof_type` → `tip krova`, `tilt_deg` → `nagib`, `aspect_deg` → `strana krova`, `consumption.kind` → `vrsta potrošnje`, `consumption.value` → `potrošnja`, `consumption.values` → `mjesečna potrošnja`, `connection_kw` → `priključna snaga`, `phases` → `broj faza`, `has_discount` → `popust`, `building_type` → `tip objekta`, `overrides.kwp` → `snaga sistema`, `overrides.price_per_kwp` → `cijena po kWp`, `overrides.usable_factor` → `iskoristivi dio krova`, `overrides.panel_wp_per_m2` → `snaga panela po m²`.
-  - `AssessmentPresenter::__construct()` (bez zavisnosti) i `present(Assessment $a, bool $stale = false): array`. Rezultat ima ključeve:
+  - `AssessmentPresenter::__construct()` (bez zavisnosti) i `present(Assessment $a, bool $stale = false): array`. Rezultat ima ključeve, tim redom kao primjer `assess.json` iz sekcije „Ugovor":
     - `id`;
+    - `inputs` — kolona `inputs` bez promjena (tačno tijelo `AssessRequest`);
     - `roof` — iz `roof_geometry`, samo ključevi ugovora: `area_m2`, `usable_area_m2`, `max_kwp`, `aspect_deg`, `tilt_deg`, `centroid`, `in_montenegro`;
     - `horizon` — `{terrain, buildings, combined}`;
     - `production`:
       - `kwp` = `Sourced::of(rules_fired.kwp, inputs.overrides.kwp !== null ? 'user' : 'rules')`;
       - `kwh_year` i `kwh_month` = `Sourced` sa `src 'pvgis'` i `unit 'kWh'`;
       - `specific_yield` = `Sourced` sa `unit 'kWh/kWp'` i `src 'pvgis'`;
-    - `recommendation` — `rules_fired` bez promjena;
-    - `economics` — bez `source_keys`;
-    - `sources` — `Sources::collect` nad sortiranim jedinstvenim skupom: svi `src` iz `roof_geometry` (uključujući `roof_height_m`), `production` i `economics`, plus `roof_geometry.horizon_source_keys`, `economics.source_keys` i `rules`. Datum u `sources.pvgis.date` je `fetched_at->toDateString()`;
+    - `recommendation` — `rules_fired` bez promjena (uključujući `variants`);
+    - `economics` — kolona bez `source_keys`, ili `null` kad je kolona `null` (van Crne Gore);
+    - `sources` — `Sources::collect` nad sortiranim jedinstvenim skupom: svi `src` iz `roof_geometry` (uključujući `roof_height_m`), `production`, `recommendation.variants[].kwh_year` i `economics`, plus `roof_geometry.horizon_source_keys`, `economics.source_keys` (kad `economics` nije `null`), `rules`, i `param:orientation_yield_south_30` kad `variants` nije prazna. Datum u `sources.pvgis.date` je `fetched_at->toDateString()`;
     - `stale` i `fetched_at` (`toIso8601ZuluString()`).
   - `AssessController::__invoke(AssessRequest $request, AssessmentService $service, AssessmentPresenter $presenter): JsonResponse`:
     - uspjeh → 200 sa `present($a)`;
@@ -727,13 +739,21 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
     - u oba slučaja pada ide `Log::warning('assessment_pvgis_unavailable', ['reason' => …, 'stale' => bool])`.
 
 - [ ] **Step 1: Napiši test koji pada** — `AssessEndpointTest` (isti `beforeEach` kao Task 5):
-  - `it('answers the showcase request in the contract shape')` — `postJson(route('api.assess'), AssessFixtures::request())`:
-    - 200 i `expectMatchesContract($response, 'assess.json')`;
+  - `it('answers a drawn showcase roof')` — `postJson(route('api.assess'), AssessFixtures::request())`:
+    - 200 (ugovorni oblik provjerava sljedeći test: nacrtan krov ima `inputs.emapa_building_id: null`, a primjer `173393`, pa ga helper ne bi primio);
     - `production.kwp === ['value' => 3.9, 'src' => 'rules']`, `production.kwh_year.value === 4994.0`, `production.specific_yield.value === 1280.4`;
     - `roof.area_m2.src === 'user'`, `roof.aspect_deg === ['value' => 54.0, 'src' => 'user']`;
     - `recommendation.pack_eligible === true`, `economics.co2_kg_year.value === 4145.0`;
     - `sources` ima ključeve `pvgis`, `user`, `rules`, `voltis`, `param:price_per_kwp`, `param:emission_factor_ifi`, `param:usable_factor`, `param:panel_wp_per_m2`, a `sources['param:price_per_kwp']['needs_source'] === true` i `sources.pvgis.date === '2026-12-04'`;
-    - `stale === false`, `fetched_at === '2026-12-04T10:45:00Z'`.
+    - `stale === false`, `fetched_at === '2026-12-04T10:45:00Z'`;
+    - `json('inputs')` je `toEqual(AssessFixtures::request())`.
+  - `it('answers the contract request for an eMapa building with its outline')` — `insertShowcaseEmapa()`, `postJson(route('api.assess'), AssessFixtures::contractRequest())` (`emapa_building_id` 173393 **i** `polygon`):
+    - 200 (ne 422) i `expectMatchesContract($response, 'assess.json')`;
+    - `json('inputs')` je `toEqual(AssessFixtures::contractRequest())`;
+    - `roof.area_m2 === ['value' => 159.93, 'unit' => 'm²', 'src' => 'emapa']`, `roof.aspect_deg === ['value' => 55.0, 'src' => 'voltis']`, `roof.tilt_deg === ['value' => 30.0, 'src' => 'param:default_tilt_sloped']`;
+    - `recommendation.variants === []`, `production.kwh_year.value === 4994.0`;
+    - `sources` ima `emapa` i `param:default_tilt_sloped`, a nema ključ `user` (korisnik nije dirao nagib ni stranu krova).
+  - `it('returns no economics for a roof outside Montenegro')` — `polygon: AssessFixtures::square(42.0683, 19.5126, 10)`, `roof_type: 'flat'` → 200, `json('economics') === null`, `recommendation.regime === 'out_of_scope'`, `production.kwh_year.value === 4994.0`, a `sources` nema `param:price_per_kwp` ni `param:emission_factor_ifi`.
   - `it('marks the chosen power as the user\'s')` — `overrides.kwp: 5` → `production.kwp === ['value' => 5.0, 'src' => 'user']`.
   - `it('refuses consumption too small for a system')` — `consumption.value: 50` → 422, `json('errors')['consumption.value'] === [T5]`, `Assessment::count() === 0`.
   - `it('rejects invalid requests', fn (array $changes, string $field) => …)` — svaki slučaj vraća 422 sa `assertJsonValidationErrors([$field])` i `PvgisFake::calls(...)` je 0 za sve. Dataset:
@@ -745,7 +765,7 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
     - `consumption.kind: 'kwh_week'` → `consumption.kind`;
     - `consumption: {kind: kwh_monthly, value: null, values: <11 brojeva>}` → `consumption.values`;
     - `overrides.usable_factor: 1.5` → `overrides.usable_factor`;
-    - `polygon` uz `building_id: 'ovt-1'` (zgrada upisana) → `polygon`;
+    - `polygon` uz `building_id: 'ovt-1'` (zgrada upisana) → `polygon` (uz `emapa_building_id` je dozvoljen, vidi test iznad);
     - bez `polygon` i bez id-a → `polygon`;
     - `polygon: null, building_id: 'nema'` → `building_id`;
     - `polygon` sa dvije tačke → `polygon`, poruka T3;
@@ -846,8 +866,8 @@ git commit -m "feat(assess): technical pack fields for the CEDIS forms"
 ### Task 8: `GET /api/assessments/{assessment}`
 
 **Files:**
-- Create: `app/Http/Controllers/Api/Assessment/ShowAssessmentController.php`
-- Modify: `routes/api/assess.php` — `Route::get('/assessments/{assessment}', ShowAssessmentController::class)->whereUuid('assessment')->name('api.assessments.show')`, ako je Faza A nije već dodala
+- Modify: `app/Http/Controllers/Api/Assessment/ShowAssessmentController.php` (prazan kontroler Faze A; ne pravi se nov)
+- Modify: `routes/api/assess.php` — na postojeću rutu `api.assessments.show` (Faza A) dodaje se samo `->whereUuid('assessment')`, ako je nema
 - Test: `tests/Feature/Assessment/ShowAssessmentTest.php`
 
 **Interfaces:**
@@ -855,10 +875,11 @@ git commit -m "feat(assess): technical pack fields for the CEDIS forms"
 - Produces: `ShowAssessmentController::__invoke(Assessment $assessment, AssessmentPresenter $presenter): JsonResponse` → 200 sa `present($assessment)` (`stale: false`).
 
 - [ ] **Step 1: Napiši test koji pada**
-  - `it('shows a stored assessment in the contract shape')` — procjena iz servisa → `getJson(route('api.assessments.show', $a))` je 200, `expectMatchesContract($r, 'assess.json')`, a `id` i `production.kwh_year.value === 4994.0` su isti kao u odgovoru POST-a.
+  - `it('shows a stored assessment in the contract shape')` — `insertShowcaseEmapa()`, prvo `postJson(route('api.assess'), AssessFixtures::contractRequest())`, pa `getJson(route('api.assessments.show', $id))` je 200, `expectMatchesContract($r, 'assess.json')`, `stale === false`, a `id`, `inputs`, `fetched_at` i `production.kwh_year.value === 4994.0` su isti kao u odgovoru POST-a.
+  - `it('shows the stored inputs of an older assessment')` — procjena nacrtanog krova (`AssessFixtures::input()`) → `json('inputs')` je `toEqual(AssessInputData::toArray(AssessFixtures::input()))` (assess-ui ih koristi za „Izmijeni podatke" i ponovni pokušaj).
   - `it('returns 404 for unknown and malformed ids')`.
 - [ ] **Step 2: Pokreni — očekuje se FAIL** — `php artisan test --compact tests/Feature/Assessment/ShowAssessmentTest.php`
-- [ ] **Step 3: Implementiraj kontroler i rutu**
+- [ ] **Step 3: Popuni tijelo kontrolera i dodaj `whereUuid` na rutu**
 - [ ] **Step 4: Pokreni — očekuje se PASS**
 - [ ] **Step 5: Commit** — `feat(assess): GET /api/assessments/{assessment}`
 
@@ -960,7 +981,7 @@ git commit -m "feat(pvgis): TMY hours and voltis:validate against pv-engine"
 - [ ] **Step 3: Ugovorni testovi**
 
 Run: `php artisan test --compact tests/Feature/Contract tests/Feature/Foundation/ContainerTest.php`
-Expected: PASS. Ako ugovorni test Faze A pada zbog svoje pripreme, a ne zbog odgovora toka (na primjer lažni PVGIS ne razlikuje `printhorizon` i `PVcalc`, nema seed-a granice, ili ruta vraća 422 jer fixture zahtjeva ne prolazi validaciju), test ne mijenjaj. Pošalji `hc send t151 "tok pvgis-assess: ugovorni test <ime> pada zbog <uzrok>; treba <minimalna izmjena>"` i čekaj odgovor.
+Expected: PASS. Pripremu stanja za `api.assess`, `api.assessments.show` i `api.assessments.pack` je napisala Faza A Task 9 (red `buildings_emapa` 173393, `Http::fake` za `printhorizon*` i `PVcalc*`, tijelo `assess.request.json`, `Assessment::factory()->showcase()`); tok je ne dira. Ako ugovorni test pada zbog te pripreme, a ne zbog odgovora toka (npr. `Http::fake` za `PVcalc*` hvata i `optimalangles`, nema seed-a granice, factory red nema ključ iz sekcije „Ugovor", ili `/pack` nema parcelu jer priprema nema red `parcels`/`buildings_emapa`), test ne mijenjaj. Pošalji `hc send t151 "tok pvgis-assess: ugovorni test <ime> pada zbog <uzrok>; treba <minimalna izmjena>"` i čekaj odgovor.
 
 - [ ] **Step 4: Pune provjere**
 
@@ -981,5 +1002,5 @@ Expected: samo `app/Services/Sources/Pvgis/**`, `app/Services/Assessment/**`, `a
 - [ ] **Step 7: Javi orkestratoru**
 
 ```bash
-hc send t151 "tok pvgis-assess: gotovo, stream/pvgis-assess, PvgisClient (keš 30 d, 2 ponovna pokušaja, TMY) + AssessmentService + POST /api/assess (stale/503) + /pack + voltis:validate; <N> testova u tests/Feature/Assessment; ZIU: <primijenjeni>"
+hc send t151 "tok pvgis-assess: gotovo, stream/pvgis-assess, PvgisClient (keš 30 d, 2 ponovna pokušaja, TMY) + AssessmentService + POST /api/assess (stale/503) + /pack + voltis:validate; <N> testova u tests/Feature/Assessment; R6 varijante, economics null van CG"
 ```

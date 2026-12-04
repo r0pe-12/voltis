@@ -57,6 +57,10 @@ Ovaj plan nema otvorenih zahtjeva. Prihvaćeno (4.12.2026) i upisano u `README.m
 - **Validacija u kontroleru** (`$request->validate`), jer `app/Http/Requests/Buildings/` nije u vlasništvu toka.
 - **Izvještaj** po izdanju: `docs/reports/overture-buildings-<release>.md`.
 
+## Dopuna orkestratora (4.12.)
+
+- `OrientationFactor` (`forAspect`, `forRidge`) prelazi u Fazu A kao `App\Support\OrientationFactor`, tačno po opisu i testovima iz ovog plana (dijeli ga i `pvgis-assess`). Ovaj tok ga **ne pravi** i ne piše `OrientationFactorTest`; samo ga koristi iz `App\Support`.
+
 ## Global Constraints
 
 - Mijenjaš **samo** `scripts/overture_import.sql`, `scripts/load_buildings.sh`, `scripts/build_pmtiles.sh`, `docs/reports/`, `app/Services/Buildings/`, `app/Http/Controllers/Api/Buildings/`, `routes/api/buildings.php`, `app/Console/Commands/Buildings/`, `tests/Feature/Buildings/`, `public/tiles/` (samo `.gitkeep` u gitu; `.pmtiles` je van gita), i u Task 9 još samo: skidaš `->skip('tok: buildings-import')` sa svojih ugovornih testova i brišeš red `// tok: buildings-import` iz dataseta u `tests/Feature/Foundation/ContainerTest.php`. Sve ostalo Faze A samo čitaš; potrebna izmjena → `hc send t151`.
