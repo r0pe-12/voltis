@@ -1,0 +1,293 @@
+# Voltis — specifikacija animacija
+
+Prati dizajn u `docs/design/voltis.pen`. Namijenjeno tokovima `landing`, `map`, `assess-ui`, `monitoring-ui`, `chat`, `cedis-pack`.
+Tehnika: React Three Fiber + drei (landing scena), `motion` (`useScroll`, DOM), MapLibre GL JS (mapa).
+
+> Slike `generated*.png` u landing okvirima su **koncept kadrovi** (raspoloženje, kadar, svjetlo). Ne idu u produkciju: scena se pravi kodom od osnovnih oblika (SPEC §0.1), a rezervne slike se renderuju iz te scene.
+
+## 1. Tokeni kretanja
+
+Isti su kao varijable u `voltis.pen` i idu u `@theme` kao CSS varijable.
+
+| Token | Vrijednost | Gdje |
+|---|---|---|
+| `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | ulazak elemenata, paneli, brojevi |
+| `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | kamera između poglavlja, prelazi stanja |
+| `--duration-fast` | 150 ms | hover, popover, tooltip |
+| `--duration-base` | 250 ms | paneli, poruke, tabovi |
+| `--duration-slow` | 600 ms | otkrivanje sekcija, crtanje grafikona |
+
+Pravila:
+- Animira se samo `opacity` i `transform` (i `pathLength`/`stroke-dashoffset` na SVG-u). Nikad `width`, `height`, `top`, `left`.
+- Prsten fokusa se ne animira. Ništa ne treperi brže od 3 puta u sekundi.
+- Tekst i dugmad su u DOM-u i rade bez 3D-a i bez JavaScript animacija.
+
+## 2. Landing — arhitektura
+
+```
+<main>
+  <section ref={story} style={{ height: "700vh" }}>      // 7 poglavlja × 100vh (telefon: 100svh)
+    <div className="sticky top-0 h-screen">               // zakačeno
+      <Canvas frameloop="demand" dpr={[1, 2]} />          // scena, lijeno učitana
+      <ChapterOverlay />                                  // DOM: tekst, kontrole, grafikon
+      <ChapterNav />  <ChatFab />
+    </div>
+  </section>
+  <Footer />                                              // normalan skrol poslije priče
+</main>
+```
+
+- `const { scrollYProgress } = useScroll({ target: story, offset: ["start start", "end end"] })`.
+- Izglađivanje: `const p = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.4 })`.
+- Scena čita `p.get()` u `useFrame`; na promjenu `p` zove se `invalidate()` (zato `frameloop="demand"`).
+- Navigacija poglavlja (7 tačaka desno) su dugmad: klik skroluje na početak opsega (`behavior: "smooth"`, a uz reduced motion `"auto"`).
+- Na vrhu stranice postoji link „Preskoči priču" koji vodi na `/mapa`.
+
+### 2.1 Scena (jedinice su metri, Y je gore, jug je +Z)
+
+| Objekat | Geometrija | Napomena |
+|---|---|---|
+| Kuća | kutija 8 × 3 × 6, bijeli mat materijal | u ishodištu, grupa `house` |
+| Krov | dvovodna prizma, sljeme po X osi, nagib 30° | grupa `roof`; ploha ka +Z je „južna" |
+| Susjedi | 3 kutije sa prizmom | statični |
+| Drveće | 6–8 kupa na valjku | statično |
+| Tlo | disk r = 22 | prima sjenke |
+| Postolje (pogl. 3) | prsten r = 11 sa 72 crtice | vidljiv samo u pogl. 3 |
+| Paneli (pogl. 4+) | 10 instanci 1,0 × 0,04 × 1,7, tamnoplavi | `InstancedMesh`, raspored 5 × 2 na južnoj plohi |
+| Tok energije | `Line` (drei), isprekidan, boja `sun-500` | krov → zid → tlo → stub |
+| Stub mreže | valjak + 2 prečke | desno, x = 12 |
+| Satelit (pogl. 5) | kutija + 2 pločice | visoko, sporo klizi |
+| Sunce | sfera r = 1,2, emisivna `sun-400` + `directionalLight` | putanja po luku, vidi 2.3 |
+| Crna Gora (pogl. 7) | `PlaneGeometry` 128 × 128, visine iz male slike reljefa | posebna grupa `country`, vidi 2.4 |
+
+Svjetla: jedan `directionalLight` (sunce, baca sjenku, mapa sjenki 1024, telefon 512) i jedan `hemisphereLight`. Bez tekstura većih od 512 × 512.
+
+### 2.2 Poglavlja i opsezi napretka
+
+`p` je izglađeni napredak 0–1. Lokalni napredak poglavlja: `t = clamp((p − početak) / (kraj − početak), 0, 1)`.
+Kamera: `fov 35`, interpolacija položaja i cilja između ključnih kadrova krivom `--ease-in-out`.
+Na desktopu je kuća u desnoj polovini (cilj kamere pomjeren 3,2 m ulijevo); na telefonu je u gornjih 55 % ekrana (vidi §5).
+
+| # | Opseg `p` | Okvir u dizajnu | Kamera: položaj → cilj | Sunce i objekti | DOM |
+|---|---|---|---|---|---|
+| 1 | 0,00–0,12 | `Landing 1 · Zora · 1440` | (14, 6, 16) → (−3,2, 1,5, 0); blago prilazi do (12, 7, 15) | elevacija −6° → 2°, sa istoka; intenzitet 0,15 → 0,6; nebo `ink-950` → topao pojas na horizontu; prozor svijetli | naslov, uvod i dugmad vidljivi odmah pri učitavanju, bez čekanja |
+| 2 | 0,12–0,28 | `Landing 2 · Sunce i sjenke · 1440` | (12, 7, 15) → (9, 8, 13), cilj isti | sunce ide lukom od istoka do zapada, elevacija 2° → 60° → 8° (stilizovano); sjenke se kreću preko krova i tla; prozor se gasi do `t = 0,2` | vremenska traka 06:00–18:00 prati `t`; tri stavke sa izvorima ulaze redom |
+| 3 | 0,28–0,44 | `Landing 3 · Strana krova · 1440` | (9, 9, 12) → cilj (−3,2, 2, 0); kadar odozgo, bliže | sunce stoji na jugu, elevacija 45°; pojavljuje se postolje (opacity 0 → 1 za `t` 0–0,15) | kartica: izbor strane krova, procenat „koliko struje" i četiri trake; vidi 2.5 |
+| 4 | 0,44–0,60 | `Landing 4 · Paneli i tok energije · 1440` | (10, 6, 13), cilj (−3,2, 2, 0) | paneli dolijeću (vidi 2.6); linija energije se crta `t` 0,5–0,85; sumrak | čvorovi Krov → Kuća → Mreža ulaze redom; tooltip na hover panela |
+| 5 | 0,60–0,74 | `Landing 5 · Realno vrijeme · 1440` | (13, 5, 15), cilj (−3,6, 3, 0) | satelit klizi (vremenski, 40 s po krugu); nebo tamnije | tri linije grafikona se crtaju (vidi 2.7) |
+| 6 | 0,74–0,88 | `Landing 6 · Zelena agenda · 1440` | (12, 5, 14), cilj isti | `hemisphereLight` prelazi u zeleniji ton tla; drveće `scale` 0,9 → 1; jutro | kartica CO₂ i kartica CEDIS; redovi se „pune" (vidi 2.8) |
+| 7 | 0,88–1,00 | `Landing 7 · Crna Gora iz vazduha + podnožje · 1440` | uzlet do (0, 220, 160), cilj (0, 0, 0), `fov 30` | magla raste `t` 0–0,3, zamjena grupe `house` → `country` na `t = 0,3`, magla pada do `t = 0,65`; tačke krovova trepere blago (vremenski, ±10 % sjaja) | naslov na `t = 0,5`, dugmad na `t = 0,65` |
+
+Prelaz teksta između poglavlja: izlazni blok `opacity 1 → 0`, `y 0 → −12` u posljednjih 0,02 opsega; ulazni `opacity 0 → 1`, `y 16 → 0` u prvih 0,03. Dva bloka se nikad ne vide u isto vrijeme.
+
+### 2.3 Sunce
+
+- Položaj: `azimut` (kompas, 90° = istok, 180° = jug) i `elevacija`; `position = sferne → dekartove` na poluprečniku 60.
+- `directionalLight.position` prati sferu sunca; `target` je kuća.
+- Boja svjetla: zora i sumrak `#FFB35C`, podne `#FFF4E0`; interpolacija po elevaciji (0° → 25°).
+- Ovo je stilizovan prikaz, ne proračun. Stvarni položaj sunca računa pv-engine i ne prikazuje se na landingu.
+
+### 2.4 Crna Gora (poglavlje 7)
+
+- Reljef: visinska mapa 128 × 128 napravljena jednom iz AWS Terrain Tiles (EU-DEM) u build skripti; atribucija je već u podnožju.
+- More: ravan na visini 0, boja `ink-800`. Kopno: ravno sjenčenje, `ink-500` → `ink-300` po visini.
+- Tačke krovova: `Points`, do 400 komada, boja `sun-500`, položaji iz `buildings` (uzorak) ili iz statičnog JSON-a.
+- Dugme „Otvori mapu" vodi na `/mapa`; prelaz stranice je običan (bez dijeljenog WebGL kadra).
+
+### 2.5 Poglavlje 3 — „Na koju stranu gleda tvoj krov?"
+
+Jezik je za obične ljude: nema riječi azimut, nagib ni kWh/kWp. Korisnik okreće kuću, a prikaz „koliko struje" se mijenja.
+Procenti se računaju iz PVGIS tabele (SPEC §6.1, red za 30°) u odnosu na jug; tabela je podatak iz `parameters`/fixture-a, ne iz koda:
+
+| Strana krova | kWh/kWp (ne prikazuje se) | Prikaz | Rotacija grupe `house` oko Y |
+|---|---|---|---|
+| Jug | 1.402 | 100 % | 0° |
+| Jugoistok | 1.325 | 95 % | −45° |
+| Istok | 1.123 | 80 % | −90° |
+| Sjever | 767 | 55 % | 180° |
+
+- Nema kontrole za nagib (izbačena). Krov u sceni ima stalan nagib.
+- **Prevlačenje:** horizontalni pomak pokazivača okreće kuću (0,4° po pikselu). Na puštanje se kuća „zakači" na najbližu stranu iz tabele: opruga `stiffness 260, damping 28`.
+- **Segmenti „Strana krova":** klik okreće kuću na tu stranu (ista opruga). To je radio grupa; strelice lijevo/desno mijenjaju izbor.
+- **Veliki broj (procenat):** brojač sa stare na novu vrijednost, 400 ms, `--ease-out`, `tabular-nums`; ispod piše „struje u odnosu na jug".
+- **Trake:** četiri trake (jug, jugoistok, istok, sjever); izabrana je u boji `sun-500`, ostale bijele 45 %. Širina preko `scaleX`.
+- **Etiketa u sceni:** „KROV GLEDA NA JUG / JUGOISTOK / ISTOK / SJEVER"; tekst se mijenja uz `opacity` prelaz 150 ms.
+- **Osvjetljenje:** ploha krova okrenuta suncu je toplija (`sun-400`), ona u sjenci tamnija — da se razlika vidi i bez brojeva.
+- **Demo:** ako korisnik 1,5 s ne dira ništa po ulasku u poglavlje, kuća jednom prođe Jug → Jugoistok → Istok → Sjever → Jug (4 s). Prvi dodir prekida demo.
+- Skrol u ovom poglavlju ne okreće kuću; `touch-action: pan-y` na platnu da vertikalni skrol uvijek radi.
+- Okviri: `Landing 3 · Strana krova · 1440`, `Landing 3 · Strana krova · stanje Istok · 1440`, `Landing 3 · Strana krova · 390`.
+
+### 2.6 Poglavlje 4 — paneli i tok energije
+
+- Panel `i` (0–9) leti od `(x_i, 9 + 0,6 i, z_i − 4)` sa rotacijom `(0,6, 0,4 i, 0,3)` do svog mjesta na krovu.
+- Lokalni prozor panela: `t_i = clamp((t − 0,04 i) / 0,3, 0, 1)`, kriva `--ease-out`; pri slijetanju kratak „klik": `scale 1,04 → 1` za 120 ms.
+- Linija energije: `dashOffset` od pune dužine do 0 za `t` 0,5–0,85. Poslije toga crtice teku (vremenski, 1,2 s po ciklusu), prema kući pa prema stubu.
+- Hover (desktop) ili dodir (telefon) na panel: `emissive` 0 → 0,35 za 150 ms; DOM tooltip `opacity` + `y 4 → 0`, 150 ms. Položaj tooltipa: projekcija centra panela na ekran.
+
+### 2.7 Poglavlje 5 — tri linije
+
+- Podaci: `GET /api/public/showcase` (dnevni zbirovi očekivano i izmjereno; u dizajnu su stvarni podaci iz `data/real-data.json`, `monitoring.daily`). Linija „stvarno" postoji u legendi („dodaješ ti"), ali se ne crta dok nema unosa. Današnji izmjereni zbir je „dan u toku": šuplja tačka i tačkasta spojnica, ne puna linija. Dok se učitava: skelet grafikona; ako izvor ne odgovori: poruka i posljednji podatak sa datumom.
+- Crtanje: `pathLength 0 → 1` vezano za `t`: očekivano `t` 0,10–0,55, izmjereno 0,18–0,63; ako postoji i stvarno: 0,26–0,71, a tačke `scale 0 → 1` kad linija stigne do njih.
+- Čip „osvježeno u HH:MM" se ne animira.
+
+### 2.8 Poglavlje 6 — papiri koji se sami popune
+
+| `t` | Šta se dešava |
+|---|---|
+| 0,10 | kartica CO₂ i kartica CEDIS ulaze (`opacity`, `y 16 → 0`, razmak 70 ms) |
+| 0,25 | red 153-DEV-001: ikonica → „popunjeno" (kvačica `scale 0,6 → 1`, 200 ms) |
+| 0,30–0,60 | red 153-DEV-002: traka napretka `scaleX 0 → 1` |
+| 0,60 | red 153-DEV-002 → „popunjeno"; red Prilog 1 kreće |
+| 0,60–0,80 | red Prilog 1: traka `scaleX 0 → 1`, pa „popunjeno" |
+
+Uz karticu CO₂ nema brojača dok je emisioni faktor nepotvrđen; prikazuje se oznaka „faktor nepotvrđen".
+
+### 2.9 Kamera prati miš (poglavlje 1)
+
+- `yaw = ±4°`, `pitch = ±2°` iz normalizovanog položaja pokazivača; prigušenje `damp(current, target, 4, delta)`.
+- Jačina efekta pada linearno od `p = 0,06` do 0 na `p = 0,12`.
+- Isključeno na uređajima bez miša (`(hover: none)`) i uz reduced motion.
+
+### 2.10 Chat na landingu
+
+- Plutajuće dugme je uvijek vidljivo (desktop: pilula „Pitaj Voltis"; telefon: krug).
+- Otvaranje `ChatPanel variant="hero"`: `opacity 0 → 1`, `scale 0,96 → 1`, `transform-origin` donji desni ugao, 200 ms `--ease-out`. Zatvaranje 150 ms.
+- Poruka bota: tri tačke 500 ms, pa balon `opacity` + `y 8 → 0` (200 ms). Brzi odgovori ulaze sa razmakom 40 ms.
+- Kad razgovor stigne do izbora zgrade: panel se zatvara (150 ms), ide navigacija na `/mapa`, tamo se otvara `sidebar` (vidi §3.2). Stanje je u `useChatStore` (`sessionStorage`).
+- Dok je panel otvoren, skrol priče radi normalno; panel ne hvata točkić osim iznad svoje liste poruka.
+
+## 3. Aplikacija — mikro-animacije
+
+### 3.1 Mapa (`/mapa`, MapLibre)
+
+| Događaj | Animacija |
+|---|---|
+| Pretraga adrese ili izbor iz chata | `map.flyTo({ center, zoom: 17.5, pitch: 55, bearing: -20, duration: 1600, essential: false })` |
+| Klik na zgradu | obris `line-width 0 → 3` (200 ms); boja krova prelazi u `sun-400` preko `fill-extrusion-color-transition: { duration: 250 }` |
+| Strelica azimuta | prati pokazivač bez kašnjenja; tastaturom korak 5° (Shift 15°) sa prelazom 150 ms; etiketa mijenja tekst bez animacije |
+| Panel krova (desktop) | `x 24 → 0`, `opacity 0 → 1`, 250 ms `--ease-out`; mapa dobija `padding.right = 440` kroz `easeTo` (250 ms) |
+| Panel krova (telefon) | donji panel: `y 100 % → 0`, opruga `stiffness 380, damping 36`; povlačenje nadolje zatvara |
+| Crtanje poligona | novo tjeme `scale 0 → 1` (120 ms); ivica do pokazivača isprekidana, bez animacije; zatvaranje oblika: ispuna `opacity 0 → 0,24` (200 ms) |
+| Zgrada nije nađena | tačka klika: prsten `scale 0,6 → 1,6`, `opacity 0,5 → 0`, jednom, 600 ms; kartica kao panel krova |
+| Savjet „Klikni na zgradu…" | ulazi 400 ms poslije učitavanja pločica; nestaje na prvi klik |
+
+### 3.2 Chat u bočnom panelu
+
+- Desktop: panel 400 px klizi zdesna (`x 100 % → 0`, 300 ms `--ease-out`); kontrole mape se pomjeraju ulijevo istim trajanjem.
+- Telefon: donji panel do 76 % visine; vrh mape ostaje vidljiv sa istaknutom zgradom.
+- Kad chat pomjeri mapu, zgrada dobija etiketu „istaknuto iz razgovora" (`opacity` + `y 4 → 0`, 200 ms), koja nestaje poslije 4 s.
+- Traka napretka (6 koraka): segment se puni `scaleX 0 → 1`, 300 ms.
+
+### 3.3 Detalji krova i Procjena
+
+| Element | Animacija |
+|---|---|
+| Kartice izbora (tip krova, nagib) | okvir i pozadina 150 ms; kvačica `scale 0,6 → 1` (150 ms) |
+| Klizač nagiba | ručka prati prst; vrijednost se mijenja bez brojača |
+| Prelaz Detalji → Procjena | skelet pulsira (`opacity 1 ↔ 0,55`, 1,2 s); lista koraka računa označava se redom kako stižu odgovori |
+| Preporučena snaga | brojač 0 → vrijednost, 800 ms `--ease-out`, jednom |
+| Vrijednost bez broja („čeka potvrdu tarife", „—") | bez brojača; pločica ulazi kao ostale |
+| Stat pločice | ulaze redom (`opacity`, `y 12 → 0`, razmak 60 ms); broj u pločici brojač 600 ms |
+| Mjesečni grafikon | stubići `scaleY 0 → 1` odozdo, 500 ms, razmak 25 ms |
+| Pravila | redovi ulaze sa razmakom 50 ms; aktivirana prva |
+| `SourceBadge` popover | `opacity 0 → 1`, `scale 0,98 → 1`, 150 ms; otvara se na klik i fokus + Enter; Esc zatvara |
+
+Brojači: krajnja vrijednost je odmah u DOM-u za čitače ekrana (vizuelno skriven tekst), a animirani prikaz ima `aria-hidden`.
+
+### 3.4 Moj krov i unos proizvodnje
+
+| Element | Animacija |
+|---|---|
+| Satna prognoza | stubići `scaleY 0 → 1`, 400 ms; pojas najboljih sati `opacity 0 → 1` 200 ms poslije stubića; linija „sada" bez animacije |
+| Danas / Sjutra | sadržaj grafikona `opacity` prelaz 150 ms; segment klizi pozadinom (`layoutId`) |
+| Dnevni grafikon | `pathLength 0 → 1`, 700 ms: očekivano, pa izmjereno (+120 ms), pa stvarno (+240 ms) |
+| Nema unosa (podrazumijevano stanje) | linija „stvarno" se ne crta; poziv „Unesi proizvodnju" ulazi poslije grafikona (`opacity`, `y 8 → 0`, 250 ms) |
+| Faktor k | dok nema 14 dana unosa: „k = —" i traka „uneseno N od 14 dana" (`scaleX`, 300 ms pri promjeni N); kad faktor postoji: brojač 1,00 → vrijednost, 600 ms (vidi okvir `Moj krov · VARIJANTA sa unosima i kalibracijom (PRIMJER) · 1440`) |
+| Čip osvježavanja | pri novom upisu tačka jednom pulsira (`scale 1 → 1,6 → 1`, 400 ms) |
+| CSV pregled | redovi ulaze sa razmakom 20 ms (najviše 10 redova, ostali odmah) |
+| Poruka uspjeha / greške | `opacity`, `y −8 → 0`, 250 ms |
+
+### 3.5 Dokumentacija (CEDIS)
+
+- Koraci čarobnjaka: linija između koraka `scaleX 0 → 1` (300 ms); sadržaj koraka `opacity` + `x 16 → 0` (250 ms) unaprijed, `x −16 → 0` unazad.
+- „Napravi PDF-ove": dugme prelazi u stanje učitavanja; lista dokumenata se označava redom kako `pdf-lib` završi svaki.
+- Poruka „Ovi podaci ne idu na server" je statična i uvijek vidljiva iznad forme.
+
+## 4. `prefers-reduced-motion`
+
+Provjera: `useReducedMotion()` iz `motion` i `matchMedia("(prefers-reduced-motion: reduce)")` za MapLibre.
+
+| Dio | Ponašanje |
+|---|---|
+| Landing | priča se ne kači: 7 običnih sekcija jedna ispod druge, svaka sa statičnim kadrom scene (jedan render po poglavlju, `frameloop="never"`) ili slikom |
+| Kamera, sunce, paneli | bez kretanja; svako poglavlje prikazuje krajnje stanje |
+| Poglavlje 3 | kontrole rade; promjena strane je trenutna, procenat se mijenja bez brojača |
+| Grafikoni i brojači | krajnje stanje odmah |
+| Mapa | `jumpTo` umjesto `flyTo`; paneli samo `opacity` 150 ms |
+| Chat | bez tri tačke; poruke se pojavljuju odmah |
+| Skelet | bez pulsiranja (statična siva) |
+
+## 5. Telefon (390 px)
+
+- Zakačeni dio ima visinu `100svh`; ukupna visina priče `700svh`.
+- Kadar: kuća u gornjih 55 % ekrana (`camera.setViewOffset` ili cilj kamere spušten 2,5 m); tekst u donjem dijelu preko preliva `ink-950`. Vidi okvire `Landing N · … · 390`.
+- `dpr={[1, 1.5]}`, mapa sjenki 512, bez praćenja miša.
+- Poglavlje 3: kuća se okreće prstom, samo horizontalno; segmenti rade i dodirom.
+- Poglavlje 4: dodir na panel umjesto hovera; tooltip se zatvara dodirom van njega.
+- Poglavlje 7: dugmad su iznad plutajućeg dugmeta za chat.
+- Mete dodira najmanje 44 × 44 px.
+
+## 6. Bez WebGL-a ili na slabom uređaju
+
+1. Prije učitavanja 3D dijela: probno pravljenje `webgl2`/`webgl` konteksta. Ako ne uspije → statični režim.
+2. Slab uređaj (`navigator.hardwareConcurrency <= 4` i `deviceMemory <= 4`, ili `saveData`) → statični režim.
+3. Tokom rada: drei `PerformanceMonitor`; ispod 30 fps duže od 2 s → prvo `dpr 1` i bez sjenki, zatim statični režim.
+
+Statični režim: isti DOM, a umjesto platna slika po poglavlju (`<picture>`, AVIF/WebP, do 120 KB po slici, `loading="lazy"` osim prve). Slike se renderuju iz naše scene skriptom u build-u. Poglavlje 3 i dalje mijenja procenat i trake; kuća na slici se ne okreće (po jedna slika za svaku od četiri strane, ako budžet dozvoli).
+
+## 7. Budžet performansi
+
+| Stavka | Cilj |
+|---|---|
+| LCP landinga | < 2,5 s; LCP element je naslov u DOM-u, ne platno |
+| JS za prvi prikaz landinga (bez 3D-a) | ≤ 170 KB gzip |
+| 3D dio (`three`, R3F, korišćeni dio drei) | lijeno, ≤ 250 KB gzip, poslije prvog prikaza (`requestIdleCallback` ili prvi skrol) |
+| Sličice u sekundi | 60 na desktopu, najmanje 30 na telefonu srednje klase |
+| Pozivi crtanja | ≤ 60 |
+| Trouglovi | ≤ 30.000 (reljef 128 × 128 uključen) |
+| Svjetla | 1 usmjereno sa sjenkom + 1 hemisferno |
+| Teksture | nijedna veća od 512 × 512 |
+| CLS | 0 (platno ima fiksnu veličinu, fontovi sa `font-display: swap` i rezervnim metrikama) |
+| Renderovanje | `frameloop="demand"`; pauza kad je kartica skrivena ili platno van ekrana |
+| Mapa | let do zgrade ne duže od 1,6 s; paneli ne blokiraju interakciju sa mapom |
+
+Fontovi: Bricolage Grotesque (600, 700), IBM Plex Sans (400, 500, 600), IBM Plex Mono (400, 500, 600); podskupovi `latin` i `latin-ext`, `preload` samo za naslovni rez.
+
+## 8. Pristupačnost
+
+- Svako poglavlje je `<section>` sa `<h2>` (prvo sa `<h1>`); redoslijed fokusa prati redoslijed poglavlja.
+- Kad fokus tastaturom uđe u poglavlje koje nije na ekranu, stranica skroluje na njegov opseg.
+- Kontrola u poglavlju 3 je radio grupa sa oznakom „Strana krova"; procenat ima `aria-live="polite"`.
+- Platno ima `aria-hidden="true"`; sve što scena „kaže" piše i u tekstu.
+- Kontrast teksta preko scene obezbjeđuje preliv `ink-950` (najmanje 4,5 : 1 za tekst, 3 : 1 za velike naslove).
+
+## 9. Jezik i podaci
+
+- Landing je pisan običnim riječima: „strana krova", „koliko struje", „višak ide u mrežu i računa ti se". Stručni pojam u aplikaciji stoji samo uz kratko objašnjenje ispod.
+- Brojevi u dizajnu su stvarni podaci za krov na parceli 2090/144, K.O. Podgorica III (`data/real-data.json`). Gdje podatka nema, prikazano je stanje („nepotvrđeno", „čeka potvrdu tarife", „nema unosa"), ne broj.
+- Jedini izmišljeni podaci su u okviru `Moj krov · VARIJANTA sa unosima i kalibracijom (PRIMJER) · 1440` i u pregledu CSV fajla na ekranu `Unos proizvodnje` (oba označena).
+
+## 10. Okviri u `voltis.pen`
+
+| Grupa | Okviri |
+|---|---|
+| Dizajn sistem | `DS · Tokeni`, `DS · Komponente` |
+| Landing desktop | `Landing 1 · Zora · 1440` … `Landing 7 · Crna Gora iz vazduha + podnožje · 1440` |
+| Landing telefon | `Landing 1 · Zora · 390` … `Landing 7 · Crna Gora iz vazduha · 390` |
+| Mapa | `Mapa · ništa izabrano`, `Mapa · izabrana zgrada`, `Mapa · crtanje poligona`, `Mapa · chat otvoren` (svaki `· 1440` i `· 390`) |
+| Tok procjene | `Detalji krova`, `Procjena`, `Prijava · unos emaila`, `Prijava · provjeri email` |
+| Praćenje | `Moj krov` (stanje „nema unosa"), `Moj krov · VARIJANTA sa unosima i kalibracijom (PRIMJER) · 1440`, `Unos proizvodnje` |
+| Papiri i izvori | `Dokumentacija (CEDIS)`, `Izvori` |
+| Stanja | `Stanje · učitavanje procjene`, `Stanje · prazno · nema sačuvanog krova`, `Stanje · izvor nedostupan`, `Stanje · zgrada nije nađena` |
+
+Skripte `scripts/city.js` (maketa grada) i `scripts/chart.js` (grafikoni) crtaju koncept u dizajnu. Nijesu kod aplikacije: mapa je MapLibre `fill-extrusion`, grafikoni su Recharts.
