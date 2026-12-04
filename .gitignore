@@ -47,3 +47,6 @@ yarn-error.log
 __pycache__/
 *.pyc
 
+# Fetched eMapa data stays out of the repo; see docs/permissions/emapa-2026-12-04.md
+/storage/app/emapa/
+/scripts/*/node_modules/

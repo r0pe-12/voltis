@@ -10,7 +10,25 @@ Dogovor tima je `docs/SPEC.md`. Ovaj dokument **ne ponavlja** SPEC, nego dodaje 
 - **Rok:** 11.12.2026. u 23:59. Posao koji skuplja podatke mora raditi na produkciji **do 5.12.** (SPEC §0.7).
 - **Bez Dockera.** Petar sam radi deploy na VPS. Lokalno radimo kroz Herd.
 - **Bez Google servisa** (SPEC §0.2).
-- **Bez eMape.** Ispitali smo i eMapu kao izvor; odluka tima je da je ne koristimo. Oslanjamo se na javne izvore iz SPEC-a: Overture (obrisi i visine zgrada), Nominatim (geokodiranje), OSM (granice), PVGIS i Open-Meteo (proizvodnja i mjerenja).
+- **Novi izvor:** uz pisanu dozvolu TELETEH DOO (`docs/permissions/emapa-2026-12-04.md`) koristimo eMapu kao dodatni izvor — bez vlasnika i tereta — sa atribucijom „© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore". Ovo je dokumentovani izuzetak od pravila „samo javni, otvoreni izvori" (SPEC §0.2).
+- **eMapa pristup**, uz pisanu dozvolu TELETEH DOO (vidi zapis dozvole):
+
+  1. **Bulk, offline** — samo `addresses` i `streets`. Povlači ih `scripts/emapa_browser/fetch.mjs` (Playwright + pravi Chrome, 1 req/s). Sirovi GeoJSON ide u `storage/app/emapa/<sloj>/<grad>_<bbox>.geojson`. Komanda `php artisan voltis:import-emapa addresses streets` ih uvozi u tabele `addresses` i `streets_emapa` (vidi §5.2). Ovo je **sve** što skidamo unaprijed. Ako pokretanje padne, proxy do Nominatim-a pokriva geokodiranje i aplikacija radi bez ovog seed-a.
+
+  2. **Live, per-click (ovo mijenja dizajn)** — eMapa anonimno izlaže `/api/parcele/at?layer={objekti|parcele}&lng={lng}&lat={lat}`. Za objekti vraća GeoJSON **sa punim atributima** ispod tačke: `id`, `gml_id`, `Broj_parcele`, `Katastarska_opština`, `Katastarski_srez`, `Opština`, `Površina`, `h` (visina u metrima), `hs` (šifra tipa krova; `g` = dvovodni i slično — mapping u `parameters:emapa.hs.*` se popunjava inkrementalno, kako se u Voltisu kliknu stvarni krovovi). Za parcele vraća poligon parcele + broj parcele + K.O. + opština. Geometrija je **EPSG:3857 metri** (ne WGS-84).
+
+     **Kako ovo koristimo u kodu:** Laravel `EmapaClient` (u `app/Services/Sources/Emapa/`) poziva ovaj URL u ime korisnika i odgovor kešira u Redis-u 7 dana po `(round(lng,6), round(lat,6), layer)`. Pozivaoci:
+     - `BuildingAt` (klik na mapi ili centar nacrtanog poligona) → `objekti` + `parcele` u jednom hit-u kroz `Promise.all` na frontu; podataci iz objekti popunjavaju `roofs.h`, `hs`, `roof_geometry.area_m2`, a iz parcele ulaze u `document_packs` za CEDIS 002 (Broj parcele, K.O., opština — bez diranja ličnih podataka);
+     - `NeighborHorizon` (FR-17) → do 36 poziva, po jedan po pravcu, sa dedupom po `id` i sa limitom 150 m (kao SPEC §6.2). Keš i Redis lock od 1 req/s drže obećanje dato vlasniku.
+
+  3. **Što ne radimo:** nikakav masovni uvoz `objekti` ili `parcele` (ti slojevi ni ne izlažu bulk endpoint), nikakvi podaci o vlasnicima i teretima (`/api/pup/*` — plaćeni dio), nikakvo ponovno povlačenje bulka bez novog odobrenja.
+
+  4. **Posljedice za SPEC §20 i §9:**
+     - §20.3 `assumed_building_height` postaje rezerva; primarno koristimo `h` iz `objekti`. Parametar ostaje u `parameters` radi fallback-a.
+     - Tabela `buildings_emapa` se **ne** popunjava bulk-om — čuvamo samo zapise objekata koje korisnik dodirne u svom krovu ili susjedu (preko `EmapaClient`), sa `source='emapa'`, `fetched_at`, `id`, `Broj_parcele`, `h`, `hs`.
+     - Overture ostaje **primarni bulk izvor zgrada za 3D mapu i indikativni potencijal** (MAP-1, FR-17 pozadina). eMapa daje tačniji per-krov obris i visinu kad korisnik klikne.
+
+  5. **Atribucija** u aplikaciji i na stranici Izvori: „© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore". Uz svaki broj izvučen iz eMape UI prikazuje istu oznaku kroz `<SourceBadge src="emapa">`.
 - **Jezik UI-ja:** crnogorski, latinica, ijekavica. Kod je na engleskom.
 
 ## 2. Tehnologija (usvojeno)
@@ -68,11 +86,14 @@ Osnova je §9 SPEC-a. Ovdje su promjene i dodatna polja:
 ### 5.2 Nove tabele
 
 - `grid_cells` (`cell TEXT PK`, `lat`, `lng`, `optimal_specific_yield REAL`, `fetched_at TIMESTAMPTZ`): PVGIS optimum po ćeliji mreže 0,025° (indikativni potencijal na mapi, popunjava se lijeno).
+- `buildings_emapa` (`id TEXT PK`, `geom MultiPolygon 4326 GiST`, `floors SMALLINT`, `height REAL`, `source TEXT`, `fetched_at TIMESTAMPTZ`): obrisi iz eMape.
+- `addresses` (`id BIGSERIAL PK`, `street TEXT`, `house_no TEXT`, `settlement TEXT`, `municipality TEXT`, `point POINT 4326 GiST`, `source TEXT`, `fetched_at TIMESTAMPTZ`): vlastito geokodiranje; Nominatim je rezerva.
+- `parcels` (`id TEXT PK`, `parcel_no TEXT`, `cadastral_municipality TEXT`, `municipality TEXT`, `geom MultiPolygon 4326 GiST`, `source TEXT`, `fetched_at TIMESTAMPTZ`): za automatsko popunjavanje CEDIS obrasca 002.
 - `montenegro_border` (`id INT PK`, `geom MultiPolygon 4326 GiST`): statičan obris iz OSM-a, za provjeru „objekat u CG".
 
-### 5.3 Izvor zgrada
+### 5.3 Spajanje izvora zgrada
 
-`buildings` je glavna i jedina tabela, sa Overture obrisima i atributima (`height`, `num_floors`, `roof_shape`, `roof_direction`). `GET /buildings/at` i uvoz za 3D mapu idu iz nje.
+`buildings` ostaje glavna tabela (Overture), a `buildings_emapa` dopuna. Pogled `v_buildings` vraća uniju, gdje eMapa ima prednost preko prostornog spoja (`ST_Contains` i preklop > 50 %). API `GET /buildings/at` i uvoz za 3D mapu idu kroz `v_buildings`.
 
 ## 6. Ugovori API-ja
 
@@ -157,7 +178,7 @@ Komponenta `<SourceBadge src="pvgis">` sama renderuje popover.
 
 Lista i putanje su u §10 SPEC-a. Dopune:
 
-- `GET /api/geocode?q=` radi preko Nominatim-a (server, keš, ≤ 1 req/s).
+- `GET /api/geocode?q=` radi **prvo preko lokalne tabele `addresses` (eMapa)**, pa Nominatim ako nema pogodka.
 - `GET /api/buildings/at?lat&lng` čita `v_buildings`.
 - `POST /api/roofs/{id}/production` prima `{day, kwh}` ili `{csv: "date,kWh\n..."}`; vraća **pregled** prije upisa (`dryRun=true`).
 
@@ -210,6 +231,7 @@ database/
 pv-engine/                 tok pv-engine (A: Pydantic šeme + primjer JSON)
 scripts/
 ├─ overture_import.sql     tok buildings-import
+├─ emapa_browser/          tok emapa-import (Playwright + pravi Chrome; samo addresses + streets)
 ├─ load_buildings.sh       tok buildings-import
 ├─ build_pmtiles.sh        tok buildings-import
 tests/
@@ -253,6 +275,7 @@ resources/js/
 | `rules` | `stream/rules` | – | 6.12. |
 | `economics` | `stream/economics` | – | 6.12. |
 | `buildings-import` | `stream/buildings-import` | – | 6.12. |
+| `emapa-import` | `stream/emapa-import` | – (samostalno preuzima; Petar jednom popuni `.env` sa UA i kolačićem) | 6.12. |
 | `map` | `stream/map` | `buildings-import` (pmtiles) | 7.12. |
 | `auth-roofs` | `stream/auth-roofs` | `series` (prvo povlačenje) | 7.12. |
 
@@ -261,7 +284,7 @@ resources/js/
 | Tok | Čeka | Rok |
 |---|---|---|
 | `pvgis-assess` | `roof-geometry`, `rules`, `economics` | 7.12. |
-| `geocode-sources` | – | 7.12. |
+| `geocode-sources` | `emapa-import` | 7.12. |
 | `assess-ui` | – (fixtures) | 7.12. |
 | `monitoring-api` | `series` | 8.12. |
 | `monitoring-ui` | – (fixtures) | 8.12. |
@@ -311,7 +334,7 @@ Open-Meteo pozivi dnevno: 7 krovova → 6 različitih ćelija 0,025° → ~150 p
 - IDOR: svi resursi preko vlasnika (`$user->roofs()->findOrFail($id)`); testovi A pokrivaju.
 - Magic link: hash tokena, 15 min, jednokratan; throttle po emailu i IP-u.
 - JMB, ime i adresa stanovanja — **nikad na serveru**. PDF obrasci se prave u pregledaču. Nacrt (bez JMB-a) se čuva samo u `localStorage`.
-- CSP: dozvoljeni `tile.openstreetmap.org`, `tiles.openfreemap.org`, `*.amazonaws.com` (terrain), `*.open-meteo.com`, `re.jrc.ec.europa.eu`.
+- CSP: dozvoljeni `tile.openstreetmap.org`, `tiles.openfreemap.org`, `*.amazonaws.com` (terrain), `emapa.me` (atribucija), `*.open-meteo.com`, `re.jrc.ec.europa.eu`.
 - Nikad shell poziv sa korisničkim unosom.
 
 ## 12. Otvoreno (ide u `parameters` sa `needs_source=true`)
