@@ -45,7 +45,7 @@ Orkestrator je prihvatio sve tri tačke i upisao ih u Fazu A i README. Plan prat
      dates?: Partial<Record<PackStepKey, string | null>> };
    ```
 
-   `PackStepStatus` i ostali tipovi su u `resources/js/types/contracts.ts` (Faza A Task 10); tok ih samo uvozi. Primjeri nose stvarni ishod tek napravljenog zapisa. Po semantici `expectMatchesContract` (odluka B5) `step_status` i `dates` su rječnici sa dinamičkim ključevima, pa se poredi samo oblik vrijednosti; `null` u primjeru dozvoljava i string, pa isti primjer važi za tek napravljen i za ažuriran zapis. Priprema ugovornih testova (Faza A Task 9 Step 3): `actingAs(User::factory()->create())`; procjena `Assessment::factory()->showcase()->create()` (oblik `rules_fired` je onaj iz plana `pvgis-assess`, odluka M3; showcase ima `rules_fired.pack_eligible === true`); store = `POST /api/packs {assessment_id}`; index = isti POST pa `GET /api/packs`; update = isti POST pa `PATCH /api/packs/{id}` sa `{"step_status": {"submit_request": "done"}, "dates": {"submit_request": "2026-12-04"}}`.
+   `PackStepStatus` i ostali tipovi su u `resources/js/types/contracts.ts` (Faza A Task 10); tok ih samo uvozi. Primjeri nose stvarni ishod tek napravljenog zapisa. Po semantici `expectMatchesContract` (odluka B5) `step_status` i `dates` su rječnici sa dinamičkim ključevima, pa se poredi samo oblik vrijednosti; `null` u primjeru dozvoljava i string, pa isti primjer važi za tek napravljen i za ažuriran zapis. Pravilo nizova (svaki element niza u odgovoru mora odgovarati obliku bar jednog elementa niza u primjeru): `packs.json` ima jedan element sa svim `dates` `null`, a on pokriva i zapis sa upisanim datumima; nijedno drugo polje zapisa ne može biti `null`, pa drugi element nije potreban. Priprema ugovornih testova (Faza A Task 9 Step 3): `actingAs(User::factory()->create())`; procjena `Assessment::factory()->showcase()->create()` (oblik `rules_fired` je onaj iz plana `pvgis-assess`, odluka M3; showcase ima `rules_fired.pack_eligible === true`); store = `POST /api/packs {assessment_id}`; index = isti POST pa `GET /api/packs`; update = isti POST pa `PATCH /api/packs/{id}` sa `{"step_status": {"submit_request": "done"}, "dates": {"submit_request": "2026-12-04"}}`.
 3. **`@pdf-lib/fontkit`** je instaliran u Fazi A: standardni `pdf-lib` fontovi su WinAnsi i ne mogu ispisati č, ć, đ, Č, Ć, Đ, pa se TTF font ugrađuje preko `registerFontkit`.
 
 Uz to: oblik `pack.json` je ZIU-3 iz plana `pvgis-assess` (potvrdio orkestrator); granica `simplified_max_kw` dolazi iz postojećeg `GET /api/parameters`.
@@ -180,16 +180,19 @@ Ako `/pack` još vraća 501: `hc send t151 "tok cedis-pack: main nema pvgis-asse
 
 ```bash
 cat resources/js/fixtures/{pack,pack-record,packs}.json
-grep -n "PackResponse\|PackRecord\|PacksResponse\|PackStepKey\|PackStoreRequest\|PackUpdateRequest" resources/js/types/contracts.ts
-grep -n "fontkit" package.json
+grep -n "PackResponse\|PackRecord\|PacksResponse\|PackStepKey\|PackStepStatus\|PackStoreRequest\|PackUpdateRequest" resources/js/types/contracts.ts
+grep -n -A25 "type PackResponse" resources/js/types/contracts.ts | grep -n "location\|parcel_no\|cadastral_municipality\|kwh_year\|installed_kw"
+grep -n "fontkit\|jest-dom" package.json; grep -n "setupFiles" vite.config.ts; cat resources/js/test/setup.ts
+grep -n "context\|reset" resources/js/stores/chat.ts
 cat routes/api/packs.php app/Http/Controllers/Api/Packs/DocumentPackController.php app/Models/DocumentPack.php
 grep -n "documentPacks" app/Models/User.php; grep -n "dokumentacija" routes/web/pages.php
+grep -n "function showcase" -A20 database/factories/AssessmentFactory.php | grep -n "pack_eligible"
 cat resources/js/pages/pack/index.tsx resources/js/lib/api.ts | head -120
 ls resources/js/routes resources/js/actions/App/Http/Controllers/Api/Packs resources/js/components/ui
 grep -rn "tok: cedis-pack" tests/
 ```
 
-Expected: `pack.json` ima ključeve ZIU-3 plana `pvgis-assess`; `pack-record.json`/`packs.json` i tipovi kao u sekciji „Zahtjev za izmjenu ugovora — riješeno"; `@pdf-lib/fontkit` u `dependencies`; tri rute `api.packs.*` sa `auth`; `DocumentPack` kastuje `step_status`/`dates` u `array`; stranica dobija prop `assessment: string`; Wayfinder ima `pack`, `api.assessments.pack`, `api.parameters`, `api.packs.{index,store,update}`, `assess.result`, `map`, `login` — zapiši tačne uvoze; `apiPatch` postoji; shadcn `button`, `input`, `label`, `checkbox`, `radio-group`, `skeleton`; tri ugovorna testa sa `skip('tok: cedis-pack')`, nijedan red u `ContainerTest.php`. Razlika → `hc send t151 "tok cedis-pack: <šta> se razlikuje od plana"` i čekaj.
+Expected: `pack.json` ima ključeve ZIU-3 plana `pvgis-assess`; `pack-record.json`/`packs.json` i tipovi kao u sekciji „Zahtjev za izmjenu ugovora — riješeno", uključujući `PackStepStatus`; `location`, `parcel_no`, `cadastral_municipality`, `kwh_year`, `installed_kw` su `Sourced<… | null>`; `@pdf-lib/fontkit` u `dependencies`, `@testing-library/jest-dom` u `devDependencies`, `setupFiles` pokazuje na `resources/js/test/setup.ts` (jest-dom, `cleanup`, jsdom dodaci); `useChatStore` ima `context: Record<string, unknown>` i `reset()`; tri rute `api.packs.*` sa `auth`; `DocumentPack` kastuje `step_status`/`dates` u `array`; `AssessmentFactory::showcase()` ima `pack_eligible` `true`; stranica dobija prop `assessment: string`; Wayfinder ima `pack`, `api.assessments.pack`, `api.parameters`, `api.packs.{index,store,update}`, `assess.result`, `map`, `login` — zapiši tačne uvoze; `apiPatch` i `ApiError(status, message, errors = {})` postoje; shadcn `button`, `input`, `label`, `checkbox`, `radio-group`, `skeleton`; tri ugovorna testa sa `skip('tok: cedis-pack')` i pripremom iz sekcije „Zahtjev za izmjenu ugovora — riješeno" (`Assessment::factory()->showcase()`), nijedan red u `ContainerTest.php`. Razlika → `hc send t151 "tok cedis-pack: <šta> se razlikuje od plana"` i čekaj.
 
 - [ ] **Step 3: Testovi prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` (sve PASS ili SKIPPED sa `tok: …`); `npm run types:check && npm run test && npm run build`.
 
@@ -212,7 +215,7 @@ Expected: `pack.json` ima ključeve ZIU-3 plana `pvgis-assess`; `pack-record.jso
   - `StorePackRequest`: `assessment_id` → `['required', 'uuid']`; u `after()`: nema procjene → greška `Procjena ne postoji.`, `rules_fired.pack_eligible !== true` → `Za ovu procjenu paket dokumenata nije dostupan.`; `attributes()` → `['assessment_id' => 'procjena']`; `assessment(): Assessment`.
   - `DocumentPackController::index(Request $request, PackRecordPresenter $presenter): JsonResponse` → 200 `{packs: [...]}`, samo paketi prijavljenog, `updated_at desc, id desc`.
   - `DocumentPackController::store(StorePackRequest $request, PackRecordPresenter $presenter): JsonResponse` — u transakciji zaključa procjenu (`lockForUpdate`), pa postojeći zapis (isti korisnik + procjena) → 200, inače novi (`forceFill` sa `initialStatus`/`initialDates`) → 201.
-  - `PackFixtures::eligibleAssessment(array $rulesFired = []): Assessment` (factory + `rules_fired` kao u pripremi ugovornih testova); `PackFixtures::pack(User $user, Assessment $assessment, array $attributes = []): DocumentPack`.
+  - `PackFixtures::eligibleAssessment(array $rulesFired = []): Assessment` — `Assessment::factory()->showcase()->create()` (oblik `rules_fired` iz plana `pvgis-assess`); kad `$rulesFired` nije prazan, `forceFill(['rules_fired' => array_replace($assessment->rules_fired, $rulesFired)])->save()`; `PackFixtures::pack(User $user, Assessment $assessment, array $attributes = []): DocumentPack`.
 
 - [ ] **Step 1: Napiši testove koji padaju** (`travelTo(CarbonImmutable::parse('2026-12-04T10:00:00Z'))`)
 
@@ -310,17 +313,18 @@ it('marks a step done with its date and keeps the others', function () {
 - Create: `resources/js/features/pack/copy.ts` (sve iz **Tekstovi**)
 - Create: `resources/js/features/pack/lib/{format,form,eligibility,prefill,steps}.ts`
 - Create: `resources/js/features/pack/test/fixtures.ts`
-- Test: `resources/js/features/pack/lib/{format,eligibility,prefill,steps}.test.ts`
+- Test: `resources/js/features/pack/lib/{format,eligibility,prefill,steps}.test.ts` (`footerText` se testira u `format.test.ts`)
 
 **Interfaces:**
-- Consumes: `PackResponse`, `PackRecord`, `PackStepKey`, `PackStepStatus` iz `@/types/contracts`; `formatNumber` iz `@/lib/format`; `@/fixtures/pack.json`.
+- Consumes: `PackResponse`, `PackRecord`, `PackStepKey`, `PackStepStatus`, `Sourced` iz `@/types/contracts` (nullable polja paketa su `Sourced<T | null>`); `formatNumber` iz `@/lib/format`; `@/fixtures/pack.json`.
 - Produces:
-  - `format.ts`: `formatKw(value: number): string` (`Intl.NumberFormat('sr-Latn-ME', { maximumFractionDigits: 1 })`); `formatDotDate(isoDate: string): string` (`'2026-12-04'` → `'4.12.2026.'`); `todayIso(now: Date): string` (datum u `Europe/Podgorica`, `YYYY-MM-DD`); `monthYearAfter(isoDate: string, months: number): string` (`MONTHS` iz `copy.ts`: `januar` … `decembar`).
+  - `copy.ts`: sve iz **Tekstovi**; `FORMS_CHECKED_ON: string | null = null` (ISO datum ručnog poređenja, upisuje ga Task 8 Step 5); `footerText(checkedOn: string | null): string` (tekst `footer`, sa ili bez „provjereno").
+  - `format.ts`: `formatKw(value: number): string` (`Intl.NumberFormat('sr-Latn-ME', { maximumFractionDigits: 1 })`); `formatDotDate(isoDate: string): string` (`'2026-12-04'` → `'4.12.2026.'`); `todayIso(now: Date): string` (datum u `Europe/Podgorica`, `YYYY-MM-DD`); `monthYearAfter(isoDate: string, months: number): string` (`MONTHS` iz `copy.ts`: `januar` … `decembar`); `formatPlaceName(text: string): string` — ako je tekst sav velikim slovima, svaka riječ dobija veliko prvo slovo (`toLocaleLowerCase('sr-Latn-ME')`), a rimski brojevi (`/^[IVXLC]+$/`) ostaju; inače nepromijenjen (vlastita kopija pravila iz plana `map`, bez uvoza iz `features/map`).
   - `form.ts`: `type Address = { street: string; houseNo: string; postalCode: string; place: string }`; `type PackFormState = { technical: { objectType, parcelNo, cadastralMunicipality, plantName, plantPurpose, generatorCount, sngKva, pngKw, ungKv, ingA, cosPhi, frequencyHz, certificate, contractorName, conditionsNo, conditionsDate: string; converterControl: 'grid' | 'own' | '' }; personal: { lastName, fatherName, firstName, jmb, phone, email: string; residence: Address; objectAddress: Address }; connection: { meterNo, billingPointNo, plannedConnection, place, date: string }; saveDraft: boolean }`; `emptyAddress(): Address`.
   - `eligibility.ts`: `packChecks(pack: PackResponse, simplifiedMaxKw: number | null): { label: string; ok: boolean }[]` (4 provjere iz `conditions`, redom); `packBlockReason(pack: PackResponse, simplifiedMaxKw: number | null): string | null` — `null` ako i samo ako je `pack.eligible`; inače prvi od `noPower` (`installed_kw.value === null`), `outside`, `apartment`, `overConnection`, `overSimplified` (`regime !== 'net_metering'`), `generic`; `monophaseWarning(pack: PackResponse): string | null` (`phases === 1`).
-  - `prefill.ts`: `prefillForm(pack: PackResponse, today: string): PackFormState` — `objectType`: `house` → `porodična stambena kuća`, ostalo `''`; `parcelNo`, `cadastralMunicipality`, `objectAddress.place`, `connection.place` iz `pack` (`null` → `''`); `plantName` `Fotonaponska elektrana {3,9} kW`; `plantPurpose` `proizvodnja električne energije za sopstvenu potrošnju (kupac-proizvođač)`; `plannedConnection` = `monthYearAfter(today, 2)`; `connection.date` = `formatDotDate(today)`; `saveDraft: true`; ostalo `''`.
+  - `prefill.ts`: `chatMeterNumber(context: Record<string, unknown>): string | null` — `context.meterNumber` kad je string sa bar jednim znakom poslije `trim()` (vraća `trim`-ovan), inače `null` (`''` = preskočeno, `null`/nema ključa = nije pitano, drugi tip = `null`); `prefillForm(pack: PackResponse, today: string, meterNumber: string | null): PackFormState` — `objectType`: `house` → `porodična stambena kuća`, ostalo `''`; `parcelNo` iz `pack.parcel_no`; `cadastralMunicipality`, `objectAddress.place`, `connection.place` iz `pack` kroz `formatPlaceName` (`null` → `''`); `connection.meterNo` = `meterNumber ?? ''`; `plantName` `Fotonaponska elektrana {3,9} kW` (`installed_kw.value === null` → `Fotonaponska elektrana`); `plantPurpose` `proizvodnja električne energije za sopstvenu potrošnju (kupac-proizvođač)`; `plannedConnection` = `monthYearAfter(today, 2)`; `connection.date` = `formatDotDate(today)`; `saveDraft: true`; ostalo `''`.
   - `steps.ts`: `PACK_STEPS: readonly PackStepKey[]` (red kao u `PackStepKey`); `type PackProgress = Pick<PackRecord, 'step_status' | 'dates'>`; `emptyProgress(): PackProgress`; `nextStep(p: PackProgress): PackStepKey | null` (prvi `todo`); `stepDeadline(p: PackProgress, decisionDays: number | null): string | null` (`dates.submit_request + decisionDays` dana, `YYYY-MM-DD`, preko `date-fns` `addDays`/`parseISO`/`format`); `stepStatusLabel(key: PackStepKey, p: PackProgress, decisionDays: number | null): string | null` (`done` → `predato:`/`urađeno: {datum}`; sljedeći korak → `rok: {datum}` kad postoji rok, inače `sljedeći korak`; ostali `null`).
-  - `test/fixtures.ts`: `packFixture(overrides?: DeepPartial<PackResponse>): PackResponse` (iz `@/fixtures/pack.json`); `filledForm(): PackFormState` — `prefillForm(packFixture(), '2026-12-04')` + `lastName 'Đurović'`, `fatherName 'Šćepan'`, `firstName 'Čedo'`, `jmb '0101990210005'`, `residence {Ulica Slobode, 12, 81000, Podgorica}`, `objectAddress {Aerodromska, 22, 81000, Podgorica}`, `phone '067 123 456'`, `email 'ime@primjer.me'`, `meterNo '12345678'`, `billingPointNo '700123'`.
+  - `test/fixtures.ts`: `type DeepPartial<T> = T extends readonly unknown[] ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T` (definiše se ovdje, ne uvozi iz drugog toka); `packFixture(overrides?: DeepPartial<PackResponse>): PackResponse` — `structuredClone` od `@/fixtures/pack.json` (`as PackResponse`, jer JSON uvoz širi literale) duboko spojen sa `overrides` (objekti rekurzivno, nizovi i `null` se zamjenjuju); `filledForm(): PackFormState` — `prefillForm(packFixture(), '2026-12-04', null)` + `lastName 'Đurović'`, `fatherName 'Šćepan'`, `firstName 'Čedo'`, `jmb '0101990210005'`, `residence {Ulica Slobode, 12, 81000, Podgorica}`, `objectAddress {Aerodromska, 22, 81000, Podgorica}`, `phone '067 123 456'`, `email 'ime@primjer.me'`, `meterNo '12345678'`, `billingPointNo '700123'`.
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
@@ -332,6 +336,15 @@ it('formats like the design', () => {
   expect(monthYearAfter('2026-12-04', 2)).toBe('februar 2027.');
   expect(monthYearAfter('2026-11-30', 2)).toBe('januar 2027.');
   expect(monthYearAfter('2026-03-31', 2)).toBe('maj 2026.');
+  expect(formatPlaceName('PODGORICA III')).toBe('Podgorica III');
+  expect(formatPlaceName('HERCEG NOVI')).toBe('Herceg Novi');
+  expect(formatPlaceName('ŽABLJAK')).toBe('Žabljak');
+  expect(formatPlaceName('Podgorica III')).toBe('Podgorica III');
+});
+
+it('shows the check date only after the manual comparison', () => {
+  expect(footerText(null)).toBe('Pripremljeno po obrascu 153-DEV v1 (25.09.2025.); nije pravni savjet.');
+  expect(footerText('2026-12-04')).toBe('Pripremljeno po obrascu 153-DEV v1 (25.09.2025.); provjereno 4.12.2026.; nije pravni savjet.');
 });
 
 it('computes the CEDIS deadline from the submission date', () => {
@@ -347,7 +360,8 @@ it('computes the CEDIS deadline from the submission date', () => {
 ```
 
 - `eligibility.test.ts`: showcase → `packBlockReason(...) === null`, 4 provjere `ok`, druga je `Snaga 3,9 kW je do 16 kW: pojednostavljeni postupak` (sa 16) i `…u granici pojednostavljenog postupka` (sa `null`); `eligible: false` + `building_type: 'apartment_building'` → tekst `apartment`; `installed_kw 12`, `connection_kw 11` → `Snaga 12 kW prelazi priključnu snagu 11 kW (Zakon o OIE čl. 62 st. 1). Smanji snagu u procjeni.`; `regime: 'net_billing'`, 20 kW → `overSimplified` sa ` od 16 kW`; `in_montenegro: false` → `outside`; `installed_kw.value: null` → `noPower`; `phases: 1` → `monophaseWarning` nije `null`.
-- `prefill.test.ts`: `prefillForm(packFixture(), '2026-12-04')` → `objectType 'porodična stambena kuća'`, `parcelNo '2090/144'`, `cadastralMunicipality 'Podgorica III'`, `objectAddress.place 'Podgorica'`, `plantName 'Fotonaponska elektrana 3,9 kW'`, `plannedConnection 'februar 2027.'`, `connection.date '4.12.2026.'`, `personal.jmb ''`, `saveDraft true`; `location`/`parcel_no` `null` → `''` (nikad `'null'`).
+- `prefill.test.ts`: `prefillForm(packFixture(), '2026-12-04', null)` → `objectType 'porodična stambena kuća'`, `parcelNo '2090/144'`, `cadastralMunicipality 'Podgorica III'`, `objectAddress.place 'Podgorica'`, `plantName 'Fotonaponska elektrana 3,9 kW'`, `plannedConnection 'februar 2027.'`, `connection.date '4.12.2026.'`, `connection.meterNo ''`, `personal.jmb ''`, `saveDraft true`; `location`/`parcel_no` `{ value: null, src: 'user' }` → `''` (nikad `'null'`); `cadastral_municipality: { value: 'PODGORICA III', src: 'emapa' }`, `location: { value: 'PODGORICA', src: 'emapa' }` → `'Podgorica III'`, `objectAddress.place 'Podgorica'`.
+- `it('prefills the meter number from the chat')` — `prefillForm(packFixture(), '2026-12-04', '12345678').connection.meterNo === '12345678'`; `chatMeterNumber({ meterNumber: ' 87654321 ' }) === '87654321'`; `chatMeterNumber({ meterNumber: '' })`, `chatMeterNumber({ meterNumber: null })`, `chatMeterNumber({})`, `chatMeterNumber({ meterNumber: 42 })` → `null`.
 
 - [ ] **Step 2: Pokreni — FAIL** (`npm run test -- resources/js/features/pack/lib`)
 - [ ] **Step 3: Implementiraj `copy.ts` i module iz Interfaces**
@@ -412,26 +426,25 @@ it('never writes the JMB into the draft', () => {
 - Test: `resources/js/features/pack/pdf/{text,flow,render}.test.ts`
 
 **Interfaces:**
-- Consumes: `pdf-lib`, `@pdf-lib/fontkit`; `copy.footer`.
+- Consumes: `pdf-lib`, `@pdf-lib/fontkit`; `footerText(FORMS_CHECKED_ON)` iz `copy.ts`.
 - Produces:
   - `types.ts`: `type Weight = 'regular' | 'bold'`; `type Measure = (text: string, size: number, weight: Weight) => number`; `type PdfOp = { kind: 'text'; page: number; x: number; y: number; text: string; size: number; weight: Weight; chrome?: true } | { kind: 'line'; page: number; x1: number; y1: number; x2: number; y2: number; thickness: number } | { kind: 'rect'; page: number; x: number; y: number; width: number; height: number; thickness: number } | { kind: 'mark'; page: number; x: number; y: number; size: number; checked: boolean }` (`chrome` = zaglavlje i podnožje); `type PdfDoc = { title: string; pageCount: number; ops: PdfOp[] }`; `type PackFonts = { regular: Uint8Array; bold: Uint8Array }`; `PAGE = { width: 595.28, height: 841.89, marginX: 56, marginTop: 48, marginBottom: 64 }`; veličine slova 10 (tekst), 8 (napomene), 11 (naslovi sekcija), 7,5 (podnožje).
   - `text.ts`: `fitText(text: string, maxWidth: number, size: number, weight: Weight, measure: Measure): string[]` — prelom na razmacima; riječ šira od reda se lomi po znakovima; `''` → `['']`.
-  - `flow.ts`: `class FlowWriter` — `constructor(o: { title: string; measure: Measure; header: { kind: 'form'; left: string; heading: string; code: string } | { kind: 'plain'; badge?: string } })`; metode (vraćaju `this`): `gap(points)`, `text(text, o?: { size?; weight?; align?: 'left' | 'center' | 'right'; indent?; underline? })`, `field(label, value, o?: { unit?; indent?; bullet? })` (prazna vrijednost → samo linija do kraja reda, bez `text` op-a), `inline(fields: { label: string; value: string; width: number }[])`, `choices(options: { label: string; checked: boolean }[], o?: { indent?; inline? })`, `table(rows: string[][], colWidths: number[], o?: { boldFirstColumn?; boldFirstRow?; merge?: { row: number; rows: number }[] })` (ćelija se prelama, visina reda = najviša ćelija, prelom strane samo između redova), `signatures(captions: string[])`; `finish(): PdfDoc`. Prije svakog bloka: nema mjesta do `marginBottom` → nova strana. `finish()` crta zaglavlje na svakoj strani (`form`: tri ćelije — lijevo podebljano `left`, sredina podebljano `heading`, desno `Oznaka: {code}` / `Verzija: 1` / `Strana n od N`; `plain`: samo `badge` gore desno) i podnožje `copy.footer` (+ `Strana n od N` desno za `plain`).
+  - `flow.ts`: `class FlowWriter` — `constructor(o: { title: string; measure: Measure; header: { kind: 'form'; left: string; heading: string; code: string } | { kind: 'plain'; badge?: string } })`; metode (vraćaju `this`): `gap(points)`, `text(text, o?: { size?; weight?; align?: 'left' | 'center' | 'right'; indent?; underline? })`, `field(label, value, o?: { unit?; indent?; bullet? })` (prazna vrijednost → samo linija do kraja reda, bez `text` op-a), `inline(fields: { label: string; value: string; width: number }[])`, `choices(options: { label: string; checked: boolean }[], o?: { indent?; inline? })`, `table(rows: string[][], colWidths: number[], o?: { boldFirstColumn?; boldFirstRow?; merge?: { row: number; rows: number }[] })` (ćelija se prelama, visina reda = najviša ćelija, prelom strane samo između redova), `signatures(captions: string[])`; `finish(): PdfDoc`. Prije svakog bloka: nema mjesta do `marginBottom` → nova strana. `finish()` crta zaglavlje na svakoj strani (`form`: tri ćelije — lijevo podebljano `left`, sredina podebljano `heading`, desno `Oznaka: {code}` / `Verzija: 1` / `Strana n od N`; `plain`: samo `badge` gore desno) i podnožje `footerText(FORMS_CHECKED_ON)` (+ `Strana n od N` desno za `plain`).
   - `fonts.ts`: `loadPackFonts(): Promise<PackFonts>` (`?url` uvoz oba TTF-a, `fetch`, keš u modulu); `createMeasure(fonts: PackFonts): Measure` (`fontkit.create(bytes)`, `layout(text).advanceWidth / unitsPerEm * size`).
   - `render.ts`: `renderPdf(doc: PdfDoc, fonts: PackFonts, createdOn: string): Promise<Uint8Array>` (`buildPack` šalje `d.today`) — `registerFontkit`, `embedFont(bytes, { subset: true })`, boja `rgb(0,0,0)`; `mark` = kvadrat, a za `checked` dvije dijagonale; metapodaci: `setTitle(doc.title)`, `setCreator('Voltis')`, `setProducer('Voltis (pdf-lib)')`, `setLanguage('sr-Latn-ME')`, `setCreationDate`/`setModificationDate(new Date(createdOn))`, bez autora i teme.
 
-- [ ] **Step 1: Preuzmi font (jednom)**
+- [ ] **Step 1: Preuzmi font (jednom, u repo)** — zvanični IBM paket `@ibm/plex-sans` se samo raspakuje (`npm pack`), ne instalira; `package.json` se ne mijenja. Jednokratan mrežni korak, nije dio testova.
 
 ```bash
-B=https://raw.githubusercontent.com/IBM/plex/master/packages/plex-sans
 D=resources/js/features/pack/fonts && mkdir -p $D
-curl -fsSL -o $D/IBMPlexSans-Regular.ttf  $B/fonts/complete/ttf/IBMPlexSans-Regular.ttf
-curl -fsSL -o $D/IBMPlexSans-SemiBold.ttf $B/fonts/complete/ttf/IBMPlexSans-SemiBold.ttf
-curl -fsSL -o $D/OFL.txt $B/LICENSE.txt
-wc -c $D/*
+T=$(mktemp -d) && (cd $T && npm pack @ibm/plex-sans --silent && tar xzf ./*.tgz)
+for w in Regular SemiBold; do cp "$(find $T/package -path '*ttf*' -name "IBMPlexSans-$w.ttf" | head -1)" $D/; done
+cp "$(find $T/package -maxdepth 2 -iname 'LICENSE*' | head -1)" $D/OFL.txt
+file $D/*.ttf; grep -c "SIL OPEN FONT LICENSE" $D/OFL.txt
 ```
 
-Expected: 207768 i 209768 bajtova (stanje 4.12.2026.), `OFL.txt` počinje sa `Copyright © 2017 IBM Corp.`.
+Expected: oba fajla `TrueType Font data`; `OFL.txt` sadrži `SIL OPEN FONT LICENSE` (≥ 1). Veličina u bajtovima se ne provjerava — pokrivenost slova provjerava `render.test.ts`. Ako `npm pack` ne uspije ili u paketu nema TTF-a: isti fajlovi iz `https://github.com/IBM/plex` (`packages/plex-sans/fonts/complete/ttf/`) i njegov `LICENSE.txt`; ništa drugo ne mijenjaj.
 
 - [ ] **Step 2: Napiši testove koji padaju** (lažno mjerenje `const measure: Measure = (t, size) => t.length * size * 0.5`)
 
@@ -461,7 +474,7 @@ it('breaks pages and numbers them in the form header', () => {
 ```
 
 - `flow.test.ts`: `field('Broj:', '')` daje `line` op i nijedan `text` op za vrijednost; `table` sa ćelijom od 200 znakova daje više `text` op-ova u toj ćeliji, svi unutar širine kolone; `choices` daje `mark` op-ove redom sa `checked` kao na ulazu.
-- `render.test.ts`: `it('embeds a font with Montenegrin letters')` — dokument od 2 strane sa `Đurović Šćepan Čedo, „navodnici", cos φ, ≤ 16 kW`, `rect`, `line`, `mark` → `renderPdf(doc, testFonts(), '2026-12-04')` ne baca; bajtovi počinju sa `%PDF-`; `PDFDocument.load` → `getPageCount() === 2`, `getTitle() === doc.title`, `getAuthor()` `undefined`; dužina < 400.000 bajtova (podskup fonta). `createMeasure(testFonts())('Đ', 10, 'regular') > 0` i šire za duži tekst.
+- `render.test.ts`: `it('embeds a font with Montenegrin letters')` — dokument od 2 strane sa `Đurović Šćepan Čedo, „navodnici", cos φ, ≤ 16 kW`, `rect`, `line`, `mark` → `renderPdf(doc, testFonts(), '2026-12-04')` ne baca; bajtovi počinju sa `%PDF-`; `PDFDocument.load` → `getPageCount() === 2`, `getTitle() === doc.title`, `getAuthor()` `undefined`; dužina < 400.000 bajtova (podskup fonta). `createMeasure(testFonts())('Đ', 10, 'regular') > 0` i šire za duži tekst. `it('covers every letter the forms use')` — za `regular` i `bold`: `fontkit.create(bytes).hasGlyphForCodePoint(cp)` je `true` za svaki znak iz `čćđšžČĆĐŠŽφ„“”–·≤°`.
 
 - [ ] **Step 3: Pokreni — FAIL** (`npm run test -- resources/js/features/pack/pdf`)
 - [ ] **Step 4: Implementiraj `types`, `text`, `flow`, `fonts`, `render`**
@@ -481,7 +494,7 @@ it('breaks pages and numbers them in the form header', () => {
 - Consumes: Task 4 (`PackFormState`, `PackProgress`, `formatKw`, `formatDotDate`), Task 6 (`FlowWriter`, `Measure`, `PdfDoc`); `formatNumber`.
 - Produces:
   - `type PackDocumentData = { today: string; installedKw: string; kwhYear: string; kwhMonth: string[]; location: string; decisionDays: number | null; progress: PackProgress; form: PackFormState }` — `today` ISO; brojevi već formatirani; nepoznato = `''` (12 × `''` za mjesece).
-  - `toDocumentData(pack: PackResponse, form: PackFormState, progress: PackProgress, today: string): PackDocumentData`.
+  - `toDocumentData(pack: PackResponse, form: PackFormState, progress: PackProgress, today: string): PackDocumentData` — `location` = `formatPlaceName(pack.location.value ?? '')`; `decisionDays` = `pack.cedis_decision_days.value`.
   - `fullName(p: PackFormState['personal'], order: 'last_first' | 'first_last'): string` (`'Đurović Šćepan Čedo'` / `'Čedo Šćepan Đurović'`, bez dvostrukih razmaka); `addressLine(a: Address): string` (`'Ulica Slobode 12, 81000 Podgorica'`; prazni dijelovi i zarezi otpadaju); `objectAddressLine(d: PackDocumentData): string` (adresa + ` (parcela {p}, K.O. {ko})` kad su poznati).
   - `layoutForm001(d: PackDocumentData, measure: Measure): PdfDoc` — naslov `Zahtjev 153-DEV-001`; raspored iz **Obrasci → 153-DEV-001**.
 
@@ -520,7 +533,7 @@ it('follows the field order of the original 153-DEV-001', () => {
 });
 ```
 
-- `it('leaves unknown values as blank lines')` — `toDocumentData(packFixture({ location: { value: null, src: 'user' }, parcel_no: { value: null, src: 'user' }, cadastral_municipality: { value: null, src: 'user' } }), prefillForm(..., '2026-12-04'), ...)` → `bodyText` ne sadrži `null`, `undefined`, `NaN` ni ` 0 `; sadrži `Lokacija objekta (mjesto):` i `Prezime, ime oca i ime`; broj `line` op-ova veći nego za popunjenu formu.
+- `it('leaves unknown values as blank lines')` — `toDocumentData(packFixture({ location: { value: null, src: 'user' }, parcel_no: { value: null, src: 'user' }, cadastral_municipality: { value: null, src: 'user' } }), prefillForm(..., '2026-12-04', null), ...)` → `bodyText` ne sadrži `null`, `undefined`, `NaN` ni ` 0 `; sadrži `Lokacija objekta (mjesto):` i `Prezime, ime oca i ime`; broj `line` op-ova veći nego za popunjenu formu.
 - `it('fills the first generator column and the converter control')` — `technical.sngKva '4,0'`, `converterControl 'grid'` → `Prividna snaga Sng (kVA) 4,0 --- --- ---`; `marks` = `[false, false, false, true, true, false, true, false]`.
 - `it('keeps a very long address inside the page')` — `residence.street = 'Bulevar '.repeat(20)` → svi `text` op-ovi unutar margina (kao u Task 6), adresa je u bar dva reda, cijela adresa postoji u `bodyText`.
 - `it('is deterministic')` — dva poziva daju `toEqual` iste `PdfDoc`.
@@ -529,7 +542,7 @@ it('follows the field order of the original 153-DEV-001', () => {
 - [ ] **Step 2: Pokreni — FAIL** (`npm run test -- resources/js/features/pack/pdf`)
 - [ ] **Step 3: Implementiraj `document-data.ts` i `layoutForm001`**
 - [ ] **Step 4: Pokreni — PASS**
-- [ ] **Step 5: Ručno uporedi sa originalom** — privremeni test (ne commituje se) koji `renderPdf`-om upiše PDF u `/tmp/voltis-001.pdf`; otvori ga pored str. 10–11 originala (SPEC §21 link): isti redosljed blokova, tabele mjeseci i generatora, kućice. Razlika → popravi raspored.
+- [ ] **Step 5: Ručno uporedi sa originalom** — privremeni test (ne commituje se) koji `renderPdf`-om upiše PDF u `/tmp/voltis-001.pdf`; otvori ga pored str. 10–11 originala (SPEC §21 link): isti redosljed blokova, tabele mjeseci i generatora, kućice. Razlika → popravi raspored. `FORMS_CHECKED_ON` se još ne mijenja (upisuje se u Task 8 Step 5, kad su upoređena sva tri obrasca).
 - [ ] **Step 6: Commit** — `git add resources/js/features/pack && git commit -m "feat(pack): CEDIS form 153-DEV-001 layout"`
 
 ---
@@ -552,8 +565,9 @@ it('follows the field order of the original 153-DEV-001', () => {
   - Oba: prazna forma → nema `null`/`undefined`/`NaN`.
 - [ ] **Step 2: Pokreni — FAIL** (`npm run test -- resources/js/features/pack/pdf/forms`)
 - [ ] **Step 3: Implementiraj `layoutForm002` i `layoutAnnex1`**
-- [ ] **Step 4: Pokreni — PASS**; ručno poređenje kao Task 7 Step 5 sa str. 12–14 originala
-- [ ] **Step 5: Commit** — `git add resources/js/features/pack/pdf/forms && git commit -m "feat(pack): CEDIS form 153-DEV-002 and contractor statement layouts"`
+- [ ] **Step 4: Pokreni — PASS**
+- [ ] **Step 5: Ručno poređenje i datum provjere** — kao Task 7 Step 5, sa str. 12–14 originala (002 i Prilog 1); ponovo i 001 ako je raspored mijenjan. Tek kad su sva tri obrasca bez razlike: u `copy.ts` postavi `FORMS_CHECKED_ON` na današnji datum (`YYYY-MM-DD`, dan poređenja) i pokreni `npm run test -- resources/js/features/pack` → PASS.
+- [ ] **Step 6: Commit** — `git add resources/js/features/pack && git commit -m "feat(pack): CEDIS form 153-DEV-002 and contractor statement layouts"`
 
 ---
 
@@ -587,18 +601,17 @@ it('follows the field order of the original 153-DEV-001', () => {
 **Files:**
 - Create: `resources/js/features/pack/hooks/use-pack-data.ts`
 - Create: `resources/js/features/pack/components/{pack-header,pack-stepper,privacy-notice,prefilled-card,steps-card,conditions-step,pack-unavailable,pack-wizard}.tsx`
-- Create: `resources/js/features/pack/test/dom.ts`
 - Modify: `resources/js/pages/pack/index.tsx` (ljuštura Faze A)
 - Test: `resources/js/features/pack/components/pack-page.test.tsx`
 
 **Interfaces:**
-- Consumes: Task 4 (`packChecks`, `packBlockReason`, `monophaseWarning`, `prefillForm`, `nextStep`, `stepStatusLabel`, `PACK_STEPS`, `copy`), Task 5 (`loadDraft`); `apiGet`, `ApiError`; `SourceBadge`; `formatNumber`; Wayfinder `api.assessments.pack`, `api.parameters`, `assess.result`, `map`; `ParametersResponse`; layout Faze A (kako ga stranica dobija — Task 1).
+- Consumes: Task 4 (`packChecks`, `packBlockReason`, `monophaseWarning`, `prefillForm`, `chatMeterNumber`, `formatPlaceName`, `footerText`, `FORMS_CHECKED_ON`, `nextStep`, `stepStatusLabel`, `PACK_STEPS`, `copy`), Task 5 (`loadDraft`); `apiGet`, `ApiError`; `useChatStore` iz `@/stores/chat` (samo čitanje); `SourceBadge`; `formatNumber`; Wayfinder `api.assessments.pack`, `api.parameters`, `assess.result`, `map`; `ParametersResponse`; layout Faze A (kako ga stranica dobija — Task 1).
 - Produces:
   - `usePackData(assessmentId: string): { status: 'loading' | 'ready' | 'not_found' | 'failed'; pack: PackResponse | null; simplifiedMaxKw: number | null; retry: () => void }` — paralelno `apiGet` za `/pack` i `/api/parameters`; `ApiError` 404 → `not_found`; drugo → `failed`; pad parametara → `simplifiedMaxKw = null` (stranica radi dalje).
   - `PackPage({ assessment }: { assessment: string })` (default export `pages/pack/index.tsx`): `<Head>`, `PackHeader`, pa po stanju skelet (`Skeleton` u obliku forme i kartica), `PackUnavailable` (`not_found` | `failed` | `blocked` sa razlogom), ili `PackWizard`.
-  - `PackWizard({ pack, simplifiedMaxKw, assessmentId })` — stanje `step: 1 | 2 | 3 | 4`, `form: PackFormState` (`loadDraft(id) ?? prefillForm(pack, todayIso(new Date()))`), `direction`; raspored 1440: lijevo kolona do 676 px (privacy notice iznad koraka 2–3, sadržaj koraka, dugmad desno, `copy.footer` ispod), desno 420 px `PrefilledCard` pa `StepsCard`; 390: jedna kolona redom zaglavlje → stepper → sadržaj → dugmad → kartice → `copy.footer` (kao `dokumentacija-cedis-390.png`).
+  - `PackWizard({ pack, simplifiedMaxKw, assessmentId })` — stanje `step: 1 | 2 | 3 | 4`, `form: PackFormState` (`loadDraft(id) ?? prefillForm(pack, todayIso(new Date()), chatMeterNumber(useChatStore.getState().context))`, jednom pri prvom renderu), `direction`; raspored 1440: lijevo kolona do 676 px (privacy notice iznad koraka 2–3, sadržaj koraka, dugmad desno, `footerText(FORMS_CHECKED_ON)` ispod), desno 420 px `PrefilledCard` pa `StepsCard`; 390: jedna kolona redom zaglavlje → stepper → sadržaj → dugmad → kartice → `footerText(FORMS_CHECKED_ON)` (kao `dokumentacija-cedis-390.png`).
   - `PackStepper({ step, onBack })` — 4 kruga sa linijama; završeni koraci (kvačica, `ink-950`) su dugmad za povratak; tekući `sun-500` sa brojem; budući sivi i onemogućeni; na 390 se ispisuje samo naziv tekućeg; animacija linije i sadržaja po MOTION §3.5.
-  - `PrefilledCard({ pack })` — `<section aria-labelledby>` sa naslovom `Voltis je već popunio`; redovi iz `copy.prefilled` sa `SourceBadge` (`installed_kw.src`, `kwh_year.src`, `kwh_month.src`, `parcel_no.src`) i `pack.sources`.
+  - `PrefilledCard({ pack })` — `<section aria-labelledby>` sa naslovom `Voltis je već popunio`; redovi iz `copy.prefilled` sa `SourceBadge` (`installed_kw.src`, `kwh_year.src`, `kwh_month.src`, `parcel_no.src`) i `pack.sources`; K.O. kroz `formatPlaceName`.
   - `StepsCard({ pack, progress, interactive, onToggle? })` — 7 koraka iz `copy.steps`, oznake iz `stepStatusLabel`; `interactive` se koristi u Task 12; ovdje `progress` = `emptyProgress()` (Task 12 ga zamjenjuje stvarnim).
   - `ConditionsStep({ pack, simplifiedMaxKw })` — `copy.conditions` (provjere sa kvačicom, upozorenje za monofazni, sadržaj paketa); dugme `Dalje`.
 
@@ -645,7 +658,8 @@ it('shows conditions and what Voltis already filled', async () => {
   - U `PackWizard`: svaka promjena forme dok je `saveDraft === true` → `saveDraft(id, form)`; isključivanje → `clearDraft(id)`; `Dalje` sa koraka 3 (`Napravi PDF-ove`) prvo `validatePersonal` — greške se prikazuju ispod polja (`aria-invalid`, `aria-describedby`), fokus na prvo neispravno, korak ostaje 3.
 
 - [ ] **Step 1: Napiši testove koji padaju**
-  - `personal-step`: `it('prefills the object address and planned connection')` — prvo otvaranje koraka 3 → `Mjesto` u adresi objekta `Podgorica`, `Planirano priključenje` `februar 2027.` (sa `vi.setSystemTime(new Date('2026-12-04T10:00:00Z'))`), `Datum` `4.12.2026.`, checkbox nacrta štikliran, tekst `Lokacija i parcela preuzete iz eMape. Dopuni ulicu i broj.`
+  - `personal-step`: `it('prefills the object address and planned connection')` — prvo otvaranje koraka 3 → `Mjesto` u adresi objekta `Podgorica`, `Planirano priključenje` `februar 2027.` (sa `vi.setSystemTime(new Date('2026-12-04T10:00:00Z'))`), `Datum` `4.12.2026.`, checkbox nacrta štikliran, tekst `Lokacija i parcela preuzete iz eMape. Dopuni ulicu i broj.`; `Broj brojila` prazan.
+  - `it('prefills the meter number from the chat')` — prije render-a `useChatStore.setState({ context: { meterNumber: '87654321' } })` → na koraku 3 polje `Broj brojila` ima vrijednost `87654321`; sa `{ meterNumber: '' }` (preskočeno) → prazno; postojeći nacrt sa `meterNo '11112222'` ima prednost nad chatom. `afterEach`: `useChatStore.getState().reset()`, `localStorage.clear()`.
   - `it('blocks the PDF step on an invalid JMB')` — upiši `0101990210006`, klik `Napravi PDF-ove` → `JMB nije ispravan: provjeri cifre.`, polje ima `aria-invalid="true"` i fokus, korak 4 se ne prikazuje; ispravan `0101990210005` → prelazi na korak 4.
   - `it('keeps the draft without the JMB and restores it')` — upiši prezime `Đurović` i JMB → `localStorage['voltis-pack-draft:<id>']` sadrži `Đurović`, ne sadrži JMB; ponovni `render` stranice → prezime vraćeno, JMB prazan; isključi checkbox → ključ obrisan.
   - `technical-step`: upis `4,0` u `Prividna snaga Sng (kVA)` i izbor `vođeno preko mreže` ostaje u formi poslije `Nazad` pa `Dalje`.
