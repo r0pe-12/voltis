@@ -67,11 +67,11 @@ Orkestrator odlučuje prije pokretanja toka. Zahtjevi 1 i 2 blokiraju (bez njih 
    };
    ```
 
-   Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru: `ParametersSeeder`, `Roof::factory()->showcase()` (sa eMapa objektom i procjenom iz zahtjeva 3) i sate u `hourly_series` za tih 8 dana (`travelTo('2026-12-04T10:00:00Z')`). Inače `expectMatchesContract` pada čim tok skine `skip` (broj u primjeru, `null` u odgovoru), a tok ne smije mijenjati tuđi test.
+   Ugovorni test za `/api/public/showcase` (Faza A Task 9 Step 3) prije poziva pravi stanje kao u primjeru: `travelTo('2026-12-04T10:00:00Z')`, `ParametersSeeder`, `Roof::factory()->showcase()` povezan sa jednim `buildings_emapa` redom (`2090/144`, `Podgorica`), jedan `assessments` red (`kwh_year 4994`), sati u `hourly_series` za tih 8 dana, i `Co2Calculator` zamijenjen fake-om koji vraća `Co2Result(4145.0, 1298.0, 1798.0)` (tok `economics` ne mora biti spojen). Inače `expectMatchesContract` pada čim tok skine `skip` (broj u primjeru, `null` u odgovoru), a tok ne smije mijenjati tuđi test.
 
 2. **Podaci sa izvorom koje landing prikazuje (Faza A Task 5 i Task 6).** MOTION §2.5: „tabela je podatak iz `parameters`/fixture-a, ne iz koda", a `ParametersSeeder` je nema. Minimalno: 9 redova iz SPEC §6.1 (`valid_from 2026-01-01`, `unit kWh/kWp`, `source_label „PVGIS 5.3, centar Podgorice, 1 kWp, gubici 14 % (SPEC §6.1)"`, `source_url https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en`, `source_date 2026-11-26`, `needs_source false`): `orientation_yield_optimal` 1411, `orientation_yield_south_30` 1402, `orientation_yield_south_20` 1361, `orientation_yield_flat` 1185, `orientation_yield_southeast_30` 1325, `orientation_yield_southwest_30` 1314, `orientation_yield_east_30` 1123, `orientation_yield_west_30` 1109, `orientation_yield_north_30` 767. Landing koristi 4; istu tabelu traži SPEC §12.2 za indikativni potencijal (`map`, `buildings-import`). Uz to `Sources::info('law:oie')` → `{label: "Zakon o korišćenju energije iz obnovljivih izvora (Sl. list CG 82/24)", url: <SPEC §21>, date: "2024", needs_source: false}` za tvrdnju „obračun jednom godišnje, 1. aprila" (pogl. 4). Ako se odbije: tabelu landing drži u svom fajlu `public/landing/data/pvgis-orientation.json` (`{source: {label, url, date}, rows: {south: 1402, …}}`), a `src` strana je `pvgis`; za pogl. 4 badge je `param:simplified_max_kw` (isti zakon).
 
-3. **Showcase krov sa eMapa objektom i procjenom (Faza A Task 4 i Task 6; ne blokira).** `roofs` nema naziv, a procjene showcase krova nema dok neko ne pokrene `pvgis-assess`. Minimalno: `RoofFactory::showcase()` i `DemoRoofsSeeder` (a) upišu `buildings_emapa` red 173393 iz `docs/design/data/raw/emapa_objekti_at.json` (geometrija preko `Geo::fromWebMercatorGeoJson`, `parcel_no 2090/144`, `municipality Podgorica`, `area_m2 159.93`, `height_m 12`, `roof_code g`) i postave `roofs.emapa_building_id = 173393`; (b) upišu jedan `assessments` red za showcase krov iz `real-data.json` (`kwh_year 4994`, `kwh_month`, `specific_yield 1280.4`, `kwp 3.9`, `tilt_deg 30`, `aspect_deg 54`, `fetched_at 2026-12-04T09:45:49Z`, `source_version "PVGIS 5.3"`, ostale jsonb kolone iz istog fajla). `RefreshAssessments` ga kasnije obnavlja. Ako se odbije: kartica pogl. 5 piše „Primjer krova", a CO₂ kartica samo faktor (0,83 kg po kWh) bez godišnjeg broja.
+3. **Showcase krov sa eMapa objektom i procjenom (Faza A Task 6; ne blokira).** `roofs` nema naziv, a procjene showcase krova nema dok neko ne pokrene `pvgis-assess`. Minimalno: samo `DemoRoofsSeeder` (ne `RoofFactory::showcase()`, da testovi drugih tokova ne dobiju neočekivane redove) (a) upišu `buildings_emapa` red 173393 iz `docs/design/data/raw/emapa_objekti_at.json` (geometrija preko `Geo::fromWebMercatorGeoJson`, `parcel_no 2090/144`, `municipality Podgorica`, `area_m2 159.93`, `height_m 12`, `roof_code g`) i postave `roofs.emapa_building_id = 173393`; (b) upišu jedan `assessments` red za showcase krov iz `real-data.json` (`kwh_year 4994`, `kwh_month`, `specific_yield 1280.4`, `kwp 3.9`, `tilt_deg 30`, `aspect_deg 54`, `fetched_at 2026-12-04T09:45:49Z`, `source_version "PVGIS 5.3"`, ostale jsonb kolone iz istog fajla). `RefreshAssessments` ga kasnije obnavlja. Ako se odbije: kartica pogl. 5 piše „Primjer krova", a CO₂ kartica samo faktor (0,83 kg po kWh) bez godišnjeg broja.
 
 ## Odluke ovog plana
 
@@ -214,15 +214,15 @@ it('exposes refresh times and a label without personal data', function () {
     $roof = Roof::factory()->showcase()->create([
         'forecast_fetched_at' => '2026-12-04T09:25:12Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z',
     ]);
-    $emapa = BuildingEmapa::factory()->create(['id' => 173393, 'parcel_no' => '2090/144', 'municipality' => 'Podgorica']);
+    $emapa = BuildingEmapa::factory()->create(['id' => 900001, 'parcel_no' => '2090/144', 'municipality' => 'Podgorica']);
     $roof->update(['emapa_building_id' => $emapa->id]);
 
     $response = $this->getJson('/api/public/showcase')->assertOk();
 
-    expect($response->json('refreshed'))->toBe(['forecast' => '2026-12-04T09:25:12Z', 'satellite' => '2026-12-04T09:45:49Z'])
+    expect($response->json('refreshed'))->toEqual(['forecast' => '2026-12-04T09:25:12Z', 'satellite' => '2026-12-04T09:45:49Z'])
         ->and($response->json('roof.label'))->toBe('Krov na parceli 2090/144, Podgorica')
-        ->and($response->json('roof.system_kw'))->toBe(['value' => 3.9, 'unit' => 'kW', 'src' => 'user'])
-        ->and(array_keys($response->json('roof')))->toBe(['label', 'system_kw'])
+        ->and($response->json('roof.system_kw'))->toEqual(['value' => 3.9, 'unit' => 'kW', 'src' => 'user'])
+        ->and($response->json('roof'))->toHaveCount(2)->toHaveKeys(['label', 'system_kw'])
         ->and($response->getContent())->not->toContain($roof->user->email)->not->toContain('user_id')->not->toContain('coordinates');
 });
 
@@ -273,7 +273,7 @@ it('serves the four roof sides from parameters', function () {
 it('serves facts with their sources and flags unconfirmed ones', function () {
     $response = $this->getJson('/api/public/showcase');
 
-    expect($response->json('facts.system_loss'))->toBe(['value' => 0.14, 'unit' => 'fraction', 'src' => 'param:system_loss'])
+    expect($response->json('facts.system_loss'))->toEqual(['value' => 0.14, 'unit' => 'fraction', 'src' => 'param:system_loss'])
         ->and($response->json('facts.panel_wp_per_m2.value'))->toBeNull()
         ->and($response->json('sources')['param:panel_wp_per_m2']['needs_source'])->toBeTrue()
         ->and($response->json('facts.emission_factor.value'))->toEqual(0.83)
@@ -298,15 +298,15 @@ it('derives yearly production and CO2 from the latest assessment', function () {
 
     $yearly = $this->getJson('/api/public/showcase')->json('yearly');
 
-    expect($yearly['kwh_year'])->toBe(['value' => 4994, 'unit' => 'kWh', 'src' => 'pvgis'])
-        ->and($yearly['co2_kg_year'])->toBe(['value' => 4145, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'])
+    expect($yearly['kwh_year'])->toEqual(['value' => 4994, 'unit' => 'kWh', 'src' => 'pvgis'])
+        ->and($yearly['co2_kg_year'])->toEqual(['value' => 4145, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'])
         ->and($yearly['fetched_at'])->toBe('2026-12-04T09:45:49Z');
 });
 
 it('leaves yearly values null without an assessment', function () {
     $this->mock(Co2Calculator::class)->shouldNotReceive('calculate');
 
-    expect($this->getJson('/api/public/showcase')->json('yearly'))->toBe([
+    expect($this->getJson('/api/public/showcase')->json('yearly'))->toEqual([
         'kwh_year' => ['value' => null, 'unit' => 'kWh', 'src' => 'pvgis'],
         'co2_kg_year' => ['value' => null, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'],
         'fetched_at' => null,
@@ -335,8 +335,8 @@ it('matches the showcase contract', function () {
     foreach (ShowcaseFixtures::REAL_DAILY as [$day, $expected, $measured]) {
         ShowcaseFixtures::seedDay($roof, $day, $expected, $measured, $day === '2026-12-04' ? 11 : null);
     }
-    BuildingEmapa::factory()->create(['id' => 173393, 'parcel_no' => '2090/144', 'municipality' => 'Podgorica']);
-    $roof->update(['emapa_building_id' => 173393, 'forecast_fetched_at' => '2026-12-04T09:45:49Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z']);
+    BuildingEmapa::factory()->create(['id' => 900001, 'parcel_no' => '2090/144', 'municipality' => 'Podgorica']);
+    $roof->update(['emapa_building_id' => 900001, 'forecast_fetched_at' => '2026-12-04T09:45:49Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z']);
     Assessment::factory()->for($roof)->create(['kwh_year' => 4994, 'fetched_at' => '2026-12-04T09:45:49Z']);
     $this->mock(Co2Calculator::class)->shouldReceive('calculate')->andReturn(new Co2Result(4145.0, 1298.0, 1798.0));
 
@@ -381,8 +381,8 @@ expect(chapterProgress(0.1, 3)).toBe(0);
 expect(activeChapter(0.12)).toBe(2);
 expect(activeChapter(1)).toBe(7);
 expect(chapterScrollTop(3, { storyTop: 900, storyHeight: 6300, viewportHeight: 900 })).toBeCloseTo(2412);
-expect(chapterTextState(0.11, 1)).toEqual({ opacity: 0.5, y: -6 });
-expect(chapterTextState(0.135, 2)).toEqual({ opacity: 0.5, y: 8 });
+const out = chapterTextState(0.11, 1); expect(out.opacity).toBeCloseTo(0.5); expect(out.y).toBeCloseTo(-6);
+const inn = chapterTextState(0.135, 2); expect(inn.opacity).toBeCloseTo(0.5); expect(inn.y).toBeCloseTo(8);
 for (let p = 0; p <= 1; p += 0.001) expect(CHAPTERS.filter(c => chapterTextState(p, c.id).opacity > 0).length).toBeLessThanOrEqual(1);
 expect(chapterTextState(0, 1).opacity).toBe(1);
 
@@ -435,27 +435,28 @@ expect(detectRenderMode({ ...ok, saveData: true })).toBe('static');
   - `lib/easing.ts`: `easeOut`, `easeInOut` — `cubicBezier` iz `motion` sa vrijednostima tokena `ease-out`/`ease-in-out` iz `tokens.json`.
   - `lib/camera.ts`: `type Vec3 = [number, number, number]`; `HOUSE_CAMERA_KEYS: { p: number; position: Vec3; target: Vec3 }[]` (početni kadrovi pogl. 1–6 iz MOTION §2.2 + kraj pogl. 6 = početak pogl. 6); `houseCameraAt(p: number): { position: Vec3; target: Vec3 }` (interpolacija `easeInOut` između ključeva na granicama poglavlja); `viewOffset(phone: boolean, w: number, h: number): [number, number, number, number, number, number]` (desktop `w, h, −0,2w, 0,02h, w, h`; telefon `w, h, 0, 0,2h, w, h`); `mouseYawPitch(pointer: { x: number; y: number }, p: number): { yawDeg: number; pitchDeg: number }` (±4°, ±2°, jačina linearno 1 → 0 od `p = 0,06` do `0,12`).
   - `lib/sun-path.ts`: `sunDirection(azimuthDeg: number, elevationDeg: number): Vec3` = `(cos el·sin az, sin el, −cos el·cos az)`; `sunAt(p: number): { azimuthDeg: number; elevationDeg: number; intensity: number; color: string }` po MOTION §2.2/§2.3 (ispod 0° jačina 0,05; boja `#FFB35C` → `#FFF4E0` linearno od 0° do 25°).
-  - `lib/sky.ts`: `SKY` = 6 trojki `[top, bottom, glow]` iz prototipa (`landing-scene.html` red `const SKY`); `skyAt(p: number): { top: string; bottom: string; glow: number }` sa pretapanjem u sljedeće poglavlje u posljednjih 20 % opsega; `skyCss(sky): string` (isti `radial-gradient` + `linear-gradient` kao prototip).
+  - `lib/sky.ts`: `SKY` = 6 trojki `[top, bottom, glow]` iz prototipa (`landing-scene.html` red `const SKY`); `skyAt(p: number): { top: string; bottom: string; glow: number }` sa pretapanjem u sljedeće poglavlje u posljednjih 20 % opsega; `skyCss(sky): string` (isti `radial-gradient` + `linear-gradient` kao prototip). Bez uvoza iz `three` (koristi ga DOM nebo u prvom prikazu); isto važi za `lib/chapters.ts`, `lib/render-mode.ts`, `lib/roof-side.ts`, `lib/showcase-view.ts`, `lib/green-agenda.ts`.
   - `scene/scene-canvas.tsx` (default export, lijeno): `<Canvas frameloop="demand" dpr={[1, 2]} (telefon [1, 1.5]) gl={{ alpha: true }} shadows>`; `aria-hidden`; `touch-action: pan-y`; ACES, ekspozicija 1,25; magla iz MOTION §2.1; `useFrame` čita `progress.get()`; `invalidate()` na promjenu `progress`; drei `PerformanceMonitor`: ispod 30 fps duže od 2 s → `dpr 1` i bez sjenki, drugi put → `onDegrade()` prebacuje priču u statični režim.
-  - `scene/still-frame.tsx`: `<StillFrame chapter: ChapterId; side?: ShowcaseSide />` — `fixed inset-0 z-[100]`, samo nebo + platno na `chapterMid(chapter)`, `preserveDrawingBuffer`; kad drei `useProgress().active === false`, postavi `document.documentElement.dataset.stillReady = 'true'`. Stranica ga renderuje kad URL ima `still=1…7`.
+  - `scene/still-frame.tsx`: `<StillFrame chapter: ChapterId; side?: ShowcaseSide />` — `fixed inset-0 z-[100]`, samo nebo + platno na `chapterMid(chapter)`, `preserveDrawingBuffer`; kad drei `useProgress().active === false`, postavi `document.documentElement.dataset.stillReady = 'true'`. Stranica ga učitava lijeno (`React.lazy`, da `three` ne uđe u prvi prikaz) kad URL ima `still=1…7`.
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
 ```ts
-expect(houseCameraAt(0)).toEqual({ position: [22, 9, 25], target: [0, 2, 0] });
-expect(houseCameraAt(0.12).position).toEqual([20, 11, 24]);
-expect(houseCameraAt(0.28).position).toEqual([14, 15, 19]);
-expect(houseCameraAt(0.60).target).toEqual([0, 2.6, 0]);
+const expectVec = (a: Vec3, e: Vec3) => a.forEach((v, i) => expect(v).toBeCloseTo(e[i]));
+expectVec(houseCameraAt(0).position, [22, 9, 25]); expectVec(houseCameraAt(0).target, [0, 2, 0]);
+expectVec(houseCameraAt(0.12).position, [20, 11, 24]);
+expectVec(houseCameraAt(0.28).position, [14, 15, 19]);
+expectVec(houseCameraAt(0.60).target, [0, 2.6, 0]);
 expect(viewOffset(false, 1440, 900)).toEqual([1440, 900, -288, 18, 1440, 900]);
 expect(mouseYawPitch({ x: 1, y: 1 }, 0)).toEqual({ yawDeg: 4, pitchDeg: 2 });
 expect(mouseYawPitch({ x: 1, y: 1 }, 0.09).yawDeg).toBeCloseTo(2);
 expect(mouseYawPitch({ x: 1, y: 1 }, 0.12).yawDeg).toBe(0);
 const s = sunDirection(180, 45); expect(s[0]).toBeCloseTo(0); expect(s[1]).toBeCloseTo(0.7071); expect(s[2]).toBeCloseTo(0.7071);
-expect(sunAt(0.2)).toMatchObject({ azimuthDeg: 180, intensity: 3.2 }); expect(sunAt(0.2).elevationDeg).toBeCloseTo(57);
+expect(sunAt(0.2).azimuthDeg).toBeCloseTo(180); expect(sunAt(0.2).elevationDeg).toBeCloseTo(57); expect(sunAt(0.2).intensity).toBeCloseTo(3.2);
 expect(sunAt(0)).toMatchObject({ azimuthDeg: 95, elevationDeg: -6, intensity: 0.05 });
 expect(sunAt(0.36)).toMatchObject({ azimuthDeg: 180, elevationDeg: 45, intensity: 3.2, color: '#FFF4E0' });
 expect(skyAt(0.36)).toMatchObject({ top: '#0A1220', bottom: '#1B2740' });
-expect(skyAt(0.1199)).toMatchObject({ top: '#1B2740', bottom: '#6C7FA0' });
+expect(skyAt(0.11999999)).toMatchObject({ top: '#1B2740', bottom: '#6C7FA0' }); // pretapanje u pogl. 2 skoro završeno
 ```
 
 - [ ] **Step 2: Pokreni — FAIL** — `npm run test -- resources/js/features/landing/lib`.
@@ -560,10 +561,11 @@ expect(isHorizontalDrag(10, 3)).toBe(true); expect(isHorizontalDrag(5, 1)).toBe(
 - [ ] **Step 1: Napiši testove koji padaju**
 
 ```ts
+const expectVec = (a: Vec3, e: Vec3) => a.forEach((v, i) => expect(v).toBeCloseTo(e[i]));
 const home = { position: [1, 2, 3] as Vec3, rotation: [Math.PI / 6, 0, 0] as Vec3 };
-expect(panelFlight(0, 0, home)).toEqual({ position: [-0.8, 9, -1], rotation: [0.6, 0, 0.3], scale: 1 });
-const landed = panelFlight(0, 0.3, home); expect(landed.position).toEqual([1, 2, 3]); expect(landed.scale).toBeCloseTo(1);
-expect(panelFlight(9, 0.3, home).position).toEqual([2.8, 14.4, -1]);
+const start = panelFlight(0, 0, home); expectVec(start.position, [-0.8, 9, -1]); expectVec(start.rotation, [0.6, 0, 0.3]); expect(start.scale).toBe(1);
+const landed = panelFlight(0, 0.3, home); expectVec(landed.position, [1, 2, 3]); expectVec(landed.rotation, [Math.PI / 6, 0, 0]); expect(landed.scale).toBeCloseTo(1);
+expectVec(panelFlight(9, 0.3, home).position, [2.8, 14.4, -1]);
 expect(energyDrawn(0.5)).toBe(0); expect(energyDrawn(0.675)).toBeCloseTo(0.5); expect(energyDrawn(0.9)).toBe(1);
 ```
 
@@ -586,7 +588,7 @@ expect(energyDrawn(0.5)).toBe(0); expect(energyDrawn(0.675)).toBeCloseTo(0.5); e
 **Interfaces:**
 - Consumes: `ShowcaseResponse.{roof, refreshed, days, sources}`, `formatNumber`.
 - Produces (`lib/showcase-view.ts`):
-  - `chartModel(days: ShowcaseDay[], size: { width: number; height: number }): { yMax: number; ticks: number[]; xLabels: string[]; expected: string; measured: string; actual: string | null; partial: { x: number; y: number } | null; connector: { from: { x: number; y: number }; to: { x: number; y: number } } | null }` — `yMax = max(5, ceil(max/5)·5)`, `ticks` po 5; putanje kao SVG `d`, `null` vrijednost prekida liniju (novi `M`), nikad 0; djelimičan dan nije dio pune linije nego `partial` + `connector` od posljednje pune tačke; `actual = null` kad nijedan dan nema `actual_kwh`; `xLabels` formata `d.M.`.
+  - `chartModel(days: ShowcaseDay[], size: { width: number; height: number }): { yMax: number; ticks: number[]; xLabels: string[]; expected: string; measured: string; actual: string | null; partial: { x: number; y: number } | null; connector: { from: { x: number; y: number }; to: { x: number; y: number } } | null }` — `yMax = max(5, ceil(max/5)·5)`, `ticks` po 5; putanje kao SVG `d` u kojima svaka tačka ima svoju komandu `M` ili `L`, `null` vrijednost prekida liniju (novi `M`), nikad 0; djelimičan dan nije dio pune linije nego `partial` + `connector` od posljednje pune tačke; `actual = null` kad nijedan dan nema `actual_kwh`; `xLabels` formata `d.M.`.
   - `refreshView(refreshed: ShowcaseResponse['refreshed'], now: Date): { text: string; stale: boolean }` — stariji od dva ne-`null` sloja; danas → „osvježeno u HH:MM", ranije → „osvježeno d. M. u HH:MM" (`Europe/Podgorica`); `stale` kad je stariji od 120 min; oba `null` → `{ text: 'još nema podataka', stale: true }`.
   - `drawWindow(t: number, line: 'expected' | 'measured' | 'actual'): number` — `pathLength` 0 → 1: očekivano `t` 0,10–0,55, izmjereno 0,18–0,63, stvarno 0,26–0,71.
 
@@ -636,7 +638,7 @@ expect(co2View(fixture.facts.emission_factor, fixture.yearly, fixture.sources)).
 expect(co2View(fixture.facts.emission_factor, { ...fixture.yearly, co2_kg_year: { ...fixture.yearly.co2_kg_year, value: null } }, fixture.sources)).toEqual({ kind: 'factor', factor: 0.83 });
 expect(co2View({ ...fixture.facts.emission_factor, value: null }, fixture.yearly, fixture.sources)).toEqual({ kind: 'unconfirmed' });
 expect(paperworkState(0.2).dev001).toBe('waiting'); expect(paperworkState(0.25).dev001).toBe('filled');
-expect(paperworkState(0.45).dev002).toEqual({ status: 'filling', progress: 0.5 });
+expect(paperworkState(0.45).dev002.status).toBe('filling'); expect(paperworkState(0.45).dev002.progress).toBeCloseTo(0.5);
 expect(paperworkState(0.6)).toMatchObject({ dev002: { status: 'filled', progress: 1 }, annex1: { status: 'filling', progress: 0 } });
 expect(paperworkState(0.7).annex1.progress).toBeCloseTo(0.5); expect(paperworkState(0.8).annex1.status).toBe('filled');
 ```

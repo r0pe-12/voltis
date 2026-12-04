@@ -10,13 +10,13 @@
 
 **Spec:** `docs/SPEC.md` §5.1, §6.5, §9, §10, §11, §12.1 (ekrani 4 i 5), §14, §15 (NFR-1, NFR-3, NFR-4, NFR-6), §16; `docs/superpowers/specs/2026-12-04-voltis-design.md` §4, §6.1, §6.3, §10, §11. Ugovori: `docs/superpowers/plans/2026-12-04-faza-a-temelj.md` Task 3–9. Zavisnost: `docs/superpowers/plans/2026-12-04-tok-series.md` (Tumačenja: `ts` je kraj sata; prošli `kwh_expected` se ne prepisuje). Podaci: `docs/design/data/real-data.json` (`monitoring`). Ekrani: `docs/design/export/moj-krov-1440.png`, `moj-krov-varijanta-primjer-1440.png`, `unos-proizvodnje-1440.png`.
 
-## Zahtjev za izmjenu ugovora
+## Zahtjev za izmjenu ugovora — prihvaćeno
 
-Orkestrator odlučuje prije pokretanja (najbolje prije Faze A Task 9 i 10, jer `monitoring-ui` radi nad istim primjerima). Koraci označeni sa **[ZIU-n]** zavise od tačke n.
+Orkestrator je prihvatio obje tačke: Faza A Task 9 Step 2 pravi primjere i `ProductionRequest` tačno ovako, a tijelo `RecalibrateRoofs::handle` je upisano u Fazu A Task 8. Koraci označeni sa **[ZIU-n]** se oslanjaju na tačku n. Puni blok `calibration` živi samo u `daily.json`; `roof.json` (tok `auth-roofs`) nosi samo `calibration: {k, computed_at}`.
 
 ### 1. Oblik `forecast.json`, `daily.json`, `production-preview.json` i TS tipova [ZIU-1]
 
-*Zašto:* Faza A Task 9 Step 2 pravi ova tri primjera „iz `real-data.json`", ali oblik ne propisuje, a `monitoring-ui` i ovaj tok rade paralelno nad njima. Bez zaključanog oblika svaki od njih izmisli svoj. *Minimalno:* Faza A piše primjere i tipove tačno ovako (vrijednosti iz `real-data.json` → `monitoring`; CSV primjer sa ekrana `unos-proizvodnje-1440.png`). *Ako se odbije:* primjer Faze A je ugovor; Task 1 Step 4 upoređuje i javlja razlike prije Task 4, a imena polja u Task 4–7 se mapiraju na primjer uz odobrenje orkestratora.
+*Zašto:* Faza A Task 9 Step 2 pravi ova tri primjera „iz `real-data.json`", ali oblik ne propisuje, a `monitoring-ui` i ovaj tok rade paralelno nad njima. Bez zaključanog oblika svaki od njih izmisli svoj. *Prihvaćeno:* Faza A piše primjere i tipove tačno ovako (vrijednosti iz `real-data.json` → `monitoring`; CSV primjer sa ekrana `unos-proizvodnje-1440.png`).
 
 Pravila oblika: dani su lokalni `Y-m-d`; svaki trenutak je ISO-8601 u UTC (`toIso8601ZuluString()`, npr. `2026-12-04T10:00:00Z`), kao u `roof.json` toka `auth-roofs`; sat je opisan svojim **početkom** (UI ga prikazuje u `Europe/Podgorica`). U `real-data.json` je `ts_local` **kraj** sata (`2026-12-04 12:00` = sat 11–12 h), pa `best_hours` `12:00, 13:00, 14:00` znači prozor **11:00–14:00**.
 
@@ -129,7 +129,7 @@ type ProductionPreviewResponse = {
 
 ### 2. Tijelo posla `RecalibrateRoofs` [ZIU-2]
 
-*Zašto:* ugovor je `Calibrator::calibrate(Roof $roof)` (jedan krov), a Faza A Task 8 kaže samo da tijelo posla „poziva servis" — nije rečeno koje krovove. *Minimalno:* `handle(Calibrator $calibrator): void` = `Roof::query()->lazyById()->each(fn (Roof $roof) => $calibrator->calibrate($roof));` (svi krovovi; kalibrator sam briše zastario faktor). *Ako se odbije:* briše se test `it('recalibrates every roof from the nightly job')` iz Task 3, a orkestrator javlja kako posao bira krovove.
+*Zašto:* ugovor je `Calibrator::calibrate(Roof $roof)` (jedan krov), a Faza A Task 8 kaže samo da tijelo posla „poziva servis" — nije rečeno koje krovove. *Prihvaćeno (Faza A Task 8):* `handle(Calibrator $calibrator): void` = `Roof::query()->lazyById()->each(fn (Roof $roof) => $calibrator->calibrate($roof));` (svi krovovi; kalibrator sam briše zastario faktor).
 
 ## Odluke orkestratora koje plan prati
 
@@ -186,7 +186,7 @@ type ProductionPreviewResponse = {
 - [ ] **Step 1: Grana, tag i baze** — `git branch --show-current && git merge-base --is-ancestor faza-a HEAD && echo faza-a-ok && grep DB_DATABASE .env .env.testing` → `stream/monitoring-api`, `faza-a-ok`, `voltis_monitoring-api` / `voltis_monitoring-api_testing` (ime baze kako ga je orkestrator napravio).
 - [ ] **Step 2: Ugovori i rute** — `cat app/Contracts/Calibrator.php app/Services/Monitoring/RatioCalibrator.php app/Jobs/RecalibrateRoofs.php routes/api/monitoring.php && php artisan route:list --path=api/roofs` → potpisi i rute kao u Interfaces. Razlika → `hc send t151 "tok monitoring-api: ugovor se razlikuje od plana: <razlika>"` i stani.
 - [ ] **Step 3: Parametri kalibracije** — `grep -n "calibration_" database/seeders/ParametersSeeder.php` → četiri ključa sa vrijednostima 14, 30, 0.6, 1.1.
-- [ ] **Step 4: Zahtjevi za izmjenu ugovora** — uporedi `resources/js/fixtures/{forecast,daily,production-preview}.json` sa ZIU-1 (ključevi na svim nivoima) i tijelo `RecalibrateRoofs::handle` sa ZIU-2. Za svaki koji nije primijenjen: `hc send t151 "tok monitoring-api: ZIU-<n> nije primijenjen: <razlika>"`; za ZIU-1 čekaj odgovor prije Task 4, za ZIU-2 nastavi.
+- [ ] **Step 4: Prihvaćene izmjene su u Fazi A** — `resources/js/fixtures/{forecast,daily,production-preview}.json` imaju ključeve iz ZIU-1 na svim nivoima, `types/contracts.ts` ima `ForecastResponse`, `DailyResponse`, `ProductionPreviewResponse` i `ProductionRequest`, a `RecalibrateRoofs::handle` ima tijelo iz ZIU-2. Razlika → `hc send t151 "tok monitoring-api: Faza A se razlikuje od ZIU-<n>: <razlika>"` i čekaj odgovor prije Task 3.
 - [ ] **Step 5: Testovi Faze A prolaze** — `php artisan migrate:fresh --seed && php artisan test --compact` → sve PASS ili SKIPPED (skip samo `tok: …`).
 - [ ] **Step 6: Zapiši stanje za Task 8** — `grep -rn "tok: monitoring-api" tests` → `skip`-ovi ugovornih testova u `tests/Feature/Contract/` i red `Calibrator` u dataset-u `ContainerTest.php`.
 
@@ -316,7 +316,7 @@ type ProductionPreviewResponse = {
 - Consumes: `LocalDay`, `SeriesReader::dailyTotals()`, `MonitoringFixtures` (Task 2); `RatioCalibrator::usableDays()`, `CalibrationSettings` (Task 3); `Sources::collect()`.
 - Produces:
   - `DailyRequest`: pravila `from`, `to` = `date_format:Y-m-d`, `to` = `after_or_equal:from`; `prepareForValidation()` dopunjava `to` = sjutra (lokalno) i `from` = `to − 13 dana` (samo kad je `to` ispravan `Y-m-d`; inače `from` ostaje prazan i pravila javljaju grešku na `to`); `after()` dodaje grešku na `to` kad je raspon duži od 366 dana: „Raspon može biti najviše 366 dana."; `attributes()`: `from` → `početni datum`, `to` → `krajnji datum`; `range(): array{0: CarbonImmutable, 1: CarbonImmutable}` (preko `LocalDay::parse`).
-  - `DailyReport::build(Roof $roof, CarbonImmutable $fromDay, CarbonImmutable $toDay): array` — oblik `daily.json` (ZIU-1): red za svaki dan raspona; `expected_kwh`/`measured_kwh` = zbir zaokružen na 2 samo za potpun sloj; danas: izmjereno je zbir do sada (ako ima sati), `in_progress true`, `measured_until` = posljednji izmjereni `ts` (kraj sata) kao `toIso8601ZuluString()`; `actual_kwh` iz `actual_production`; `calibration` iz reda `calibrations` (ili `null` vrijednosti), `usable_days = count(usableDays($roof))`, granice kao `Sourced` iz `CalibrationSettings` (`min_days`/`max_days` sa `unit 'days'` i `src 'param:calibration_min_days'`/`'param:calibration_max_days'`, `k_min`/`k_max` sa `src 'param:calibration_k_min'`/`'param:calibration_k_max'`; isto kao u `roof.json`); `sources = Sources::collect(['open-meteo-forecast', 'open-meteo-satellite', 'user', 'voltis', 'param:calibration_min_days', 'param:calibration_max_days', 'param:calibration_k_min', 'param:calibration_k_max'])`.
+  - `DailyReport::build(Roof $roof, CarbonImmutable $fromDay, CarbonImmutable $toDay): array` — oblik `daily.json` (ZIU-1): red za svaki dan raspona; `expected_kwh`/`measured_kwh` = zbir zaokružen na 2 samo za potpun sloj; danas: izmjereno je zbir do sada (ako ima sati), `in_progress true`, `measured_until` = posljednji izmjereni `ts` (kraj sata) kao `toIso8601ZuluString()`; `actual_kwh` iz `actual_production`; `calibration` iz reda `calibrations` (ili `null` vrijednosti), `usable_days = count(usableDays($roof))`, granice kao `Sourced` iz `CalibrationSettings` (`min_days`/`max_days` sa `unit 'days'` i `src 'param:calibration_min_days'`/`'param:calibration_max_days'`, `k_min`/`k_max` sa `src 'param:calibration_k_min'`/`'param:calibration_k_max'`); `sources = Sources::collect(['open-meteo-forecast', 'open-meteo-satellite', 'user', 'voltis', 'param:calibration_min_days', 'param:calibration_max_days', 'param:calibration_k_min', 'param:calibration_k_max'])`.
   - `DailyController::__invoke(DailyRequest $request, int $roof, DailyReport $report): JsonResponse`.
 
 - [ ] **Step 1: Napiši testove koji padaju** (`beforeEach` kao u `ForecastTest`; zahtjev `getJson(route('api.roofs.daily', ['roof' => $roof->id] + $query))`)
