@@ -16,7 +16,7 @@ Zahtjevi za izmjenu ugovora iz prve verzije ovog plana su riješeni u Fazi A; ov
 
 - `tests/Feature/Foundation/ContainerTest.php`: provjera `NotImplemented` je dataset sa po jednim redom po interfejsu i komentarom `// tok: <ime>`; ovaj tok u posljednjem zadatku briše svoja tri reda (`OpenMeteoClient`, `PvEngineClient`, `SeriesFetcher`) — jedina dozvoljena izmjena fajla Faze A (README pravilo 6).
 - `roofs.horizon_json` je tačno `list<float>` od 36 vrijednosti (kombinovani horizont); Faza A seed ga puni za showcase i demo krovove, `auth-roofs` ga upisuje iz `assessments.horizon.combined`. Kolona je i dalje nullable. Krov sa `null` (horizont nije izračunat) se **preskače**, uz `Log::warning('series.roof_skipped', ['roof_id' => …, 'reason' => 'horizon_missing'])`. Ravan horizont (36 nula) bi bio izmišljena vrijednost (SPEC §0.3). Svaki drugi oblik je neispravan krov i preskače se isto, sa svojim razlogom.
-- Faza A `RoofFactory::showcase()` ne postavlja `horizon_json`. Zato testovi toka prave krovove samo preko `SeriesFixtures::showcaseRoof()` i `SeriesFixtures::roof()` (Task 4), koji ga postavljaju na horizont terena iz `real-data.json`. Bez toga bi krov bio preskočen.
+- Faza A `RoofFactory::showcase()` postavlja `horizon_json` = `horizon.terrain_36_from_north_cw` iz `real-data.json` (Faza A Task 4); obični `Roof::factory()` ne garantuje horizont. Testovi toka ipak prave krovove samo preko `SeriesFixtures::showcaseRoof()` i `SeriesFixtures::roof()` (Task 4), koji ga izričito postavljaju na isti horizont terena, pa ne zavise od podrazumijevanih vrijednosti factory klase. Krov bez horizonta bi bio preskočen.
 - PVGIS TMY: `ts = time(UTC) + irradiance_time_offset h + 30 min` (pravi `pvgis-assess`), pa `ts` u `ValidateRequest::$tmy` nije na punom satu — `PvEngineWire` ga šalje sa minutama i sekundama, bez zaokruživanja.
 
 Tumačenja ugovora (bez izmjene; ovaj tok ih koristi, ostali tokovi treba da ih znaju):
@@ -185,7 +185,7 @@ git commit -m "feat(series): Open-Meteo forecast and satellite client"
 - Test: `tests/Feature/Series/TrackedRoofRepositoryTest.php`
 
 **Interfaces:**
-- Consumes: `App\Models\Roof` (`grid_cell`, `tilt_deg`, `aspect_deg`, `kwp`, `horizon_json` sa cast-om `array`, `geom` u 4326); `RoofFactory::showcase()` (ne postavlja `horizon_json`; parcijalni unique indeks dozvoljava samo jedan showcase krov).
+- Consumes: `App\Models\Roof` (`grid_cell`, `tilt_deg`, `aspect_deg`, `kwp`, `horizon_json` sa cast-om `array`, `geom` u 4326); `RoofFactory::showcase()` (postavlja `horizon_json` na horizont terena iz `real-data.json`; parcijalni unique indeks dozvoljava samo jedan showcase krov).
 - Produces:
   - `SeriesFixtures` dobija (koriste ih Task 4–6; nijedan test toka ne pravi krov mimo njih):
     - `terrain36(): array` — `list<float>` `horizon.terrain_36_from_north_cw` iz `docs/design/data/real-data.json` (prvi 3.8, deveti 5.3);

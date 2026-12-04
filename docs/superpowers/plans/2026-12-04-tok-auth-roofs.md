@@ -236,7 +236,7 @@ Voltis
   - `RoofReadTest`:
     - `it('lists only my roofs in id order')` — korisnik sa `Roof::factory()->showcase()` i još jednim `Roof::factory()->create(['label' => null])` (naslov „Krov 2"), drugi korisnik sa jednim krovom → `getJson('/api/roofs')` 200, `json('roofs')` ima 2 elementa po rastućem `id`; prvi: `kwp.value` 3.9, `kwp.src` `voltis`, `kwh_year` `null`, drugi: `label === 'Krov 2'`; `centroid` ≈ `[42.43226, 19.27724]` (± 0.00005); `json('sources')` ima ključ `voltis`; `expectMatchesContract($response, 'roofs.json')` (oba krova su bez procjene i odgovaraju drugom elementu primjera).
     - `it('shows a roof with its latest assessment and calibration')` — showcase krov korisnika; dvije procjene za njega (`RoofsFixtures::assessment(['created_at' => '2026-12-01T00:00:00Z'], $roof)` i `assessment(['kwh_year' => 5100, 'created_at' => '2026-12-03T00:00:00Z'], $roof)`); `calibrations` red `k 0.92`, `window_days 20`, `deviation_before_pct 12.5`, `deviation_after_pct 3.1`, `computed_at 2026-12-04T03:00:00Z` → `json('assessment.kwh_year')` = `{value: 5100, unit: 'kWh', src: 'pvgis'}`, `json('assessment.id')` = novija, `json('tilt_deg.src') === 'user'`, `json('kwp.src') === 'rules'`, `json('calibration.k.value') == 0.92` (delta 0.001), `json('calibration.k.src') === 'voltis'`, `json('calibration.computed_at') === '2026-12-04T03:00:00Z'`, `array_keys(json('calibration')) === ['k', 'computed_at']`; `json('sources')` ima `pvgis`, `user`, `rules`, `voltis`; `expectMatchesContract($response, 'roof.json')`.
-    - `it('takes tilt and aspect sources from the assessment')` — krov korisnika (`Roof::factory()->for($user)`) i procjena za njega sa `['inputs.tilt_deg' => null, 'inputs.aspect_deg' => null, 'roof_geometry.tilt_deg' => ['value' => 30.0, 'src' => 'param:default_tilt_sloped'], 'roof_geometry.aspect_deg' => ['value' => 54.0, 'src' => 'voltis']]` → `json('tilt_deg.src') === 'param:default_tilt_sloped'`, `json('aspect_deg.src') === 'voltis'`, `json('sources')` ima ključ `param:default_tilt_sloped`; `expectMatchesContract($response, 'roof.json')`.
+    - `it('takes tilt and aspect sources from the assessment')` — krov korisnika (`Roof::factory()->for($user)`) i procjena za njega sa `['inputs.tilt_deg' => null, 'inputs.aspect_deg' => null, 'roof_geometry.tilt_deg' => ['value' => 30.0, 'src' => 'param:default_tilt_sloped'], 'roof_geometry.aspect_deg' => ['value' => 55.0, 'src' => 'voltis']]` → `json('tilt_deg.src') === 'param:default_tilt_sloped'`, `json('aspect_deg.src') === 'voltis'`, `json('sources')` ima ključ `param:default_tilt_sloped`; `expectMatchesContract($response, 'roof.json')`.
     - `it('shows a seeded roof without an assessment')` — showcase krov bez procjena i kalibracije (bez `expectMatchesContract` — vidi Global Constraints) → `assessment` `null`, `tilt_deg.src` i `aspect_deg.src` `voltis`, `kwp.src` `voltis`, `calibration` = `{k: {value: null, src: 'voltis'}, computed_at: null}`, `area_m2.value` 159.93 ± 2 %, `grid_cell` `'42.4375_19.2875'`, `geometry.type` `'Polygon'`, `label === 'Podgorica, kod ugla Dositeja Obradovića i Aerodromske'`.
     - `it('reports when each layer was refreshed')` — `forecast_fetched_at` 2026-12-04T09:45:49Z, `satellite_fetched_at` `null` → `json('forecast_fetched_at') === '2026-12-04T09:45:49Z'`, `json('satellite_fetched_at') === null`.
   - `RoofOwnershipTest`:
@@ -499,7 +499,7 @@ Vrijednosti su stvarni ishod (B5): krov 2090/144 sačuvan iz procjene po `assess
   "grid_cell": "42.4375_19.2875",
   "area_m2": { "value": 159.93, "unit": "m²", "src": "voltis" },
   "tilt_deg": { "value": 30, "src": "param:default_tilt_sloped" },
-  "aspect_deg": { "value": 54, "src": "voltis" },
+  "aspect_deg": { "value": 55, "src": "voltis" },
   "kwp": { "value": 3.9, "unit": "kWp", "src": "rules" },
   "connection_kw": 11,
   "phases": 3,
@@ -531,7 +531,7 @@ Vrijednosti su stvarni ishod (B5): krov 2090/144 sačuvan iz procjene po `assess
       "roof_type": "gable",
       "centroid": [42.43226, 19.27724],
       "tilt_deg": { "value": 30, "src": "param:default_tilt_sloped" },
-      "aspect_deg": { "value": 54, "src": "voltis" },
+      "aspect_deg": { "value": 55, "src": "voltis" },
       "kwp": { "value": 3.9, "unit": "kWp", "src": "rules" },
       "kwh_year": { "value": 4994, "unit": "kWh", "src": "pvgis" },
       "forecast_fetched_at": null,
@@ -547,8 +547,8 @@ Vrijednosti su stvarni ishod (B5): krov 2090/144 sačuvan iz procjene po `assess
       "aspect_deg": { "value": 0, "src": "voltis" },
       "kwp": { "value": 10, "unit": "kWp", "src": "voltis" },
       "kwh_year": null,
-      "forecast_fetched_at": "2026-12-04T09:25:00Z",
-      "satellite_fetched_at": "2026-12-04T09:25:00Z",
+      "forecast_fetched_at": null,
+      "satellite_fetched_at": null,
       "created_at": "2026-12-01T08:00:00Z"
     }
   ],
@@ -556,4 +556,4 @@ Vrijednosti su stvarni ishod (B5): krov 2090/144 sačuvan iz procjene po `assess
 }
 ```
 
-Drugi element je krov bez procjene (demo krov 1 iz seed-a, dizajn spec §9): `kwh_year` je `null`, a izvori nagiba, strane i snage `voltis`. Stoji u primjeru jer po pravilu helpera svaki element niza u odgovoru mora odgovarati obliku bar jednog elementa primjera; prvi element ostaje krov 2090/144 (`id` 8), pa testovi koji uzimaju `roofs[0]` ne mijenjaju vrijednosti.
+Drugi element je krov bez procjene (demo krov 1 iz seed-a, dizajn spec §9): `kwh_year` je `null`, `forecast_fetched_at`/`satellite_fetched_at` su `null` (odluka N1: krovovi iz testa ovog toka su bez procjene i bez povlačenja, pa po pravilu helpera `null` u odgovoru prolazi samo gdje je u primjeru `null`), a izvori nagiba, strane i snage `voltis`. Stoji u primjeru jer po pravilu helpera svaki element niza u odgovoru mora odgovarati obliku bar jednog elementa primjera; prvi element ostaje krov 2090/144 (`id` 8), pa testovi koji uzimaju `roofs[0]` ne mijenjaju vrijednosti.

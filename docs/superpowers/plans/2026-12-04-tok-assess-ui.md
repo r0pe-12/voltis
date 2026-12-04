@@ -24,7 +24,7 @@ Oba zahtjeva ovog toka su upisana u Fazu A; Task 1 samo provjerava da su primije
 - **Nagib i strana krova (odluka M13, SPEC §6.1 t.7, FR-14):** `tilt_deg` se šalje samo kad ga je korisnik izabrao (`tiltTouched`), a `aspect_deg` samo kad je korisnik izričito okrenuo ili potvrdio stranu krova na mapi; inače oba idu kao `null` i server bira vrijednost i izvor (`param:default_tilt_sloped` / `pvgis`, `voltis` / `overture`). Pin Faze A: `useMapStore.aspectDeg` je **samo** strana koju je korisnik izričito okrenuo ili potvrdio, `null` = računa server; mapa poslije `select`/`finishDrawing` zove `setAspect(null)`, a u `draft.aspect_deg` upisuje istu vrijednost. Zato je `aspect_deg` u zahtjevu = `aspectDeg` iz store-a (ili iz nacrta), a Detalji ne prikazuju stranu krova koju korisnik nije postavio („računa se u procjeni").
 - `roof_type` iz `useAssessmentStore.draft` (upisuje ga mapa prije prelaska na `/procjena`) ima prednost nad `suggestRoofType`, i kad se krov promijeni (plan `2026-12-04-tok-map.md`, tačka 3).
 - Krov iz nacrta ima prednost nad trenutnim izborom na mapi: kad nacrt nosi krov (`building_id`, `emapa_building_id` ili `polygon`), a `useMapStore.selection` je druga zgrada (npr. „Izmijeni podatke" na starijoj procjeni), Detalji rade nad krovom iz nacrta (`resolveRoofTarget`, Task 3).
-- `AssessResponse.recommendation.variants: { side: 'istok' | 'zapad'; aspect_deg: number; kwh_year: Sourced<number> }[]` (odluka M15, R6; prazna lista kad R6 ne važi; računa `pvgis-assess`). Procjena ih prikazuje kad lista nije prazna (Task 7).
+- `AssessResponse.recommendation.variants: { side: 'istok' | 'zapad'; aspect_deg: number; kwh_year: Sourced<number> }[]` (odluka M15, R6; prazna lista kad R6 ne važi; računa `pvgis-assess` kao `kwh_year × forAspect(±90) ÷ forAspect(trenutni)`, izvor `param:orientation_yield_east_30` / `param:orientation_yield_west_30` — odluka N12). Procjena ih prikazuje kad lista nije prazna (Task 7).
 - Store akcije (Faza A Task 10): `useMapStore.select(building)`, `setAspect(deg | null)`, `clear()` (briše izbor i `aspectDeg`), `finishDrawing(polygon)`; `useAssessmentStore.setDraft(patch)` je **plitko spajanje**, `reset()` briše i `draft` i `result`.
 - Testno okruženje (Faza A, odluka B2): `resources/js/test/setup.ts` uvozi `@testing-library/jest-dom/vitest`, radi `afterEach(cleanup)` i dodaje jsdom dodatke (`ResizeObserver`, `IntersectionObserver`, `matchMedia`, pointer capture, `scrollIntoView`). Tok ne pravi svoje dodatke za te stvari.
 - `VITE_USE_FIXTURES` prepoznaje i putanje sa parametrima (`/api/assessments/:assessment` → `assess.json`).
@@ -737,7 +737,7 @@ it('takes the roof type the map chose, also for another building', () => {
   expect(screen.getByRole('radio', { name: /Ravan/ })).toBeChecked();
 });
 it('shows a 422 on consumption at the field and offers kWh', async () => {
-  const t1 = 'Iznos računa još ne možemo pretvoriti u kWh jer tarife nijesu potvrđene. Unesi potrošnju u kWh.';
+  const t1 = 'Iznos računa još ne možemo pretvoriti u kWh — unesite potrošnju u kWh.'; // T1 iz pvgis-assess / dizajn spec §6.3 (odluka N21)
   selectShowcase();
   vi.mocked(apiPost).mockRejectedValueOnce(new ApiError(422, t1, { 'consumption.value': [t1] }));
   render(<Details />);
@@ -895,9 +895,9 @@ it('expands the rule list and marks pending rules', () => {
 it('shows the east and west variants only when R6 gives them', () => {
   const { container, rerender } = render(<OrientationVariants result={showcaseAssessment()} />);
   expect(container).toBeEmptyDOMElement(); // primjer: variants []
-  const kwh = (value: number) => ({ value, unit: 'kWh', src: 'pvgis' });
+  const kwh = (value: number, side: 'east' | 'west') => ({ value, unit: 'kWh', src: `param:orientation_yield_${side}_30` }); // izvor kao u pvgis-assess (N12)
   const north = showcaseAssessment({ recommendation: { variants: [
-    { side: 'istok', aspect_deg: -90, kwh_year: kwh(4100) }, { side: 'zapad', aspect_deg: 90, kwh_year: kwh(4050) }] } });
+    { side: 'istok', aspect_deg: -90, kwh_year: kwh(4100, 'east') }, { side: 'zapad', aspect_deg: 90, kwh_year: kwh(4050, 'west') }] } });
   rerender(<OrientationVariants result={north} />);
   expect(screen.getByText('Istočna i zapadna varijanta')).toBeInTheDocument();
   expect(screen.getByText('4.100 kWh godišnje')).toBeInTheDocument();
@@ -930,7 +930,7 @@ Pločica je `<article>`, red pravila `<li>`, status pravila ima atribut `data-st
   - `StaleBanner({ fetchedAt, onRetry }: { fetchedAt: string; onRetry: () => void })` — `AssessAlert tone="warning"`, tekst `result.stale`
   - `NextSteps({ result, isLoggedIn }: { result: AssessResponse; isLoggedIn: boolean })` — kartica „Sačuvaj i prati": gost → `Link` na `login.url({ query: { assessment: result.id } })` (dalje — email, potvrda prijave, čuvanje krova i `/moj-krov` — vodi `auth-roofs`); prijavljen → `apiPost(api.roofs.store.url(), { assessment_id: result.id })` pa `router.visit(roofs.show.url(roof.id))` (dugme `Čuvam…` dok traje; greška → tekst `result.next.saveError`); kartica dokumentacije po `packAction`: `offer` → `Link` na `pack.url(result.id)`, `shared` → objašnjenje R12 bez dugmeta, `none` → nema kartice
   - stranica `assess/result` (default export)
-  - `features/assess/index.ts` — javni API za tok `chat`: `submitAssessment`, `AssessFailure`, `roofTargetFromMap`, `resolveRoofTarget`, `toAssessRequest`, `emptyDetailsForm`, `parseLocaleNumber`, `formatPlaceName`, `tariffsPending`, `rulesForDisplay`, `ruleStatus`, `buildStatTiles`, `RulesList`, `StatTiles`, `RecommendationHero`, `MonthlyChart`, `OrientationVariants` i tipovi `RoofTarget`, `DetailsForm`. Test pomoćnici (`test-support/`) nisu javni API: tok `chat` pravi svoju kopiju.
+  - `features/assess/index.ts` — javni API za tok `chat`: `submitAssessment`, `AssessFailure`, `roofTargetFromMap`, `resolveRoofTarget`, `toAssessRequest`, `emptyDetailsForm`, `parseLocaleNumber`, `formatPlaceName`, `tariffsPending`, `indexParameters` (ulaz za `tariffsPending`), `packAction`, `rulesForDisplay`, `ruleStatus`, `buildStatTiles`, `RulesList`, `StatTiles`, `RecommendationHero`, `MonthlyChart`, `OrientationVariants` i tipovi `RoofTarget`, `DetailsForm`, `StatTile`, `ParameterIndex` (odluka N22: chat uvozi samo odavde, nikad iz `features/assess/lib/*`). Test pomoćnici (`test-support/`) nisu javni API: tok `chat` pravi svoju kopiju.
 
 Ponašanje stranice:
 1. `useAssessment(props.assessment)`: `loading` → skelet kao u `CalculatingView` bez liste koraka; `not_found` → kartica `result.notFound` sa dugmetom `Nova procjena` (`map.url()`); `error` → `AssessAlert tone="error"` (`failure.failed`) sa `Pokušaj ponovo` = `retry`.

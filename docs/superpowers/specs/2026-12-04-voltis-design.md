@@ -135,6 +135,8 @@ Komponenta `<SourceBadge src="pvgis">` sama renderuje popover.
 
 ### 6.2 `POST /api/assess` (centralni ugovor)
 
+> **Napomena (5.12.2026, odluka N26):** primjer ispod je ilustracija iz prve verzije dizajna. Obavezujući oblik zahtjeva i odgovora je `resources/js/fixtures/assess.request.json` / `assess.json` i tip `AssessRequest` / `AssessResponse` iz Faze A (plan `2026-12-04-faza-a-temelj.md` Task 9–10, po primjeru iz plana `2026-12-04-tok-pvgis-assess.md`): između ostalog `tilt_deg`/`aspect_deg` su `null` kad ih korisnik nije dirao (`src: user` samo za poslatu vrijednost), `economics` je `null` van Crne Gore, odgovor nosi `inputs`, `stale` i `recommendation.variants`. Kad se ovaj primjer i Faza A razlikuju, važi Faza A.
+
 Primjer je stvaran krov iz `docs/design/data/real-data.json` (parcela 2090/144, K.O. Podgorica III), uz primjer unosa 5.000 kWh/god.
 
 ```jsonc
@@ -365,7 +367,7 @@ Open-Meteo pozivi dnevno: 7 krovova → 6 različitih ćelija 0,025° → ~150 p
 - IDOR: svi resursi preko vlasnika (`$user->roofs()->findOrFail($id)`); testovi A pokrivaju.
 - Magic link: hash tokena, 15 min, jednokratan; throttle po emailu i IP-u.
 - JMB, ime i adresa stanovanja — **nikad na serveru**. PDF obrasci se prave u pregledaču. Nacrt (bez JMB-a) se čuva samo u `localStorage`.
-- CSP: dozvoljeni `tile.openstreetmap.org`, `tiles.openfreemap.org`, `*.amazonaws.com` (terrain). Pregledač ne zove ostale izvore direktno (SPEC §5), pa ih CSP ne treba.
+- CSP: dozvoljeni `tile.openstreetmap.org`, `tiles.openfreemap.org`, `s3.amazonaws.com` (terrain). Pregledač ne zove ostale izvore direktno (SPEC §5), pa ih CSP ne treba.
 - Nikad shell poziv sa korisničkim unosom.
 
 ## 12. Vizuelni dizajn i landing

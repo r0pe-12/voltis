@@ -44,7 +44,7 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
    }
    ```
 
-   Stalni tekst obrasca ostaje u frontendu `cedis-pack`, jer nije podatak procjene: „sunce", „g) fotogeni sa invertorom", „paralelan rad sa mrežom", „0,4 kV" i podnožje 153-DEV. Polje bez podatka ima `{"value": null, "src": "user"}` i popunjava ga korisnik u pregledaču. Vrijednosti unosa u `sources` Faza A uzima iz `Sources::collect` (`"…"` ovdje samo čuva mjesto); prvi unos ima `url: null` i `date: null`, pa ugovorni helper prima oba oblika.
+   Stalni tekst obrasca ostaje u frontendu `cedis-pack`, jer nije podatak procjene: „sunce", „g) fotogeni sa invertorom", „paralelan rad sa mrežom", „0,4 kV" i podnožje 153-DEV. Polje bez podatka ima `{"value": null, "src": "user"}` i popunjava ga korisnik u pregledaču. Vrijednosti unosa u `sources` Faza A uzima iz `Sources::collect` (`"…"` ovdje samo čuva mjesto); bar jedan unos ima `url: null` i `date: null`, pa ugovorni helper prima oba oblika (svaka vrijednost odgovora mora odgovarati obliku bar jedne vrijednosti rječnika u primjeru — odluka N18).
 4. **`AssessmentService::refreshStale(): int`.** Interfejs ima ovu metodu, a tijelo `RefreshAssessments::handle` je `$service->refreshStale();`.
    *Zašto:* posao sedmično obnavlja procjene starije od 30 dana (SPEC §11).
 5. **`GET /api/assessments/{assessment}`** (ime `api.assessments.show`, bez middleware-a, primjer `assess.json`). Rutu i prazan kontroler `Api\Assessment\ShowAssessmentController` pravi Faza A; tok popunjava tijelo kontrolera.
@@ -57,14 +57,14 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
 - **`inputs` u odgovoru.** `AssessResponse` (POST i `GET /api/assessments/{id}`) nosi `inputs` = tačno tijelo `AssessRequest` (isto što i `assessments.inputs`). Vraća ga `AssessmentPresenter::present()`.
 - **`assess.request.json` je zakucan u Fazi A:** `building_id: null`, `emapa_building_id: 173393`, `polygon` = `roof.outline_lonlat` iz `real-data.json` (7 decimala), `roof_type: "gable"`, `tilt_deg: null` i `aspect_deg: null` (korisnik ih nije dirao), `consumption: {kind: "kwh_year", value: 5000, values: null}`, `connection_kw: 11`, `phases: 3`, `has_discount: false`, `building_type: "house"`, sva četiri `overrides` `null`.
 - **`src: user` samo za ono što je korisnik poslao.** Frontend šalje `aspect_deg` samo kad je korisnik okrenuo strelicu, a `tilt_deg` samo kad ga je dirnuo. Bez njih strana krova dolazi iz Overture `roof_direction` (`overture`) ili iz obrisa (`voltis`), a nagib iz PVGIS optimuma za ravan krov (`pvgis`) ili iz `default_tilt_sloped` (`param:default_tilt_sloped`).
-- **Istočna i zapadna varijanta (SPEC §7 R6).** `recommendation.variants` je lista `{side: 'istok' | 'zapad', aspect_deg: number, kwh_year: Sourced<number>}`, prazna kad R6 ne važi. Računa je ovaj tok: `kwh_year = round(kwh_year procjene × OrientationFactor::forAspect(-90) ÷ OrientationFactor::forAspect(trenutni aspect))` za istok, odnosno `forAspect(90)` za zapad. `App\Support\OrientationFactor` pravi Faza A, po opisu iz plana `buildings-import`. Lista se čuva u `rules_fired.variants`.
+- **Istočna i zapadna varijanta (SPEC §7 R6).** `recommendation.variants` je lista `{side: 'istok' | 'zapad', aspect_deg: number, kwh_year: Sourced<number>}`, prazna kad R6 ne važi. Računa je ovaj tok: `kwh_year = round(kwh_year procjene × OrientationFactor::forAspect(-90) ÷ OrientationFactor::forAspect(trenutni aspect))` za istok, odnosno `forAspect(90)` za zapad; izvor varijante je `param:orientation_yield_east_30` odnosno `param:orientation_yield_west_30` (odluka N12 — ova formula važi i kad krov ne gleda na jug). `App\Support\OrientationFactor` pravi Faza A (Task 5, instanca koja se injektuje). Lista se čuva u `rules_fired.variants`.
 - **Van Crne Gore cijeli `economics` je `null`**, i u odgovoru i u koloni, uključujući `breakdown`. Voltis računa po crnogorskim propisima i cijenama (R4), pa za taj krov nema investicije, uštede ni CO₂. Kalkulatori uštede i CO₂ se tada ne zovu.
 - **Oblici JSON kolona i primjer `assess.json` su ugovor ovog plana** (sekcija ispod). Faza A ih koristi u `AssessmentFactory::showcase()`, u seed-u i u `resources/js/fixtures/assess.json`.
 - **Ugovorni testovi.** Pripremu za `api.assess`, `api.assessments.show` i `api.assessments.pack` propisuje i piše Faza A Task 9. Tok samo skida `skip`.
 - **Ugovorni helper** `expectMatchesContract` (Faza A, globalna funkcija u `tests/Pest.php` → `Tests\Support\Contract::assertMatches`):
   - ključevi i tipovi se porede rekurzivno, a `int` i `float` su isti tip;
   - `null` u primjeru dozvoljava bilo šta, a `null` u odgovoru prolazi samo gdje je i u primjeru `null`;
-  - rječnici sa dinamičkim ključevima (`sources`) porede samo oblik vrijednosti;
+  - rječnici sa dinamičkim ključevima (`sources`) porede samo oblik vrijednosti: svaka vrijednost u odgovoru mora odgovarati obliku bar jedne vrijednosti tog rječnika u primjeru (N18);
   - prazan niz u odgovoru prolazi, a svaki element nepraznog niza mora odgovarati obliku bar jednog elementa niza u primjeru.
 
 ## Ugovor: primjer `assess.json` i oblici JSON kolona
@@ -162,7 +162,7 @@ Primjer je stvaran ishod ugovornog zahtjeva `assess.request.json` (krov 2090/144
 }
 ```
 
-`sources` u fixture-u Faza A puni izlazom `Sources::collect` nad svim ključevima ovog ishoda: `emapa`, `param:cedis_decision_days`, `param:default_tilt_sloped`, `param:emission_factor_ifi`, `param:energy_price_nt`, `param:energy_price_vt`, `param:network_fee_nt`, `param:network_fee_vt`, `param:network_losses_fee`, `param:nt_share_sunday`, `param:oie_fee`, `param:oie_free_kwh_month`, `param:panel_wp_per_m2`, `param:price_per_kwp`, `param:prosumer_max_kw`, `param:simplified_max_kw`, `param:usable_factor`, `param:vat_rate`, `pvgis`, `rules`, `voltis`. Prvi unos ostaje onaj sa `url: null` i `date: null`. `sources.pvgis.date` je datum iz `fetched_at`.
+`sources` u fixture-u Faza A puni izlazom `Sources::collect` nad svim ključevima ovog ishoda: `emapa`, `param:cedis_decision_days`, `param:default_tilt_sloped`, `param:emission_factor_ifi`, `param:energy_price_nt`, `param:energy_price_vt`, `param:network_fee_nt`, `param:network_fee_vt`, `param:network_losses_fee`, `param:nt_share_sunday`, `param:oie_fee`, `param:oie_free_kwh_month`, `param:panel_wp_per_m2`, `param:price_per_kwp`, `param:prosumer_max_kw`, `param:simplified_max_kw`, `param:usable_factor`, `param:vat_rate`, `pvgis`, `rules`, `voltis`. Bar jedan unos ima `url: null` i `date: null` (odluka N18; redosljed ključeva nije bitan). `sources.pvgis.date` je datum iz `fetched_at`.
 
 Oblici kolona tabele `assessments` (isti ishod; `AssessmentFactory::showcase()` i seed upisuju tačno ovo):
 

@@ -30,7 +30,7 @@ Izvor: `docs/superpowers/plans/review/2026-12-04-odluke.md` (red `roof-geometry`
 1. **`RoofFixtures` puni obavezna vremena:** `insertOverture` upisuje `imported_at`, a `insertEmapa` `fetched_at` (obje kolone su NOT NULL u Fazi A, Task 3). → Task 3.
 2. **`NeighborSectors` skenira i `buildings_emapa`** (dizajn spec §1 t. 2: „Overture `buildings` i već keširani `buildings_emapa`"). Keširana eMapa zgrada bez Overture para je susjed sa svojim obrisom i visinom. eMapa zgrada koja ima Overture par (sadrži `ST_PointOnSurface` Overture zgrade) se ne broji drugi put, nego samo daje visinu tom paru, kao i do sada. → Task 4, Task 6.
 3. **Pokrivenost podacima ostaje vezana za Overture uvoz:** `hasBuildingData` gleda samo okvir uvoza i tabelu `buildings`. Keširana eMapa sama nije pokrivenost, jer sadrži samo kliknute zgrade, pa bi van uvoza „bez susjeda" bio izmišljen podatak.
-4. **`import_bbox` je string `xmin,ymin,xmax,ymax`** (Faza A, Task 1: `IMPORT_BBOX`). Varijanta „niz od 4 broja" je izbačena.
+4. **`import_bbox` čita samo `App\Support\ImportBbox`** (Faza A, Task 5; `IMPORT_BBOX` je jedan ili više okvira `xmin,ymin,xmax,ymax` odvojenih sa `;`). Tok ga ne parsira sam; vidi Dopunu orkestratora.
 
 ## Dopuna orkestratora (4.12.)
 
@@ -354,7 +354,7 @@ git commit -m "feat(roof): roof area, ridge, slope aspect and border check from 
     - `pointLat` i `pointLng` su `ST_PointOnSurface` susjeda;
     - `emapaId` i `emapaHeightM` su iz reda `buildings_emapa`: za Overture susjeda to je eMapa par koji sadrži tu tačku (inače `null`), a za eMapa zgradu bez para njen sopstveni red.
   - `NeighborSectors::scan(float $lat, float $lng, float $radiusM, ?string $excludeOvertureId, ?int $excludeEmapaId): list<SectorHit>`: sortirano po `directionDeg`, pa po `distanceM`, pa po `buildingId`.
-  - `NeighborSectors::hasBuildingData(float $lat, float $lng): bool`: `true` samo kad je tačka unutar `config('voltis.import_bbox')` i tabela `buildings` nije prazna. Bbox je string `xmin,ymin,xmax,ymax` (lng, lat, lng, lat), kao `IMPORT_BBOX` iz Faze A. Neispravan ili prazan bbox daje `false`. Redovi u `buildings_emapa` se ne računaju (lijeni keš kliknutih zgrada, nije pokrivenost). Config se čita pri svakom pozivu, ne u konstruktoru.
+  - `NeighborSectors::hasBuildingData(float $lat, float $lng): bool`: `true` samo kad `ImportBbox::contains(lat, lng)` (Faza A: tačka u bar jednom okviru `IMPORT_BBOX`) i tabela `buildings` nije prazna. Neispravan ili prazan `IMPORT_BBOX` daje `false` (`ImportBbox::contains` tada vraća `false`, odluka N14). Redovi u `buildings_emapa` se ne računaju (lijeni keš kliknutih zgrada, nije pokrivenost). Config se čita pri svakom pozivu, ne u konstruktoru.
 
 **SQL** (`scan`, jedan upit):
 - **Sektori:** `d ∈ generate_series(0, 350, 10)`. Sektor `d` je klin `ST_MakePolygon(ST_MakeLine(ARRAY[p, A(d−5), A(d), A(d+5), p]))`, gdje je `A(x) = ST_Project(p::geography, :r, radians((x + 360) % 360))::geometry`. Tačke luka su geodetske, pa je sjever pravi sjever, a sektor 0 pokriva 355°–5°.

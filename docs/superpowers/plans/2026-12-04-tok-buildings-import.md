@@ -59,7 +59,7 @@ Ovaj plan nema otvorenih zahtjeva. Prihvaćeno (4.12.2026) i upisano u `README.m
 
 ## Dopuna orkestratora (4.12.)
 
-- `OrientationFactor` (`forAspect`, `forRidge`) prelazi u Fazu A kao `App\Support\OrientationFactor`, tačno po opisu i testovima iz ovog plana (dijeli ga i `pvgis-assess`). Ovaj tok ga **ne pravi** i ne piše `OrientationFactorTest`; samo ga koristi iz `App\Support`.
+- `OrientationFactor` (`forAspect`, `forRidge`) je u Fazi A kao `App\Support\OrientationFactor` (Task 5: opis i `tests/Feature/Support/OrientationFactorTest.php`; dijeli ga i `pvgis-assess`). Ovaj tok ga **ne pravi** i ne piše `OrientationFactorTest`; instancu dobija injektovanjem (`use App\Support\OrientationFactor;`), odluka N3.
 
 ## Global Constraints
 
@@ -67,7 +67,7 @@ Ovaj plan nema otvorenih zahtjeva. Prihvaćeno (4.12.2026) i upisano u `README.m
 - Redosljed (dizajn spec §5.3): „1. `EmapaClient` → `objekti` (i `parcele`) … upsert u `buildings_emapa` (i `parcels`), odgovor sa `source: "emapa"` … 2. Inače Overture `buildings` (`ST_Contains`) → `source: "overture"` … 3. Inače 404." Odgovor „uvijek nosi `source` (`emapa` ili `overture`) i polja koja taj izvor ima (ostala su `null`)" (§6.3).
 - `EmapaClient` „vraća `null` … pri svakom ne-200"; „Agent ovo **ne pokušava zaobići**". Ovaj tok zove eMapu samo kroz `EmapaClient`, samo iz `/api/buildings/at`, nikad u petlji, uvozu ni izvozu pločica: „3D mapa i indikativni potencijal koriste **samo** Overture (`buildings.pmtiles`); eMapa se ne miješa u pločice."
 - `EmapaBuilding`/`EmapaParcel::$geometry` je „GeoJSON u 4326" → upis preko `Geo::fromGeoJson`, **nikad** `fromWebMercatorGeoJson`. Geometrija u bazi je uvijek SRID 4326; površine u UTM 34N (`EPSG:32634`).
-- Overture: `s3://overturemaps-us-west-2/release/<OVERTURE_RELEASE>/theme=buildings/type=building/*`, `hive_partitioning = 1`, `s3_region = 'us-west-2'`; kolone `id, class, height, num_floors, roof_shape, roof_direction, sources[1].dataset AS source, geometry`; okvir `IMPORT_BBOX` = jedan ili više `xmin,ymin,xmax,ymax` odvojenih sa `;` (`config('voltis.import_bbox')`; Faza A podrazumijevano `19.18,42.38,19.32,42.52`, ovaj tok u `.env` postavlja cijelu CG `18.43,41.85,20.36,43.56`), čitan **samo** preko `ImportBbox::boxes(): list<array{xmin: float, ymin: float, xmax: float, ymax: float}>` (Faza A Task 5).
+- Overture: `s3://overturemaps-us-west-2/release/<OVERTURE_RELEASE>/theme=buildings/type=building/*`, `hive_partitioning = 1`, `s3_region = 'us-west-2'`; kolone `id, class, height, num_floors, roof_shape, roof_direction, sources[1].dataset AS source, geometry`; okvir `IMPORT_BBOX` = jedan ili više `xmin,ymin,xmax,ymax` odvojenih sa `;` (`config('voltis.import_bbox')`; Faza A podrazumijevano cijela CG `18.43,41.85,20.36,43.56`), čitan **samo** preko `ImportBbox::boxes(): list<array{xmin: float, ymin: float, xmax: float, ymax: float}>` (Faza A Task 5).
 - Statistika: „ukupno zgrada, koliko ih ima `height`, koliko `num_floors`, `roof_shape`, `roof_direction`, i iz kog su izvora (OSM ili ML). Ide u izvještaj."
 - Pločice: „`fill-extrusion` po `render_height`: `height`, inače `num_floors × 3 m`, inače pretpostavljena visina u **bljeđoj** boji (`height_known = false`)"; `3 m` = parametar `floor_height`, pretpostavljena = `assumed_building_height`.
 - „Nema konstanti u kodu" (`floor_height`, `assumed_building_height`, `orientation_yield_*` iz `parameters`); „Nema izmišljenih vrijednosti" (nepoznato izostaje, nikad 0).
@@ -92,8 +92,8 @@ Ovaj plan nema otvorenih zahtjeva. Prihvaćeno (4.12.2026) i upisano u `README.m
 **Files:** – (samo provjera, bez commita)
 
 - [ ] **Step 1: Grana i osnova** — `git branch --show-current` → `stream/buildings-import`; `git merge-base --is-ancestor faza-a HEAD && echo ok` → `ok`.
-- [ ] **Step 2: Baze i alati** — `grep -E '^DB_DATABASE=' .env .env.testing` → baza toka i njena `_testing`; `duckdb --version` i `tippecanoe --version` rade (instalirala ih je Faza A); `duckdb -c "LOAD spatial; LOAD httpfs;"` bez greške (proširenja već instalirana; ako nisu, jednom `duckdb -c "INSTALL spatial; INSTALL httpfs;"` — preuzima sa mreže, ručni korak); `php artisan tinker --execute 'dump(App\Support\ImportBbox::boxes());'` → bar jedan okvir (Faza A podrazumijevano `19.18,42.38,19.32,42.52`; cijelu CG postavlja Task 9).
-- [ ] **Step 3: Ugovori Faze A postoje** — `ls app/Support/ImportBbox.php app/Contracts/{BuildingRepository,EmapaClient,PvgisClient}.php app/Contracts/Data/{BuildingAt,EmapaBuilding,EmapaParcel,OptimalAngles}.php app/Services/Buildings/PostgisBuildingRepository.php app/Http/Controllers/Api/Buildings/BuildingAtController.php routes/api/buildings.php resources/js/fixtures/buildings-at.{emapa,overture}.json` — svi postoje. `php artisan route:list --name=api.buildings.at` → `GET api/buildings/at` sa `throttle:buildings`. `grep -rn "function expectMatchesContract" tests/` → postoji. Ključevi oba primjera i `BuildingAtResponse` u `resources/js/types/contracts.ts` su tačno oni iz odluke 3, a `BuildingAt` ima `buildingClass` — ako ne, idi na Step 5.
+- [ ] **Step 2: Baze i alati** — `grep -E '^DB_DATABASE=' .env .env.testing` → baza toka i njena `_testing`; `duckdb --version` i `tippecanoe --version` rade (instalirala ih je Faza A); `duckdb -c "LOAD spatial; LOAD httpfs;"` bez greške (proširenja već instalirana; ako nisu, jednom `duckdb -c "INSTALL spatial; INSTALL httpfs;"` — preuzima sa mreže, ručni korak); `php artisan tinker --execute 'dump(App\Support\ImportBbox::boxes());'` → tačno jedan okvir `18.43, 41.85, 20.36, 43.56` (Faza A podrazumijevano cijela CG).
+- [ ] **Step 3: Ugovori Faze A postoje** — `ls app/Support/ImportBbox.php app/Support/OrientationFactor.php tests/Feature/Support/OrientationFactorTest.php app/Contracts/{BuildingRepository,EmapaClient,PvgisClient}.php app/Contracts/Data/{BuildingAt,EmapaBuilding,EmapaParcel,OptimalAngles}.php app/Services/Buildings/PostgisBuildingRepository.php app/Http/Controllers/Api/Buildings/BuildingAtController.php routes/api/buildings.php resources/js/fixtures/buildings-at.{emapa,overture}.json` — svi postoje. `php artisan route:list --name=api.buildings.at` → `GET api/buildings/at` sa `throttle:buildings`. `grep -rn "function expectMatchesContract" tests/` → postoji. Ključevi oba primjera i `BuildingAtResponse` u `resources/js/types/contracts.ts` su tačno oni iz odluke 3, a `BuildingAt` ima `buildingClass` — ako ne, idi na Step 5.
 - [ ] **Step 4: Testovi Faze A** — `php artisan test --compact` → sve PASS ili SKIPPED. Zabilježi `grep -rn "tok: buildings-import" tests/` (dva ugovorna testa za `api.buildings.at` u `tests/Feature/Contract/` i tačno jedan red `BuildingRepository` u `ContainerTest`); oba ugovorna testa već imaju pripremu iz odluke 6 (test (a): `MontenegroBorderSeeder` i `Http::fake` za `emapa.me/*`; test (b): mock `EmapaClient` → `null` i upisana Overture zgrada) — ako nemaju, Step 5 (tok ne piše pripremu). Zabilježi da li je `emapa` već u `main`-u: `git grep -c NotImplemented main -- app/Services/Sources/Emapa/HttpEmapaClient.php` → bez izlaza znači spojen (treba za Task 9 Step 7). Zabilježi da li `parameters` ima ključeve `orientation_yield_*` (`php artisan tinker --execute 'echo DB::table("parameters")->where("key", "like", "orientation_yield_%")->count();'` → `8`).
 - [ ] **Step 5: Ako bilo šta ne važi** — `hc send t151 "tok buildings-import: okruženje nije spremno — <šta tačno>"` i stani.
 
@@ -288,22 +288,19 @@ Redosljed u `at()`:
 
 ---
 
-### Task 7: Indikativni potencijal — faktor orijentacije i optimum ćelije
+### Task 7: Indikativni potencijal — optimum ćelije
 
 **Files:**
-- Create: `app/Services/Buildings/OrientationFactor.php`, `app/Services/Buildings/CellOptimums.php`
-- Test: `tests/Feature/Buildings/OrientationFactorTest.php`, `tests/Feature/Buildings/CellOptimumsTest.php`
+- Create: `app/Services/Buildings/CellOptimums.php`
+- Test: `tests/Feature/Buildings/CellOptimumsTest.php`
 
 **Interfaces:**
-- Consumes: `Parameters::value(string $key): ?float` (nepostojeći ključ baca `MissingParameter`); parametri `orientation_yield_*` (Faza A Task 6); `Aspect::fromCompass(float $compass): float`; `GridCell::center(string $cell)`; `PvgisClient::optimalAngles(float $lat, float $lng): OptimalAngles`; `SourceUnavailable`, `NotImplemented` (Faza A).
+- Consumes: `GridCell::center(string $cell)`; `PvgisClient::optimalAngles(float $lat, float $lng): OptimalAngles`; `SourceUnavailable`, `NotImplemented` (Faza A). Faktor orijentacije je `App\Support\OrientationFactor` Faze A (Task 5; `forAspect`, `forRidge`, instanca sa `Parameters`) — ovaj zadatak ga ne pravi (odluka N3).
 - Produces:
-  - `OrientationFactor::forAspect(float $aspectDeg): ?float` — aspect se svede na (−180, 180]; linearna interpolacija tačaka (−180, `orientation_yield_north_30`), (−90, `…_east_30`), (−45, `…_southeast_30`), (0, `…_south_30`), (45, `…_southwest_30`), (90, `…_west_30`), (180, `…_north_30`), podijeljeno sa `orientation_yield_optimum`; `null` kad je bilo koja od tih vrijednosti `null`. (Između istoka/zapada i sjevera tabela SPEC §6.1 nema tačaka — linearno je dovoljno za indikativni prikaz; `forRidge` tamo ionako ne ide.)
-  - `OrientationFactor::forRidge(float $ridgeBearingDeg): ?float` — vode gledaju na kompas `ridge ± 90`; aspect = `Aspect::fromCompass`; vraća veći `forAspect` od dvije vode.
   - `CellOptimums::forCell(string $cell): ?float` — keš u instanci; red u `grid_cells` sa ne-`null` `optimal_specific_yield` → ta vrijednost bez PVGIS-a; inače `optimalAngles` u centru ćelije → upsert `grid_cells` (`cell`, `lat`, `lng`, `optimal_specific_yield = specificYield`, `fetched_at = now()`) → `specificYield`. `SourceUnavailable` ili `NotImplemented` → `null`, ćelija u `failedCells()`, bez upisa, bez ponovnog pokušaja u istoj instanci. Prekidač (izvoz za cijelu CG pita hiljade ćelija): `NotImplemented` ga otvara odmah, a 3 **uzastopna** `SourceUnavailable` ga otvaraju (uspjeh vraća brojač na 0). Otvoren prekidač: ćelija bez sačuvanog optimuma → `null` i u `failedCells()` **bez** poziva PVGIS-a; sačuvan optimum iz `grid_cells` se i dalje koristi.
   - `CellOptimums::failedCells(): array` (`list<string>`, bez duplikata, redom prvog pojavljivanja).
 
 - [ ] **Step 1: Napiši testove koji padaju**
-  - `OrientationFactorTest` (`BuildingFixtures::orientationParameters()` u `beforeEach`; delta 1e-6): `forAspect(0)` = 1402/1411; `forAspect(-45)` = 1325/1411; `forAspect(22.5)` = 1358/1411; `forAspect(90)` = 1109/1411; `forRidge(144.4)` = (1314 − 205 · 9,4/45)/1411 ≈ 0,900905 (krov 2090/144: jugozapadna voda, aspect 54,4); `forRidge(324.4)` isto; `forRidge(90)` = 1402/1411 (sljeme istok–zapad → jug); `forRidge(0)` i `forRidge(180)` = 1123/1411 (istok bolji od zapada); `forAspect(135)` = (1109 + 767)/2/1411; `forAspect(-180)` = `forAspect(180)` = 767/1411; `forAspect(540)` = `forAspect(180)`; `DB::table('parameters')->where('key', 'orientation_yield_west_30')->update(['value' => null])` → `forAspect(60)` je `null`; obrisan red `orientation_yield_optimum` → `MissingParameter`. (Izmjene parametara uvijek prije prvog čitanja — `Parameters` kešira.)
   - `CellOptimumsTest` (`$this->mock(PvgisClient::class)`):
     - `it('asks PVGIS once per cell and stores the optimum')` — `optimalAngles` `->once()` sa `(42.4375, 19.2875)` → `new OptimalAngles(37.0, -2.0, 1411.0)`; `forCell('42.4375_19.2875')` dvaput → 1411.0; red `grid_cells`: `lat` 42.4375, `lng` 19.2875, `optimal_specific_yield` 1411 ± 0,01, `fetched_at` nije `null`; nova instanca (`app(CellOptimums::class)`) → 1411.0 bez novog poziva.
     - `it('uses a stored optimum without calling PVGIS')` — red sa 1390 → 1390.0; `shouldNotReceive('optimalAngles')`.
@@ -312,10 +309,10 @@ Redosljed u `at()`:
     - `it('stops asking PVGIS once it is not implemented')` — `optimalAngles` `->once()` baca `new NotImplemented('PvgisClient::optimalAngles')`; `forCell('42.4375_19.2875')` pa `forCell('42.4625_19.2875')` → oba `null`, `failedCells()` === oba, redom.
     - `it('stops asking PVGIS after three timeouts in a row')` — red `grid_cells` sa 1390 za `42.5125_19.2875`; `optimalAngles` `->times(3)` baca `new SourceUnavailable('pvgis', 'timeout')`; `forCell` za `42.4375_19.2875`, `42.4625_19.2875`, `42.4875_19.2875` pa `42.4125_19.2875` → svi `null` (četvrti bez poziva — `times(3)` to provjerava); `forCell('42.5125_19.2875')` → 1390.0; `failedCells()` ima 4 ćelije.
     - `it('resets the timeout count after a success')` — `optimalAngles` redom: baca, baca, vraća `new OptimalAngles(37.0, -2.0, 1411.0)`, baca, baca, vraća isto (`->times(6)`, `andReturnUsing` sa brojačem) → šest različitih ćelija, peta i šesta se i dalje pitaju; `failedCells()` ima 4 ćelije.
-- [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Buildings/OrientationFactorTest.php tests/Feature/Buildings/CellOptimumsTest.php`
-- [ ] **Step 3: Implementiraj `OrientationFactor` (`__construct(private Parameters $parameters)`) i `CellOptimums` (`__construct(private PvgisClient $pvgis)`)**
+- [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Buildings/CellOptimumsTest.php`
+- [ ] **Step 3: Implementiraj `CellOptimums` (`__construct(private PvgisClient $pvgis)`)**; `ls app/Services/Buildings/OrientationFactor.php tests/Feature/Buildings/OrientationFactorTest.php` → oba ne postoje.
 - [ ] **Step 4: Pokreni — PASS**
-- [ ] **Step 5: Commit** — `git add app/Services/Buildings/OrientationFactor.php app/Services/Buildings/CellOptimums.php tests/Feature/Buildings/OrientationFactorTest.php tests/Feature/Buildings/CellOptimumsTest.php && git commit -m "feat(buildings): orientation factor and PVGIS optimum per grid cell"`
+- [ ] **Step 5: Commit** — `git add app/Services/Buildings/CellOptimums.php tests/Feature/Buildings/CellOptimumsTest.php && git commit -m "feat(buildings): PVGIS optimum per grid cell"`
 
 ---
 
@@ -328,7 +325,7 @@ Redosljed u `at()`:
 - Test: `tests/Feature/Buildings/BuildingTileExporterTest.php`
 
 **Interfaces:**
-- Consumes: `OrientationFactor`, `CellOptimums` (Task 7); `GridCell::forPoint(float $lat, float $lng)`; `Parameters::value('floor_height')`, `Parameters::value('assumed_building_height')`.
+- Consumes: `App\Support\OrientationFactor` (Faza A Task 5), `CellOptimums` (Task 7); `GridCell::forPoint(float $lat, float $lng)`; `Parameters::value('floor_height')`, `Parameters::value('assumed_building_height')`.
 - Produces:
   - `BuildingTileExporter::export(string $path): TileExportReport` — GeoJSONSeq: jedna linija po zgradi, `{"type":"Feature","geometry":<ST_AsGeoJSON(geom, 7)>,"properties":{…}}`.
   - `final readonly class TileExportReport(int $buildings, int $withPotential, int $withKnownHeight, array $failedCells)`.
@@ -359,7 +356,7 @@ Sljeme iz obrisa, u istom upitu (stranice po 1000 preko `lazyById`, zgrade sa `S
   - `it('reports the export on the console')` — komanda sa putanjom → izlaz sadrži `Izvezeno zgrada: 5; sa potencijalom: 5; sa poznatom visinom: 2.`, ne sadrži `Ćelije bez PVGIS optimuma`, `assertSuccessful()`.
   - `it('summarises cells without an optimum in one warning')` — stanje kao u „leaves potential out…" (`ovt-niksic` baca `NotImplemented`), komanda → izlaz sadrži `Ćelije bez PVGIS optimuma: 1 (npr. <ćelija ovt-niksic>)` tačno jednom, `assertSuccessful()`.
 - [ ] **Step 2: Pokreni — FAIL** — `php artisan test --compact tests/Feature/Buildings/BuildingTileExporterTest.php`
-- [ ] **Step 3: Implementiraj `TileExportReport`, `BuildingTileExporter` (`__construct(private OrientationFactor $orientation, private CellOptimums $optimums, private Parameters $parameters)`), komandu i `scripts/build_pmtiles.sh`**; `public/tiles/.gitkeep` prazan.
+- [ ] **Step 3: Implementiraj `TileExportReport`, `BuildingTileExporter` (`__construct(private OrientationFactor $orientation, private CellOptimums $optimums, private Parameters $parameters)`, sa `use App\Support\OrientationFactor;` — klasa je u `App\Services\Buildings`, pa bez uvoza ime pokazuje na nepostojeću klasu), komandu i `scripts/build_pmtiles.sh`**; `public/tiles/.gitkeep` prazan.
 - [ ] **Step 4: Pokreni — PASS**; `bash -n scripts/build_pmtiles.sh` bez izlaza.
 - [ ] **Step 5: Commit** — `git add app/Services/Buildings/BuildingTileExporter.php app/Services/Buildings/TileExportReport.php app/Console/Commands/Buildings/ExportBuildingTilesCommand.php scripts/build_pmtiles.sh public/tiles/.gitkeep tests/Feature/Buildings/BuildingTileExporterTest.php && git commit -m "feat(buildings): export building tiles with render height and potential"`
 
