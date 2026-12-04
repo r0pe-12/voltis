@@ -83,7 +83,7 @@ Osnova je §9 SPEC-a. Ovdje su promjene i dodatna polja:
 ### 5.1 Promjene na SPEC §9
 
 - `users`: bez `password`. Sesije u Redis-u.
-- `roofs`: dodata `forecast_fetched_at TIMESTAMPTZ` i `satellite_fetched_at TIMESTAMPTZ` (NFR-1 i NFR-3; UI prikazuje koliko je star svaki sloj, odvojeno).
+- `roofs`: dodata `emapa_building_id BIGINT NULL`, `is_showcase BOOLEAN` (tačno jedan red je `true` — krov sa landinga) i `forecast_fetched_at TIMESTAMPTZ` i `satellite_fetched_at TIMESTAMPTZ` (NFR-1 i NFR-3; UI prikazuje koliko je star svaki sloj, odvojeno).
 - `assessments.id` je UUID; dodata polja:
   - `inputs JSONB` (sve što je korisnik unio, uključujući `overrides`),
   - `roof_geometry JSONB` (površina, iskoristiva površina, max kWp, izvor azimuta),
@@ -197,6 +197,8 @@ Lista i putanje su u §10 SPEC-a. Dopune:
 
 - `GET /api/geocode?q=` radi **prvo preko lokalne tabele `addresses` (eMapa)**, pa `streets`, pa Nominatim ako nema pogodka. Svaki kandidat nosi `source` (`emapa` ili `nominatim`).
 - `GET /api/buildings/at?lat&lng` radi po §5.3; odgovor uvijek nosi `source` (`emapa` ili `overture`) i polja koja taj izvor ima (ostala su `null`).
+- `GET /api/roofs` vraća krovove prijavljenog korisnika (ekran Moj krov).
+- `GET /api/packs`, `POST /api/packs`, `PATCH /api/packs/{pack}` (prijava): zapis paketa dokumenata — samo `assessment_id`, `step_status`, `dates`; bez ličnih podataka.
 - `POST /api/roofs/{id}/production` prima `{day, kwh}` ili `{csv: "date,kWh\n..."}`; vraća **pregled** prije upisa (`dryRun=true`).
 
 ### 6.4 pv-engine
@@ -225,6 +227,8 @@ Isti za prognozu i satelit, bez spoljnih poziva, bez konstanti u kodu.
   "pvgis_kwh_year": 1402 }
 # → { "engine_kwh_year": 1395, "pvgis_kwh_year": 1402, "diff_pct": -0.5 }
 ```
+
+Zahtjevi nose i `model: {albedo, faiman_u0, faiman_u1}` iz `parameters` (bez konstanti u pv-engine-u).
 
 Laravel zove `/simulate` **dva puta po satu**: jednom za prognozu, jednom za satelit. TMY za `/validate` povlači komanda `voltis:validate`, ne pv-engine.
 
@@ -325,7 +329,7 @@ resources/js/
 
 ## 9. Demo krovovi
 
-Seed (`DemoRoofsSeeder`) upisuje 7 krovova koji pripadaju demo korisniku (email iz `.env`: `VOLTIS_DEMO_EMAIL`). Obrisi se uzimaju iz OSM-a (Overpass) jednom, u Fazi A, i čuvaju kao GeoJSON u `database/seeders/data/demo_roofs.geojson`, da seed ne ide na mrežu. `FetchHourlySeries` ih počinje pratiti odmah, da imamo 6 dana istorije za odbranu.
+Seed (`DemoRoofsSeeder`) upisuje 8 krovova koji pripadaju demo korisniku: 7 iz tabele ispod i krov sa landinga (parcela 2090/144, K.O. Podgorica III, iz `docs/design/data/real-data.json`, `is_showcase = true`) (email iz `.env`: `VOLTIS_DEMO_EMAIL`). Obrisi se uzimaju iz OSM-a (Overpass) jednom, u Fazi A, i čuvaju kao GeoJSON u `database/seeders/data/demo_roofs.geojson`, da seed ne ide na mrežu. `FetchHourlySeries` ih počinje pratiti odmah, da imamo 6 dana istorije za odbranu.
 
 | # | Opis | lat, lng | Tip krova | Nagib |
 |---|---|---|---|---|
@@ -378,7 +382,7 @@ Mapa se seli na `/mapa`. Landing je 3D priča na skrol: scena je zakačena preko
 - **Chat:** plutajuće dugme je uvijek vidljivo i otvara `<ChatPanel variant="hero">`. Kad bot dođe do izbora zgrade, prelazi na `/mapa` i razgovor se nastavlja u `sidebar` panelu (isti `useChatStore`). Bot je vođen razgovor iz FR-22, ne slobodni AI chat.
 - **Jezik za obične ljude:** na landingu nema stručnih izraza (azimut, nagib, kWh/kWp, neto mjerenje, kalibracija). Piše se „strana krova", „koliko struje godišnje", „višak ide u mrežu i računa ti se". U aplikaciji gdje stručni pojam mora ostati (npr. izbor nagiba), uz njega stoji kratko objašnjenje običnim riječima.
 - **Brojevi:** svaki broj ima izvor (`<SourceBadge>`). Ušteda u eurima se ne prikazuje dok tarife imaju `needs_source=true`.
-- **`GET /api/public/showcase`** (tok `landing`): dnevni zbirovi očekivano/izmjereno za posljednjih 7 dana jednog demo krova (`VOLTIS_SHOWCASE_ROOF_ID` iz `.env`), bez ličnih podataka, keš 15 min, throttle. Dok `series` nije spojen, radi nad fixture-om.
+- **`GET /api/public/showcase`** (tok `landing`): dnevni zbirovi očekivano/izmjereno za posljednjih 7 dana krova sa `is_showcase = true`, bez ličnih podataka, keš 15 min, throttle. Dok `series` nije spojen, radi nad fixture-om.
 - **Performanse i pristupačnost:** 3D kod se učitava lijeno; `prefers-reduced-motion` daje statične kadrove; bez WebGL-a ili na slabom uređaju prikazuje se slika; tekst i dugmad rade bez 3D-a.
 - **Tehnika:** `three` + `@react-three/fiber` + `@react-three/drei` za scenu, `motion` (`useScroll`) za vezu skrola i scene i za DOM animacije.
 

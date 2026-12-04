@@ -1,0 +1,483 @@
+# Faza A — temelj i ugovori — plan implementacije
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Postaviti bazu, zavisnosti, kompletnu šemu, modele, pomoćne klase, ugovore (interfejsi, DTO, rute, JSON primjeri, TS tipovi), prazne implementacije, izgled aplikacije i kostur pv-engine-a, tako da 17 tokova Faze B radi paralelno bez diranja zajedničkih fajlova.
+
+**Architecture:** Laravel 13 monolit sa Inertia/React frontendom i odvojenim Python servisom (`pv-engine`). Faza A je vlasnik svih zajedničkih fajlova (§7 dizajn speca): migracije, modeli, `app/Support`, `app/Contracts`, provider sa vezivanjem interfejsa, fajlovi ruta po modulu sa praznim kontrolerima, JSON primjeri u `resources/js/fixtures/` (jedini izvor istine za ugovore — čitaju ih i Pest i vitest), TS tipovi, store-ovi i layout. Tokovi poslije samo popunjavaju tijela svojih klasa i stranica.
+
+**Tech Stack:** PHP 8.4, Laravel 13, Pest 5, PostgreSQL 18 + PostGIS, Redis; React 19, TypeScript, Inertia 3, Tailwind v4, shadcn, Wayfinder, vite-plus (`vp`); Python 3.12, FastAPI, Pydantic, pvlib (uv).
+
+**Spec:** `docs/superpowers/specs/2026-12-04-voltis-design.md` (dizajn spec) i `docs/SPEC.md` (dogovor tima). Dizajn: `docs/design/` (`export/*.png`, `tokens.json`, `MOTION.md`, `data/real-data.json`).
+
+## Global Constraints
+
+- Jezik UI-ja: crnogorski, latinica, ijekavica. Na landingu bez stručnih izraza (azimut, nagib, kWh/kWp, neto mjerenje, kalibracija). Kod, tabele, rute i komentari na engleskom.
+- „Nema konstanti u kodu": svaka tarifa, cijena, faktor i gubitak živi u tabeli `parameters` sa izvorom (URL) i datumom važenja; nepotvrđeno → `needs_source = true`.
+- „Nema izmišljenih vrijednosti": kad izvor ne odgovori, posljednji sačuvani podatak sa datumom ili jasna poruka.
+- Konvencije (dizajn spec §4): aspect 0 = jug, −90 = istok, 90 = zapad, ±180 = sjever; `pvlib_az = (aspect + 180) mod 360`; horizont = 36 vrijednosti od sjevera u smjeru kazaljke na 10°; PVGIS `printhorizon` = 49 tačaka na 7,5° sa `A` 0 = jug; vrijeme u UTC, dnevni zbir po `Europe/Podgorica`; `wind_speed_unit=ms`; albedo 0,2, izotropno nebo.
+- Pregledač nikad ne zove javne izvore direktno (SPEC §5). Bez Google servisa — ni Google Fonts (fontovi preko `@fontsource`).
+- Nijedan test ne izlazi na mrežu: `Http::preventStrayRequests()` u svim Feature testovima.
+- Nijedan tok Faze B ne mijenja `composer.json`, `package.json`, migracije, modele, `app/Support`, `app/Contracts`, `app/Providers/VoltisServiceProvider.php`, `resources/js/types/contracts.ts`, `resources/js/fixtures/`, `resources/js/stores/`, layout ni `resources/css/app.css`. Zato ih Faza A pravi kompletne.
+- Geometrija u bazi je uvijek SRID 4326; površine u metrima se računaju u UTM 34N (`EPSG:32634`).
+- Formatiranje brojeva u UI-ju: `sr-Latn-ME` (1.280; 3,9).
+
+## Review Focus
+
+1. **SRID zabuna (3857 ↔ 4326)** pri upisu eMapa obrisa — krov 2090/144 upisan iz `real-data.json` mora imati površinu 159,93 m² ± 2 % u UTM 34N. → test u Task 4.
+2. **Tačka tačno na granici ćelije 0,025°** (npr. lat 42.425, lng 19.25) — mora pasti u ćeliju čiji je to donji rub, uvijek istu. → test u Task 5.
+3. **Parametar bez vrijednosti** (`value = null`, `needs_source = true`) ne smije da obori računicu nego da vrati `null` do UI-ja; nepostojeći ključ baca `MissingParameter`. → test u Task 5.
+4. **Horizont preko sjevera** (PVGIS daje `A = −180` i `A = 180` za istu tačku) — vrijednost za 0° mora biti 3,8 za krov 2090/144, bez skoka. → test u Task 5.
+5. **Raskorak ugovora** između JSON primjera, TS tipova i backend odgovora — svaki primjer mora proći TS tip (`satisfies`) i Pest pomoćnu provjeru strukture. → testovi u Task 9 i Task 10.
+
+---
+
+### Task 1: PostGIS, test baza i zaštita od mreže u testovima
+
+**Files:**
+- Modify: `phpunit.xml` (env za bazu)
+- Modify: `tests/Pest.php`
+- Modify: `.env`, `.env.example`
+- Create: `config/voltis.php`
+- Create: `database/migrations/2026_12_04_000000_enable_postgis.php`
+- Create: `lang/cnr/validation.php` (+ `php artisan lang:publish` za strukturu)
+- Test: `tests/Feature/Foundation/DatabaseTest.php`
+
+**Interfaces:**
+- Produces: `config('voltis.*')` ključevi: `pv_engine_url`, `nominatim_user_agent`, `emapa_base_url`, `overture_release`, `import_bbox`, `llm_enabled`, `demo_email`, `grid_cell_deg` (0.025), `timezone` (`Europe/Podgorica`).
+
+- [ ] **Step 1: Instaliraj alate i bazu za testove**
+
+```bash
+brew install postgis duckdb tippecanoe
+createdb -h 127.0.0.1 voltis_testing
+psql -h 127.0.0.1 -d voltis -c "CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS pg_trgm;"
+psql -h 127.0.0.1 -d voltis -c "SELECT PostGIS_Version();"
+```
+
+Expected: verzija PostGIS-a (npr. `3.7 USE_GEOS=1 …`). Ako `CREATE EXTENSION postgis` padne zbog Postgres-a 18, prijavi orkestratoru (`hc send`) prije bilo čega drugog — ne mijenjaj verziju Postgres-a na svoju ruku.
+
+- [ ] **Step 2: Napiši test koji pada**
+
+`tests/Feature/Foundation/DatabaseTest.php`:
+- `it('has postgis and pg_trgm')` — `DB::scalar('select PostGIS_Version()')` nije prazno; `DB::scalar("select count(*) from pg_extension where extname = 'pg_trgm'")` = 1.
+- `it('blocks stray http in tests')` — `expect(fn () => Http::get('https://example.com'))->toThrow(Illuminate\Http\Client\StrayRequestException::class)`.
+- `it('speaks Montenegrin in validation')` — `__('validation.required', ['attribute' => 'email'])` sadrži `obavezno`.
+
+- [ ] **Step 3: Pokreni — očekuje se FAIL** (`php artisan test --compact tests/Feature/Foundation/DatabaseTest.php`; sqlite nema PostGIS)
+
+- [ ] **Step 4: Podesi**
+- `phpunit.xml`: `DB_CONNECTION=pgsql`, `DB_DATABASE=voltis_testing`, `DB_HOST=127.0.0.1`, `DB_USERNAME=petar`; obriši `DB_URL`.
+- `tests/Pest.php`: `pest()->extend(TestCase::class)->use(RefreshDatabase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Feature');` Ukloni primjer `toBeOne` i `something()`.
+- Migracija `enable_postgis`: `CREATE EXTENSION IF NOT EXISTS postgis` i `pg_trgm` u `up()`; `down()` ništa ne briše.
+- `config/voltis.php` sa ključevima iz Interfaces; vrijednosti iz `.env` (`PV_ENGINE_URL=http://127.0.0.1:8001`, `NOMINATIM_USER_AGENT="Voltis/0.1 (studentski projekat)"`, `EMAPA_BASE_URL=https://emapa.me`, `OVERTURE_RELEASE=`, `IMPORT_BBOX=19.18,42.38,19.32,42.52`, `LLM_ENABLED=false`, `VOLTIS_DEMO_EMAIL=demo@voltis.test`). Iste ključeve upiši u `.env.example` (bez tajni).
+- `.env`: `SESSION_DRIVER=redis`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, `APP_LOCALE=cnr`, `APP_FALLBACK_LOCALE=en`; `APP_TIMEZONE` ostaje `UTC`.
+- `lang/cnr/validation.php`: sve poruke na crnogorskom (ijekavica), npr. `'required' => 'Polje :attribute je obavezno.'`.
+
+- [ ] **Step 5: Pokreni — očekuje se PASS**
+
+- [ ] **Step 6: Commit** — `feat(foundation): postgis, testing database, stray request guard`
+
+---
+
+### Task 2: Zavisnosti, fontovi, shadcn i dev procesi
+
+**Files:**
+- Modify: `package.json`, `package-lock.json`, `composer.json`, `composer.lock`
+- Modify: `vite.config.ts`
+- Modify: `app/Providers/AppServiceProvider.php`
+- Create: `components.json`, `resources/js/components/ui/*` (shadcn)
+- Test: `tests/Feature/Foundation/DevProcessesTest.php`
+
+**Interfaces:**
+- Produces: npm skripta `test` (`vp test run --passWithNoTests`); dev procesi `queue`, `logs`, `vite`, `scheduler`, `pv-engine` (bez `server` — Herd servira sajt); shadcn komponente u `resources/js/components/ui/`.
+
+- [ ] **Step 1: Napiši test koji pada** — `it('registers the voltis dev processes')`: `Artisan::call('dev:list')`; izlaz sadrži `scheduler` i `pv-engine`, a ne sadrži `server`.
+
+- [ ] **Step 2: Pokreni — FAIL**
+
+- [ ] **Step 3: Instaliraj i podesi**
+
+```bash
+npm install maplibre-gl pmtiles terra-draw terra-draw-maplibre-gl-adapter zustand recharts pdf-lib jszip date-fns three @react-three/fiber @react-three/drei motion @fontsource/bricolage-grotesque @fontsource/ibm-plex-sans @fontsource/ibm-plex-mono
+npm install -D @types/three jsdom @testing-library/react
+composer require league/csv
+npx shadcn@latest init        # TS, CSS: resources/css/app.css, alias @/components, @/lib/utils
+npx shadcn@latest add button input label select slider toggle-group tabs dialog sheet popover tooltip badge sonner separator skeleton progress checkbox radio-group
+```
+
+Bez `--legacy-peer-deps`. Ako neki paket traži nekompatibilan peer, prijavi orkestratoru.
+
+- `vite.config.ts`: `bunny('Instrument Sans')` zamijeni sa `fontsource('Bricolage Grotesque', { alias: 'display', weights: [500, 600, 700] })`, `fontsource('IBM Plex Sans', { alias: 'sans', weights: [400, 500, 600] })`, `fontsource('IBM Plex Mono', { alias: 'mono', weights: [400, 500] })`; dodaj `test: { environment: 'jsdom', include: ['resources/js/**/*.test.{ts,tsx}'] }`.
+- `package.json`: `"test": "vp test run --passWithNoTests"`.
+- `AppServiceProvider::boot()`: `DevCommands::except('server')`, `DevCommands::artisan('schedule:work', 'scheduler')`, `DevCommands::register('uv run --directory pv-engine uvicorn pv_engine.main:app --host 127.0.0.1 --port 8001 --reload', 'pv-engine')`.
+
+- [ ] **Step 4: Provjeri** — test PASS; `npm run types:check`, `npm run build`, `npm run test` prolaze.
+
+- [ ] **Step 5: Commit** — `feat(foundation): dependencies, fonts, shadcn, dev processes`
+
+---
+
+### Task 3: Kompletna šema baze
+
+**Files:**
+- Modify: `database/migrations/0001_01_01_000000_create_users_table.php` (bez `password`, `email_verified_at`, `password_reset_tokens`, `sessions`)
+- Create: po jedna migracija za svaku tabelu ispod (`2026_12_04_0000NN_create_<table>_table.php`, redom kao u tabeli)
+- Test: `tests/Feature/Foundation/SchemaTest.php`
+
+**Interfaces:**
+- Produces: tabele i kolone tačno ovako (geometrija preko `$table->geometry(..., subtype: ..., srid: 4326)` + `spatialIndex`):
+
+| Tabela | Kolone (tip; `?` = nullable) | Ključevi i indeksi |
+|---|---|---|
+| `users` | id, email (unique), name?, remember_token?, timestamps | |
+| `magic_link_tokens` | id, user_id (fk cascade), token_hash (char 64, unique), expires_at, used_at?, created_at | |
+| `buildings` | id (text PK, Overture GERS), geom (multipolygon), class?, height (real?), num_floors (smallint?), roof_shape?, roof_direction (real?), source?, imported_at | gist(geom) |
+| `buildings_emapa` | id (bigint PK, bez autoincrementa), parcel_no, cadastral_municipality, municipality, area_m2 (real), height_m (real?), roof_code?, geom (multipolygon), fetched_at | gist(geom) |
+| `parcels` | id (bigint PK), parcel_no, cadastral_municipality, municipality, geom (multipolygon), fetched_at | gist(geom) |
+| `addresses` | id, label, settlement, street, house_no?, lat (decimal 9,6), lng (decimal 9,6), point (point), source, fetched_at | unique(label, lat, lng); gist(point); gin(label gin_trgm_ops) |
+| `streets` | id (bigint PK), name, geom (multilinestring), source, fetched_at | gist(geom); gin(name gin_trgm_ops) |
+| `montenegro_border` | id (int PK), geom (multipolygon) | gist(geom) |
+| `grid_cells` | cell (string PK), lat (double), lng (double), optimal_specific_yield (real?), fetched_at? | |
+| `roofs` | id, user_id (fk cascade), building_id (text?, fk nullOnDelete), emapa_building_id (bigint?), geom (polygon), area_m2 (real), roof_type (`flat`\|`mono`\|`gable`), tilt_deg (real), aspect_deg (real), usable_factor (real?), kwp (real), connection_kw (real), phases (smallint), building_type (`house`\|`apartment_building`\|`other`), has_discount (bool), horizon_json (jsonb?), grid_cell (string), is_showcase (bool, default false), forecast_fetched_at?, satellite_fetched_at?, timestamps | index(grid_cell); gist(geom); partial unique(is_showcase) where is_showcase |
+| `assessments` | id (uuid PK), roof_id (fk nullOnDelete ?), lat, lng (double), tilt_deg, aspect_deg, kwp (real), kwh_year (real), kwh_month (jsonb), specific_yield (real), horizon_hash (char 40), inputs (jsonb), roof_geometry (jsonb), horizon (jsonb), in_montenegro (bool), rules_fired (jsonb), economics (jsonb), source_version, fetched_at, timestamps | |
+| `hourly_series` | roof_id (fk cascade), ts (timestamptz), ghi_f, dni_f, dhi_f, ghi_s, dni_s, dhi_s, temp_c, wind_ms, kwh_expected, kwh_measured (sve real?), updated_at | PK(roof_id, ts) |
+| `actual_production` | roof_id (fk cascade), day (date), kwh (real), source (`manual`\|`csv`\|`inverter`), created_at | PK(roof_id, day) |
+| `calibrations` | roof_id (PK, fk cascade), k (real?), window_days (int), deviation_before_pct (real?), deviation_after_pct (real?), computed_at | |
+| `parameters` | key, valid_from (date), value (decimal 14,6 ?), unit?, valid_to (date?), source_label, source_url?, source_date (date?), needs_source (bool), note (text?) | PK(key, valid_from) |
+| `document_packs` | id, assessment_id (uuid fk cascade), user_id (fk cascade), step_status (jsonb), dates (jsonb), timestamps | |
+
+Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
+
+- [ ] **Step 1: Napiši test koji pada** — `SchemaTest`: za svaku tabelu `Schema::hasColumns(<tabela>, [<kolone>])` je `true`; `DB::select("select f_table_name, f_geometry_column, type, srid from geometry_columns")` sadrži `roofs.geom POLYGON 4326`, `addresses.point POINT 4326`, `streets.geom MULTILINESTRING 4326`, `buildings.geom MULTIPOLYGON 4326`; `users` nema kolonu `password`.
+- [ ] **Step 2: Pokreni — FAIL**
+- [ ] **Step 3: Napiši migracije** (`php artisan make:migration --no-interaction`; GIN trigram indeksi preko `DB::statement`)
+- [ ] **Step 4: `php artisan migrate:fresh` i test — PASS**
+- [ ] **Step 5: Commit** — `feat(foundation): full database schema`
+
+---
+
+### Task 4: Modeli, factory klase i rad sa geometrijom
+
+**Files:**
+- Create: `app/Support/Geo.php`
+- Create: `app/Models/{MagicLinkToken,Building,BuildingEmapa,Parcel,Address,Street,MontenegroBorder,GridCell,Roof,Assessment,HourlySeries,ActualProduction,Calibration,Parameter,DocumentPack}.php`; Modify: `app/Models/User.php`
+- Create: factory za svaki model sa podacima (`database/factories/*Factory.php`); Modify: `UserFactory.php`
+- Test: `tests/Feature/Foundation/ModelsTest.php`
+
+**Interfaces:**
+- Produces `App\Support\Geo` (statičke metode, vraćaju `Illuminate\Contracts\Database\Query\Expression`):
+  - `fromGeoJson(array $geometry): Expression` → `ST_SetSRID(ST_GeomFromGeoJSON('<json>'), 4326)`
+  - `fromWebMercatorGeoJson(array $geometry): Expression` → `ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON('<json>'), 3857), 4326)`
+  - `multi(Expression $geom): Expression` → `ST_Multi(...)`
+  - `point(float $lat, float $lng): Expression` → `ST_SetSRID(ST_MakePoint(lng, lat), 4326)`
+  - `selectGeoJson(string $column = 'geom', ?string $as = null): Expression` → `ST_AsGeoJSON(col)::json as <as|col_geojson>`
+  - `areaM2(string $column = 'geom'): Expression` → `ST_Area(ST_Transform(col, 32634))`
+  JSON se ubacuje preko `DB::escape()`, nikad konkatenacijom korisničkog teksta bez escape-a.
+- Modeli: `User hasMany roofs, documentPacks, magicLinkTokens`; `Roof belongsTo user, building; hasMany hourlySeries, actualProduction, assessments; hasOne calibration`; `Assessment` koristi `HasUuids`, `belongsTo roof`; `HourlySeries` i `ActualProduction` sa kompozitnim ključem (`$incrementing = false`, upsert preko query buildera); `Parameter` bez auto ID-a. Cast-ovi: jsonb → `array`, bool → `boolean`, vremena → `immutable_datetime`. Geometrijske kolone nijesu u `$fillable`; upisuju se preko `Geo`.
+- `RoofFactory` ima stanje `showcase()` sa obrisom iz `docs/design/data/real-data.json` (`roof.outline_lonlat`), `aspect_deg = 54`, `tilt_deg = 30`, `roof_type = gable`, `kwp = 3.9`, `grid_cell = '42.4375_19.2875'`, `is_showcase = true`.
+
+- [ ] **Step 1: Napiši testove koji padaju** (`ModelsTest`):
+  - `it('stores the showcase roof with its real area')` — `Roof::factory()->showcase()->create()`; `Roof::query()->select(Geo::areaM2())->value('st_area')` je 159,93 ± 2 %.
+  - `it('converts an eMapa web-mercator polygon to 4326')` — upis `docs/design/data/raw/emapa_objekti_at.json` geometrije preko `Geo::fromWebMercatorGeoJson` u `buildings_emapa`; centroid je 42,43226 / 19,27724 ± 0,00005.
+  - `it('deletes roofs and series with the user')` — brisanje korisnika briše njegove `roofs`, `hourly_series`, `actual_production`.
+  - `it('gives assessments uuid keys')`.
+- [ ] **Step 2: Pokreni — FAIL**
+- [ ] **Step 3: Implementiraj modele, factory klase i `Geo`**
+- [ ] **Step 4: Pokreni — PASS**
+- [ ] **Step 5: Commit** — `feat(foundation): models, factories, geometry helpers`
+
+---
+
+### Task 5: Pomoćne klase (ćelija, azimut, horizont, parametri, izvori)
+
+**Files:**
+- Create: `app/Support/{GridCell,Aspect,Horizon,Parameters,ParameterValue,Sources,Sourced}.php`
+- Create: `app/Exceptions/{MissingParameter,SourceUnavailable,NotImplemented}.php`
+- Test: `tests/Unit/Support/{GridCellTest,AspectTest,HorizonTest}.php`, `tests/Feature/Support/{ParametersTest,SourcesTest}.php`
+
+**Interfaces (Produces):**
+- `GridCell::forPoint(float $lat, float $lng): string` — centar ćelije 0,025° (`config('voltis.grid_cell_deg')`), format `%.4f_%.4f`; tačka na donjem rubu pripada toj ćeliji. `GridCell::center(string $cell): array{lat: float, lng: float}`.
+- `Aspect::toCompass(float $aspect): float` (0–360); `Aspect::fromCompass(float $compass): float` (−180 < x ≤ 180); `Aspect::label(float $aspect): string` — jedno od `jug, jugozapad, zapad, sjeverozapad, sjever, sjeveroistok, istok, jugoistok` (sektori po 45° oko 0, 45, 90…).
+- `Horizon::fromPvgisProfile(array $profile): array` (36 float-ova, 1 decimala, linearna interpolacija preko kompasa, periodično na 360°); `Horizon::combine(array $terrain, ?array $buildings): array` (maksimum po pravcu); `Horizon::hash(array $horizon): string` (sha1 od JSON-a niza sa 1 decimalom).
+- `Parameters` (singleton): `get(string $key, ?CarbonInterface $at = null): ParameterValue` (baca `MissingParameter` kad nema reda važećeg na datum); `value(string $key): ?float`; `all(): Collection` (ParameterValue). Keš 10 min, ključ `voltis.parameters`.
+- `ParameterValue` (readonly): `key`, `value: ?float`, `unit: ?string`, `sourceLabel: string`, `sourceUrl: ?string`, `sourceDate: ?string`, `needsSource: bool`, `validFrom: string`, `validTo: ?string`; `toSourceInfo(): array{label: string, url: ?string, date: ?string, needs_source: bool}`.
+- `Sources::info(string $src): array{label, url, date, needs_source}` za `pvgis`, `open-meteo-forecast`, `open-meteo-satellite`, `overture`, `emapa`, `nominatim`, `osm`, `voltis`, `user`, `rules`, i `param:<key>` (preko `Parameters`); `Sources::collect(array $srcKeys): array<string, array>`.
+- `Sourced::of(mixed $value, string $src, ?string $unit = null): array{value: mixed, unit?: string, src: string}`.
+- `SourceUnavailable(string $source, string $reason)`, `MissingParameter(string $key)`, `NotImplemented(string $what)`.
+
+- [ ] **Step 1: Napiši testove koji padaju** (tačne vrijednosti):
+  - GridCell: `forPoint(42.4411, 19.2636) === '42.4375_19.2625'`; `forPoint(42.43226, 19.27724) === '42.4375_19.2875'`; `forPoint(42.425, 19.25) === '42.4375_19.2625'`; `center('42.4375_19.2875') === ['lat' => 42.4375, 'lng' => 19.2875]`.
+  - Aspect: `toCompass(0) = 180`, `toCompass(-90) = 90`, `toCompass(90) = 270`, `toCompass(180) = 0`, `toCompass(-180) = 0`; `fromCompass(234.4) ≈ 54.4`; `fromCompass(0) = 180`; `label(54) = 'jugozapad'`, `label(-2) = 'jug'`, `label(-90) = 'istok'`, `label(180) = 'sjever'`.
+  - Horizon: `fromPvgisProfile` nad `docs/design/data/raw/pvgis_horizon.json` daje tačno `horizon.terrain_36_from_north_cw` iz `docs/design/data/real-data.json` (prvi element 3,8; deveti 5,3); `combine([1,2,…], [3,0,…])` uzima maksimum; `hash` dva ista niza je isti.
+  - Parameters: seed `price_per_kwp` = 1000 (`needs_source` true) → `get('price_per_kwp')->value === 1000.0` i `needsSource === true`; seed `energy_price_vt` = null → `value('energy_price_vt') === null`; `get('nepostoji')` baca `MissingParameter`; red sa `valid_to` u prošlosti se ne vraća.
+  - Sources: `info('param:price_per_kwp')['needs_source'] === true`; `collect(['pvgis','param:price_per_kwp'])` ima oba ključa.
+- [ ] **Step 2: Pokreni — FAIL**
+- [ ] **Step 3: Implementiraj klase sa potpisima iz Interfaces**
+- [ ] **Step 4: Pokreni — PASS**
+- [ ] **Step 5: Commit** — `feat(foundation): grid cell, aspect, horizon, parameters, sources`
+
+---
+
+### Task 6: Seed-ovi — parametri, granica CG, demo krovovi
+
+**Files:**
+- Create: `database/seeders/{ParametersSeeder,MontenegroBorderSeeder,DemoRoofsSeeder}.php`; Modify: `DatabaseSeeder.php`
+- Create: `database/seeders/data/montenegro-border.geojson`, `database/seeders/data/demo_roofs.geojson`
+- Test: `tests/Feature/Foundation/SeedersTest.php`
+
+**Interfaces:**
+- Produces: parametri (ključ, vrijednost, jedinica, izvor, `needs_source`):
+
+| key | value | unit | izvor | needs_source |
+|---|---|---|---|---|
+| system_loss | 0.14 | fraction | PVGIS / SPEC §6.3 | false |
+| albedo | 0.2 | fraction | Open-Meteo Satellite (pretpostavka GTI) / SPEC §5.1 | false |
+| faiman_u0 | 25.0 | W/m²K | pvlib `temperature.faiman` | false |
+| faiman_u1 | 6.84 | W·s/m³K | pvlib `temperature.faiman` | false |
+| gamma_pdc | -0.0035 | 1/°C | pvlib tipično −0,002 do −0,005; tim potvrđuje iz deklaracije panela | true |
+| usable_factor | null | fraction | — | true |
+| panel_wp_per_m2 | null | Wp/m² | — | true |
+| assumed_building_height | null | m | — | true |
+| floor_height | 3.0 | m | SPEC §6.2 | false |
+| default_tilt_sloped | 30 | ° | SPEC §6.1 | false |
+| neighbor_radius | 150 | m | SPEC §6.2 | false |
+| price_per_kwp | 1000 | EUR/kWp | Solari 5000+ (70 mil. € / 70 MW) | true |
+| energy_price_vt, energy_price_nt | null | EUR/kWh | EPCG cjenovnik | true |
+| network_fee_vt, network_fee_nt | null | EUR/kWh | REGAGEN | true |
+| network_losses_fee | null | EUR/kWh | REGAGEN | true |
+| oie_fee | null | EUR/kWh | REGAGEN | true |
+| discount_rate_a | 0.38 | fraction | EPCG popust (potvrditi) | true |
+| discount_rate_b | 0.215 | fraction | EPCG popust (potvrditi) | true |
+| nt_share_sunday | 0.142857 | fraction | SPEC §8 (1/7) | false |
+| net_billing_discount | 0.05 | fraction | Zakon o OIE čl. 69 | false |
+| simplified_max_kw | 16 | kW | Zakon o OIE čl. 62 | false |
+| prosumer_max_kw | 50 | kW | Zakon o OIE čl. 69 | false |
+| emission_factor_ifi | 0.83 | kg/kWh | IFI harmonizovani | true |
+| emission_factor_grid_low | 0.26 | kg/kWh | prosjek mreže | true |
+| emission_factor_grid_high | 0.36 | kg/kWh | prosjek mreže | true |
+| calibration_min_days | 14 | days | SPEC §6.5 | false |
+| calibration_max_days | 30 | days | SPEC §6.5 | false |
+| calibration_k_min | 0.6 | – | SPEC §6.5 | false |
+| calibration_k_max | 1.1 | – | SPEC §6.5 | false |
+| cedis_decision_days | 30 | days | Zakon o OIE čl. 66; 153-DEV | false |
+
+  `valid_from = 2026-01-01`; URL-ovi zakona i CEDIS procedure iz SPEC §21; za stavke „SPEC §x" `source_url = docs/SPEC.md`.
+- Demo korisnik (`config('voltis.demo_email')`) i 8 krovova: 7 iz dizajn speca §9 (OSM way ID-evi) + krov 2090/144 kao `is_showcase` (iz `real-data.json`). Za svaki krov u `demo_roofs.geojson` stoje `properties`: `label`, `roof_type`, `tilt_deg`, `aspect_deg`, `kwp`, `connection_kw` (11), `phases` (3), `building_type`. `kwp` je demo unos: 10 za ravne javne zgrade, 5 za kuće, 3,9 za showcase.
+
+- [ ] **Step 1: Pribavi podatke (jednom, sa mreže, van testova)**
+  - Granica: `https://nominatim.openstreetmap.org/lookup?osm_ids=R53296&format=geojson&polygon_geojson=1` (User-Agent iz `NOMINATIM_USER_AGENT`) → `database/seeders/data/montenegro-border.geojson`.
+  - 7 obrisa: Overpass `way(id:51497832,28538070,491572867,564418097,1543279396,232476358,585652844); out geom;` → GeoJSON poligoni.
+  - Za 6 kosih/ravnih OSM krovova izračunaj `aspect_deg` jednom (najduža stranica obrisa = sljeme; voda bliža jugu; ravni krov = 0) i upiši u `properties` uz `"aspect_source": "precomputed"`. Showcase: `aspect_deg = 54` iz `real-data.json`.
+- [ ] **Step 2: Napiši test koji pada** (`SeedersTest`, `$this->seed()`):
+  - broj redova u `parameters` = broj ključeva iz tabele; `Parameters::value('system_loss') === 0.14`;
+  - tačno 8 krovova demo korisnika i tačno jedan `is_showcase`, sa `area_m2` 159,93 ± 2 %;
+  - svih 8 krovova je unutar `montenegro_border` (`ST_Contains`); tačke Dubrovnik (42.6507, 18.0944), Skadar (42.0683, 19.5126) i Trebinje (42.7114, 18.3442) nijesu;
+  - `grid_cell` svakog krova = `GridCell::forPoint` njegovog centroida.
+- [ ] **Step 3: Pokreni — FAIL**
+- [ ] **Step 4: Implementiraj seed-ove** (seed ne ide na mrežu; čita samo fajlove)
+- [ ] **Step 5: Pokreni — PASS**; `php artisan migrate:fresh --seed` na lokalnoj bazi bez greške
+- [ ] **Step 6: Commit** — `feat(foundation): parameters, Montenegro border and demo roofs seeders`
+
+---
+
+### Task 7: Ugovori servisa, DTO-ovi i prazne implementacije
+
+**Files:**
+- Create: `app/Contracts/*.php` (interfejsi), `app/Contracts/Data/*.php` (readonly DTO)
+- Create: prazne implementacije u `app/Services/<Modul>/*.php` (tijela bacaju `NotImplemented`)
+- Create: `app/Providers/VoltisServiceProvider.php` (+ registracija u `bootstrap/providers.php`)
+- Test: `tests/Feature/Foundation/ContainerTest.php`
+
+**Interfaces (Produces) — potpisi koje tokovi implementiraju, ne mijenjaju:**
+
+| Interfejs (`App\Contracts`) | Metode | Implementacija (vlasnik toka) |
+|---|---|---|
+| `PvgisClient` | `pvcalc(PvcalcRequest $r): PvcalcResult`; `horizon(float $lat, float $lng): array` (36); `optimalAngles(float $lat, float $lng): OptimalAngles`; `tmy(float $lat, float $lng): array` (list<WeatherHour>) | `Services/Sources/Pvgis/HttpPvgisClient` (pvgis-assess) |
+| `OpenMeteoClient` | `forecast(array $cells): array` (cell ⇒ list<WeatherHour>, `past_days=1`, `forecast_days=2`); `satellite(string $cell, CarbonImmutable $from, CarbonImmutable $to): array` (list<RadiationHour>) | `Services/Sources/OpenMeteo/HttpOpenMeteoClient` (series) |
+| `NominatimClient` | `search(string $query): array` (list<GeocodeCandidate>) | `Services/Sources/Nominatim/HttpNominatimClient` (geocode-sources) |
+| `EmapaClient` | `buildingAt(float $lat, float $lng): ?EmapaBuilding`; `parcelAt(float $lat, float $lng): ?EmapaParcel` — `null` pri svakom ne-200 | `Services/Sources/Emapa/HttpEmapaClient` (emapa) |
+| `PvEngineClient` | `simulate(SimulateRequest $r): array` (roofId ⇒ list<{ts, kwh}>); `validate(ValidateRequest $r): ValidateResult` | `Services/Sources/PvEngine/HttpPvEngineClient` (series) |
+| `RoofGeometry` | `analyze(array $polygon, string $roofType, ?float $roofDirectionDeg): RoofAnalysis` | `Services/Roof/PostgisRoofGeometry` (roof-geometry) |
+| `HorizonBuilder` | `build(float $lat, float $lng, float $roofHeightM, ?string $excludeBuildingKey): HorizonResult` | `Services/Roof/CombinedHorizonBuilder` (roof-geometry) |
+| `ExpertSystem` | `evaluate(RuleInput $in): Recommendation` | `Services/Rules/ForwardChainingExpertSystem` (rules) |
+| `SavingsCalculator` | `calculate(EconomicsInput $in): Economics` | `Services/Economics/NetMeteringSavingsCalculator` (economics) |
+| `Co2Calculator` | `calculate(float $kwhYear): Co2Result` | `Services/Economics/EmissionFactorCo2Calculator` (economics) |
+| `ConsumptionConverter` | `toAnnualKwh(Consumption $c): ?float` (`null` dok tarife nemaju vrijednost) | `Services/Economics/TariffConsumptionConverter` (economics) |
+| `BuildingRepository` | `at(float $lat, float $lng): ?BuildingAt` (redosljed §5.3 dizajn speca) | `Services/Buildings/PostgisBuildingRepository` (buildings-import) |
+| `Geocoder` | `search(string $query): array` (list<GeocodeCandidate>; addresses → streets → Nominatim) | `Services/Geocoding/LocalFirstGeocoder` (geocode-sources) |
+| `AssessmentService` | `assess(AssessInput $in): Assessment` (model) | `Services/Assessment/PvgisAssessmentService` (pvgis-assess) |
+| `SeriesFetcher` | `run(): FetchReport` | `Services/Series/CellSeriesFetcher` (series) |
+| `Calibrator` | `calibrate(Roof $roof): ?Calibration` (model) | `Services/Monitoring/RatioCalibrator` (monitoring-api) |
+
+DTO-ovi (`App\Contracts\Data`, `final readonly class`, polja u ovom redu):
+- `PvcalcRequest(float $lat, float $lng, float $tiltDeg, float $aspectDeg, float $kwp, float $lossPct, ?array $horizon36)`; `PvcalcResult(float $kwhYear, array $kwhMonth, float $specificYield, CarbonImmutable $fetchedAt, string $sourceVersion)`; `OptimalAngles(float $tiltDeg, float $aspectDeg, float $specificYield)`
+- `WeatherHour(CarbonImmutable $ts, float $ghi, float $dni, float $dhi, float $tempC, float $windMs)`; `RadiationHour(CarbonImmutable $ts, float $ghi, float $dni, float $dhi)` — `ts` je kraj sata u UTC (Open-Meteo konvencija)
+- `GeocodeCandidate(string $label, float $lat, float $lng, string $source)` (`emapa`|`nominatim`)
+- `EmapaBuilding(int $id, string $parcelNo, string $cadastralMunicipality, string $municipality, float $areaM2, ?float $heightM, ?string $roofCode, array $geometry)`; `EmapaParcel(int $id, string $parcelNo, string $cadastralMunicipality, string $municipality, array $geometry)` — `geometry` je GeoJSON u 4326
+- `SimulateRequest(array $roofs, array $series, array $model)` — oblik kao pv-engine §6.4 + `model: {albedo, faiman_u0, faiman_u1}`; `ValidateRequest(array $roof, array $tmy, float $pvgisKwhYear, array $model)`; `ValidateResult(float $engineKwhYear, float $pvgisKwhYear, float $diffPct)`
+- `RoofAnalysis(float $areaM2, float $aspectDeg, string $aspectSource, ?float $ridgeBearingDeg, float $centroidLat, float $centroidLng, bool $inMontenegro)` — `aspectSource`: `roof_direction`|`oriented_envelope`|`flat_default`|`emapa`|`user`
+- `HorizonResult(array $terrain36, ?array $buildings36, array $combined36, string $hash)`
+- `RuleInput(float $annualConsumptionKwh, float $specificYield, ?float $maxRoofKwp, float $connectionKw, int $phases, float $aspectDeg, string $buildingType, bool $inMontenegro, bool $hasDiscount)`; `RuleResult(string $id, ?bool $fired, string $title, string $explanation, string $basis)`; `Recommendation(?float $kwp, string $regime, bool $packEligible, array $rules, array $warnings)` — `regime`: `net_metering`|`net_billing`|`out_of_scope`
+- `Consumption(string $kind, ?float $value, ?array $values)` — `kind`: `kwh_year`|`bill_monthly_eur`|`kwh_monthly`
+- `EconomicsInput(float $kwp, float $kwhYear, array $kwhMonth, float $annualConsumptionKwh, bool $hasDiscount, ?float $pricePerKwpOverride)`; `Economics(?float $investment, ?float $savingsYear, ?float $paybackYears, array $breakdown, array $sourceKeys)`; `Co2Result(?float $ifi, ?float $gridLow, ?float $gridHigh)`
+- `BuildingAt(string $source, array $geometry, ?float $areaM2, ?float $heightM, ?int $numFloors, ?string $roofShape, ?string $roofCode, ?float $roofDirectionDeg, ?array $parcel, ?string $buildingId, ?int $emapaId)` — `source`: `emapa`|`overture`
+- `AssessInput(?string $buildingId, ?array $polygon, string $roofType, ?float $tiltDeg, ?float $aspectDeg, Consumption $consumption, float $connectionKw, int $phases, bool $hasDiscount, string $buildingType, array $overrides)`
+- `FetchReport(int $cells, int $roofs, int $hoursWritten, array $failedCells, CarbonImmutable $finishedAt)`
+
+- [ ] **Step 1: Napiši test koji pada** — `ContainerTest`: za svaki interfejs iz tabele `app(<Interfejs>::class)` je instanca navedene klase; poziv bilo koje metode prazne implementacije baca `NotImplemented`.
+- [ ] **Step 2: Pokreni — FAIL**
+- [ ] **Step 3: Napiši interfejse, DTO-ove, prazne klase i `VoltisServiceProvider`** (vezivanje `bind`; `Parameters` kao `singleton`). U istom provideru definiši rate limitere: `assess` 10/min po IP-u, `geocode` 30/min po IP-u, `buildings` 60/min po IP-u, `magic-link` 5/min po emailu + IP-u, `showcase` 60/min po IP-u.
+- [ ] **Step 4: Pokreni — PASS**
+- [ ] **Step 5: Commit** — `feat(foundation): service contracts, DTOs and placeholder implementations`
+
+---
+
+### Task 8: Poslovi i raspored
+
+**Files:**
+- Create: `app/Jobs/{FetchHourlySeries,RecalibrateRoofs,RefreshAssessments}.php`
+- Modify: `routes/console.php`
+- Test: `tests/Feature/Foundation/ScheduleTest.php`
+
+**Interfaces:**
+- Produces: `FetchHourlySeries::handle(SeriesFetcher $fetcher): void`, `RecalibrateRoofs::handle(Calibrator $calibrator): void`, `RefreshAssessments::handle(AssessmentService $service): void` — tijela samo pozivaju servis (tokovi popunjavaju servise, ne poslove). Svi `ShouldQueue`, `$tries = 1`, `withoutOverlapping`.
+
+- [ ] **Step 1: Napiši test koji pada** — iz `Schedule` događaja: `FetchHourlySeries` sa izrazom `25 * * * *`, `RecalibrateRoofs` sa `0 3 * * *`, `RefreshAssessments` sedmično (`0 4 * * 1`); vremenska zona `Europe/Podgorica`.
+- [ ] **Step 2: Pokreni — FAIL**
+- [ ] **Step 3: Implementiraj**
+- [ ] **Step 4: Pokreni — PASS**
+- [ ] **Step 5: Commit** — `feat(foundation): jobs and schedule`
+
+---
+
+### Task 9: Rute, prazni kontroleri, JSON primjeri i ugovorni testovi
+
+**Files:**
+- Modify: `bootstrap/app.php` (`then:` registruje `routes/api.php` sa `web` middleware-om i prefiksom `api`)
+- Create: `routes/api.php` (učitava `routes/api/*.php`), `routes/api/{geocode,buildings,assess,roofs,monitoring,packs,showcase}.php`
+- Modify: `routes/web.php` (učitava `routes/web/*.php`); Create: `routes/web/{pages,auth}.php`
+- Create: kontroleri iz tabele (svaki vraća `501` sa `{"message": "Nije implementirano"}`)
+- Create: `resources/js/fixtures/*.json` (primjeri iz tabele, napravljeni iz `docs/design/data/real-data.json`)
+- Create: `tests/Fixtures/sources/*` (kopije iz `docs/design/data/raw/` + `nominatim_search.json`)
+- Create: `tests/Support/Contract.php` (helper), `tests/Feature/Contract/*Test.php`
+
+**Interfaces (Produces):**
+
+| Metod i putanja | Ime rute | Kontroler (`App\Http\Controllers\…`) | Middleware | Primjer (`resources/js/fixtures/`) | Tok |
+|---|---|---|---|---|---|
+| GET /api/geocode | api.geocode | `Api\Geocode\GeocodeController` | throttle:geocode | `geocode.json` | geocode-sources |
+| GET /api/parameters | api.parameters | `Api\Sources\ParametersController` | – | `parameters.json` | geocode-sources |
+| GET /api/buildings/at | api.buildings.at | `Api\Buildings\BuildingAtController` | throttle:buildings | `buildings-at.emapa.json`, `buildings-at.overture.json` | buildings-import |
+| POST /api/assess | api.assess | `Api\Assessment\AssessController` | throttle:assess | `assess.request.json`, `assess.json` | pvgis-assess |
+| GET /api/assessments/{assessment}/pack | api.assessments.pack | `Api\Assessment\AssessmentPackController` | – | `pack.json` | pvgis-assess |
+| POST /api/roofs | api.roofs.store | `Api\Roofs\RoofController@store` | auth | `roof.json` | auth-roofs |
+| GET /api/roofs/{roof} | api.roofs.show | `Api\Roofs\RoofController@show` | auth | `roof.json` | auth-roofs |
+| DELETE /api/roofs/{roof} | api.roofs.destroy | `Api\Roofs\RoofController@destroy` | auth | – (204) | auth-roofs |
+| GET /api/roofs | api.roofs.index | `Api\Roofs\RoofController@index` | auth | `roofs.json` | auth-roofs |
+| DELETE /api/account | api.account.destroy | `Api\Account\AccountController` | auth | – (204) | auth-roofs |
+| GET /api/roofs/{roof}/forecast | api.roofs.forecast | `Api\Monitoring\ForecastController` | auth | `forecast.json` | monitoring-api |
+| GET /api/roofs/{roof}/daily | api.roofs.daily | `Api\Monitoring\DailyController` | auth | `daily.json` | monitoring-api |
+| POST /api/roofs/{roof}/production | api.roofs.production | `Api\Monitoring\ProductionController` | auth | `production-preview.json` | monitoring-api |
+| GET /api/packs | api.packs.index | `Api\Packs\DocumentPackController@index` | auth | `packs.json` | cedis-pack |
+| POST /api/packs | api.packs.store | `Api\Packs\DocumentPackController@store` | auth | `pack-record.json` | cedis-pack |
+| PATCH /api/packs/{pack} | api.packs.update | `Api\Packs\DocumentPackController@update` | auth | `pack-record.json` | cedis-pack |
+| GET /api/public/showcase | api.public.showcase | `Api\Landing\ShowcaseController` | throttle:showcase | `showcase.json` | landing |
+| POST /auth/magic-link | auth.magic-link | `Auth\MagicLinkController@store` | throttle:magic-link, guest | `magic-link.json` | auth-roofs |
+| GET /auth/consume/{token} | auth.consume | `Auth\MagicLinkController@consume` | guest | redirect `/moj-krov` | auth-roofs |
+| POST /auth/logout | auth.logout | `Auth\LogoutController` | auth | redirect `/` | auth-roofs |
+
+Inertia stranice (`routes/web/pages.php`; komponenta stranice pripada toku):
+
+| URL | Ime | Komponenta (`resources/js/pages/…`) | Tok |
+|---|---|---|---|
+| / | home | `landing/index` | landing |
+| /mapa | map | `map/index` | map |
+| /procjena | assess.details | `assess/details` | assess-ui |
+| /procjena/{assessment} | assess.result | `assess/result` | assess-ui |
+| /prijava | login | `auth/login` | auth-roofs |
+| /moj-krov | roofs.index | `monitoring/index` | monitoring-ui |
+| /moj-krov/{roof} | roofs.show | `monitoring/show` | monitoring-ui |
+| /moj-krov/{roof}/unos | roofs.production | `monitoring/production` | monitoring-ui |
+| /dokumentacija/{assessment} | pack | `pack/index` | cedis-pack |
+| /izvori | sources | `sources/index` | geocode-sources |
+
+Stranice dobijaju samo parametre rute kao props; podatke uzimaju preko API klijenta (Task 10). `/moj-krov*` traže prijavu (redirect na `/prijava`).
+
+Ugovorni helper: `expectMatchesContract(TestResponse $response, string $fixture): void` — rekurzivno poredi ključeve i tipove (`int`/`float` su isti tip „broj"; `null` u primjeru dozvoljava bilo koji tip ili `null`; nizovi se porede po prvom elementu).
+
+- [ ] **Step 1: Snimi izvore za testove** — kopiraj `docs/design/data/raw/{pvgis_roof,pvgis_horizon,om_forecast,om_satellite,emapa_objekti_at}.json` u `tests/Fixtures/sources/`; jedan poziv Nominatim-a (`/search?q=Aerodromska+22+Podgorica&format=jsonv2&countrycodes=me&limit=5`, User-Agent iz config-a) → `tests/Fixtures/sources/nominatim_search.json`. Za `emapa_parcele_at.json` zamoli Petra (`hc send`) da u konzoli emapa.me pokrene `copy(JSON.stringify(await (await fetch('/api/parcele/at?layer=parcele&lng=19.27727&lat=42.43223')).json()))` i zalijepi rezultat; dok ne stigne, fajl ne pravi.
+- [ ] **Step 2: Napravi JSON primjere** iz `real-data.json` (krov 2090/144, 3,9 kWp, 4.994 kWh, `monitoring.daily`, `hourly_today_tomorrow`, nepotvrđene vrijednosti kao `null` + `needs_source`). `assess.json` je tačno primjer iz dizajn speca §6.2.
+- [ ] **Step 3: Napiši testove koji padaju** — po jedan za svaki API red tabele u `tests/Feature/Contract/`, svaki sa `->skip('tok: <tok>')` osim jednog kontrolnog `it('rejects unauthenticated roof access')` (`GET /api/roofs/1` bez prijave → 401) i `it('serves every Inertia page')` (svaki javni URL iz tabele stranica → 200 sa ispravnom komponentom; zaštićeni → redirect na `/prijava`).
+- [ ] **Step 4: Pokreni — kontrolni testovi FAIL**
+- [ ] **Step 5: Implementiraj rute, kontrolere (501), stranice-ljušture**
+- [ ] **Step 6: Pokreni — kontrolni PASS, ostali SKIPPED**; `php artisan route:list --path=api` pokazuje sve redove tabele
+- [ ] **Step 7: Commit** — `feat(foundation): routes, controller placeholders, contract fixtures and tests`
+
+---
+
+### Task 10: Izgled aplikacije, tipovi, API klijent i store-ovi
+
+**Files:**
+- Modify: `resources/css/app.css` (tokeni iz `docs/design/tokens.json` u `@theme`; shadcn varijable mapirane na semantičke tokene)
+- Modify: `resources/js/app.tsx` (layout po stranici)
+- Create: `resources/js/layouts/{app-layout,landing-layout}.tsx`, `resources/js/components/{app-header,app-footer,source-badge,chat-panel}.tsx`
+- Create: `resources/js/lib/{api,format}.ts`
+- Create: `resources/js/types/contracts.ts`, `resources/js/stores/{map,assessment,chat}.ts`
+- Create: `resources/js/pages/**` (ljušture iz tabele stranica u Task 9)
+- Test: `resources/js/components/source-badge.test.tsx`, `resources/js/lib/{api,format}.test.ts`, `resources/js/fixtures/fixtures.test.ts`
+
+**Interfaces (Produces):**
+- `types/contracts.ts`: `Sourced<T> = { value: T; unit?: string; src: string }`, `SourceInfo = { label: string; url: string | null; date: string | null; needs_source: boolean }`, i tip za svaki primjer iz Task 9 (`AssessRequest`, `AssessResponse`, `BuildingAtResponse`, `GeocodeResponse`, `ParametersResponse`, `RoofResponse`, `RoofsResponse`, `ForecastResponse`, `DailyResponse`, `ProductionPreviewResponse`, `PackResponse`, `PackRecord`, `ShowcaseResponse`, `MagicLinkResponse`).
+- `lib/api.ts`: `apiGet<T>(path: string, params?: Record<string, string | number>): Promise<T>`, `apiPost<T>(path: string, body: unknown): Promise<T>`, `apiPatch<T>`, `apiDelete(path): Promise<void>`; šalje `X-XSRF-TOKEN` iz kolačića `XSRF-TOKEN` i `Accept: application/json`; ne-2xx baca `ApiError { status: number; message: string }`; kad je `import.meta.env.VITE_USE_FIXTURES === 'true'`, za poznate putanje vraća primjer iz `fixtures/`.
+- `lib/format.ts`: `formatNumber(value: number, decimals = 0): string` (`sr-Latn-ME`), `formatKwh`, `formatEur`, `formatDate(iso: string): string` (`d. M. yyyy.`, `Europe/Podgorica`).
+- `components/source-badge.tsx`: `<SourceBadge src: string; sources: Record<string, SourceInfo> />` — ikonica sa popoverom (naziv, link, datum); `needs_source` → oznaka „nepotvrđeno" (izgled iz `docs/design/export/ds-komponente.png`).
+- `components/chat-panel.tsx`: `<ChatPanel variant: 'hero' | 'sidebar' />` — prazna ljuštura (tok `chat` je popunjava).
+- Store-ovi (zustand):
+  - `useMapStore`: `selection: { kind: 'building'; building: BuildingAtResponse } | { kind: 'drawn'; polygon: GeoJSON.Polygon } | null`, `aspectDeg: number | null`, `mode: 'browse' | 'draw'`, akcije `select`, `clear`, `setAspect`, `startDrawing`, `finishDrawing(polygon)`, `flyTo(lng, lat, zoom?)` (registruje je mapa preko `registerFlyTo(fn)`), `highlight(id)`.
+  - `useAssessmentStore`: `draft: Partial<AssessRequest>`, `result: AssessResponse | null`, `setDraft`, `setResult`, `reset`.
+  - `useChatStore` (persist u `sessionStorage`, ključ `voltis-chat`): `messages: ChatMessage[]`, `step: string`, `open: boolean`, `context: Record<string, unknown>`, akcije `push`, `setStep`, `setOpen`, `reset`.
+- Layout: zaglavlje i podnožje po `docs/design/export/` (podnožje sa svim atribucijama iz SPEC §18 + eMapa); logo iz `docs/design/logo/`.
+
+- [ ] **Step 1: Napiši testove koji padaju** (vitest):
+  - `formatNumber(1280.4) === '1.280'`, `formatNumber(3.9, 1) === '3,9'`, `formatNumber(4994) === '4.994'`;
+  - `SourceBadge` sa `needs_source: true` prikazuje tekst „nepotvrđeno"; sa `false` ne prikazuje;
+  - `apiPost` šalje `X-XSRF-TOKEN` iz `document.cookie` i baca `ApiError` sa statusom 501 za odgovor 501;
+  - `fixtures.test.ts`: svaki primjer je uvezen sa `satisfies <Tip>` (greška tipa = pad `npm run types:check`).
+- [ ] **Step 2: Pokreni — FAIL** (`npm run test`)
+- [ ] **Step 3: Implementiraj** (tokeni tačno iz `tokens.json`; imena CSS varijabli = imena tokena)
+- [ ] **Step 4: Provjeri** — `npm run test`, `npm run types:check`, `npm run build` prolaze; stranica `/` na https://voltis.test se otvara sa zaglavljem i podnožjem u fontovima iz dizajna
+- [ ] **Step 5: Commit** — `feat(foundation): app shell, design tokens, api client, stores`
+
+---
+
+### Task 11: Kostur pv-engine-a
+
+**Files:**
+- Create: `pv-engine/pyproject.toml`, `pv-engine/uv.lock`, `pv-engine/pv_engine/{__init__,main,schemas}.py`
+- Create: `pv-engine/tests/{test_api.py,fixtures/simulate_request.json}`
+
+**Interfaces (Produces):**
+- `GET /health` → `{"status": "ok"}`.
+- `POST /simulate`, `POST /validate` → 501 dok tok `pv-engine` ne implementira.
+- Pydantic (`schemas.py`): `ModelParams(albedo: float 0..1, faiman_u0: float > 0, faiman_u1: float >= 0)`; `RoofIn(id: str, cell: str, lat: float, lon: float, tilt: float 0..90, aspect: float −180..180, kwp: float > 0, gamma_pdc: float, loss: float 0..1, horizon: list[float] tačno 36)`; `WeatherHourIn(ts: datetime UTC, ghi, dni, dhi: float >= 0, temp: float, wind: float >= 0)`; `SimulateRequest(model: ModelParams, roofs: list[RoofIn], series: dict[str, list[WeatherHourIn]])`; `HourKwh(ts: datetime, kwh: float)`; `RoofResult(roof_id: str, hours: list[HourKwh])`; `SimulateResponse(results: list[RoofResult])`; `ValidateRequest(model: ModelParams, roof: RoofIn, tmy: list[WeatherHourIn], pvgis_kwh_year: float)`; `ValidateResponse(engine_kwh_year, pvgis_kwh_year, diff_pct: float)`.
+- `simulate_request.json`: krov 2090/144 (`aspect` 54, `tilt` 30, `kwp` 3.9, horizont iz `real-data.json`) + 48 sati iz `tests/Fixtures/sources/om_forecast.json`.
+
+- [ ] **Step 1: Napiši testove koji padaju** — `test_health`; `test_rejects_horizon_with_35_values` (422); `test_accepts_simulate_fixture_shape` (`SimulateRequest.model_validate_json` nad fixture-om ne baca).
+- [ ] **Step 2: Pokreni — FAIL** (`cd pv-engine && uv run pytest`)
+- [ ] **Step 3: Implementiraj** (`uv init --app`, zavisnosti `fastapi uvicorn pydantic pvlib pandas numpy`, dev `pytest httpx`)
+- [ ] **Step 4: Pokreni — PASS**; `php artisan dev` podigne `pv-engine` i `curl http://127.0.0.1:8001/health` vrati `{"status":"ok"}`
+- [ ] **Step 5: Commit** — `feat(pv-engine): service skeleton and request schemas`
+
+---
+
+### Task 12: Završna provjera Faze A
+
+**Files:** – (samo provjera)
+
+- [ ] **Step 1:** `php artisan migrate:fresh --seed` bez greške.
+- [ ] **Step 2:** `php artisan test --compact` — sve PASS ili SKIPPED (skip samo sa razlogom `tok: …`).
+- [ ] **Step 3:** `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse` — bez grešaka.
+- [ ] **Step 4:** `npm run types:check`, `npm run test`, `npm run build` — prolaze.
+- [ ] **Step 5:** `cd pv-engine && uv run pytest` — prolazi.
+- [ ] **Step 6:** `git tag faza-a` i javi orkestratoru da talas 1 može da krene.
