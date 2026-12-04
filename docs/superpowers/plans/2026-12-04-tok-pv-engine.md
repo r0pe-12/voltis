@@ -26,6 +26,8 @@
   - `ts` je kraj sata u UTC, a položaj sunca se računa za `ts − 30 min`;
   - za PVGIS TMY ugovor (Faza A, Task 7, `WeatherHour`) propisuje `ts = time(UTC) + irradiance_time_offset h + 30 min`, pa `ts − 30 min` pada u trenutak PVGIS zračenja. pv-engine i tada samo oduzima 30 min, bez posebnog slučaja za TMY;
   - albedo 0,2 i izotropno nebo dolaze iz zahtjeva.
+- Šeme Faze A (Task 11) garantuju dvije stvari na koje se ovaj plan oslanja: `WeatherHourIn.ts` prima `datetime` sa bilo kojim pomakom i normalizuje ga u UTC, a `RoofIn.aspect` prima −180..180 **uključivo**. Task 1 to provjerava; ako ne važi, tok staje i javlja (ne dira `schemas.py`).
+- `/validate` prag (odluka tima, 4.12.2026): razlika naspram PVGIS-a do **6 %** u oba smjera važi kao „nekoliko procenata" iz SPEC §6.4. Izmjereno: krov 2090/144 +5,5 %, centar Podgorice +4,0 %. Prag se ne povećava, a model se ne mijenja da bi se razlika smanjila. Rezultat ide u izvještaj: tok šalje brojeve u završnoj poruci (Task 6), a `voltis:validate` nad živim servisima i upis u izvještaj radi orkestrator u Fazi C.
 - Odgovor `/simulate`: `ts` je isti trenutak kao ulazni `ts` (kraj sata, ne sredina), u UTC sa `Z`.
 - Tok mijenja **samo** `pv-engine/pv_engine/` (osim `schemas.py`) i `pv-engine/tests/`. Ne dira `pyproject.toml`, `uv.lock` ni `schemas.py`. Dostupne zavisnosti su `fastapi`, `uvicorn`, `pydantic`, `pvlib`, `pandas`, `numpy`, a za razvoj `pytest` i `httpx`. Za sve ostalo javi `hc send t151`.
 - Nijedan test ne izlazi na mrežu. Jedini mrežni korak je jednokratno snimanje PVGIS TMY u Task 5, van pytest-a.
@@ -34,11 +36,12 @@
 
 ## Review Focus
 
-1. **Vrijeme sa pomakom ili pogrešan trenutak sunca.** Laravel može poslati `2026-12-04T12:00:00+01:00`, a model može računati sunce za `ts` umjesto za `ts − 30 min`. Kriva je tada pomjerena za sat. Očekuje se pretvaranje u UTC i sunce za sredinu prethodnog sata. Testovi: `test_weather_frame_converts_offsets_to_utc_and_keeps_order` (Task 2), `test_matches_design_hourly_values` (Task 3), `test_offset_timestamps_come_back_in_utc` (Task 4).
+1. **Vrijeme sa pomakom ili pogrešan trenutak sunca.** Laravel može poslati `2026-12-04T12:00:00+01:00`, a model može računati sunce za `ts` umjesto za `ts − 30 min`. Kriva je tada pomjerena za sat. Šema Faze A normalizuje `ts` u UTC (provjera u Task 1), `weather_frame` pravi UTC indeks, a sunce se računa za sredinu prethodnog sata. Testovi: `test_weather_frame_converts_offsets_to_utc_and_keeps_order` (Task 2), `test_matches_design_hourly_values` (Task 3), `test_offset_timestamps_come_back_in_utc` (Task 4).
 2. **Ćelija bez serije.** Open-Meteo može pasti za jednu ćeliju, pa njen ključ ne stigne u `series`. Ostali krovovi i dalje dobijaju rezultat, a taj krov dobija `hours: []` uz status 200. Test: `test_roof_without_series_gets_empty_hours` (Task 4).
 3. **Parametri iz zahtjeva se ignorišu.** Ako model koristi pvlib podrazumijevane vrijednosti, izmjena u tabeli `parameters` nema efekta. Test: `test_uses_request_parameters` (Task 3).
 4. **Noć i sunce iza brda.** Noću je rezultat tačno 0. Kad je sunce ispod horizonta krova, ostaje samo difuzno zračenje. Rezultat nikad nije negativan. Testovi: `test_night_hour_is_zero` i `test_dni_ignored_when_sun_below_roof_horizon` (Task 3).
 5. **`pvgis_kwh_year` 0 ili negativan.** Odgovor je 422, ne 500 zbog dijeljenja nulom. Test: `test_validate_rejects_non_positive_pvgis_yield` (Task 5).
+6. **Razlika naspram PVGIS-a preko praga tima (6 %).** Uzrok je u kodu (azimut, jedinice, vremenska zona — SPEC §6.4), a ne u pragu. Ne povećava se prag i ne dodaje se gubitak koji SPEC §6.4 ne propisuje. Test: `test_validate_stays_within_team_threshold_of_pvgis` (Task 5).
 
 ---
 
@@ -72,6 +75,20 @@ Očekuje se:
 
 Zapiši verziju pvlib-a. Ako se neko ime razlikuje, stani i javi `hc send t151 "tok pv-engine: šeme se razlikuju od plana: <razlika>"`.
 
+Zatim provjeri ponašanje šema na koje se oslanjaju testovi u Task 2–4 (pomak u `ts`, `aspect` ±180):
+
+```bash
+cd pv-engine && uv run python -c "
+from datetime import datetime, timezone
+from pv_engine.schemas import RoofIn, WeatherHourIn
+h = WeatherHourIn.model_validate({'ts': '2026-12-04T12:00:00+01:00', 'ghi': 1, 'dni': 1, 'dhi': 1, 'temp': 1, 'wind': 1})
+print(h.ts == datetime(2026, 12, 4, 11, tzinfo=timezone.utc), h.ts.utcoffset())
+base = {'id': 'x', 'cell': 'c', 'lat': 42.4, 'lon': 19.3, 'tilt': 30, 'kwp': 1, 'gamma_pdc': -0.0035, 'loss': 0.14, 'horizon': [0.0] * 36}
+print([RoofIn.model_validate({**base, 'aspect': a}).aspect for a in (-180, 180)])"
+```
+
+Očekuje se `True 0:00:00` i `[-180.0, 180.0]`. Ako ne, stani i javi `hc send t151 "tok pv-engine: schemas.py ne radi po Fazi A Task 11: <izlaz>"`.
+
 - [ ] **Step 5: Ulazni podaci postoje.** Pokreni `ls tests/Fixtures/sources/{om_forecast,om_satellite,pvgis_roof}.json docs/design/data/real-data.json pv-engine/tests/fixtures/simulate_request.json pv-engine/tests/conftest.py`. Svi fajlovi moraju postojati osim `conftest.py`. Ako `conftest.py` postoji, Task 2 ga dopunjuje umjesto da ga pravi.
 
 ---
@@ -91,7 +108,7 @@ Zapiši verziju pvlib-a. Ako se neko ime razlikuje, stani i javi `hc send t151 "
   - `weather_frame(hours: Sequence[WeatherHourIn]) -> pd.DataFrame`:
     - indeks je `DatetimeIndex` u UTC, u redosljedu ulaza;
     - kolone su `ghi, dni, dhi, temp, wind` (float);
-    - `ts` sa pomakom se pretvara u UTC.
+    - indeks se pravi sa `pd.to_datetime([h.ts for h in hours], utc=True)`. Šema Faze A već normalizuje `ts` u UTC, pa je ovo osigurač, a ne posebna logika.
   - `solar_times(index: pd.DatetimeIndex) -> pd.DatetimeIndex` vraća `index − 30 min`.
   - `conftest.py`:
     - `REPO_ROOT = Path(__file__).resolve().parents[2]`;
@@ -393,7 +410,7 @@ Kako se pravi fajl:
 
 Pokreni: `cd pv-engine && uv run python tests/fixtures/build_validate_fixtures.py`. Očekuju se dva fajla, svaki sa 8760 sati u `tmy`, i `pvgis_kwh_year` 1280.4 i 1402.48. Ako PVGIS ne odgovori ili `E_y` za centar nije 1402.48, javi `hc send t151` prije daljeg rada.
 
-- [ ] **Step 2: Napiši testove koji padaju** (`tests/test_validate.py`). Granice su postavljene oko vrijednosti provjerenih 4.12. sa pvlib 0.16.1: krov ≈ 1351,2 kWh (+5,5 %), centar ≈ 1458,1 kWh (+4,0 %). Engine daje više jer model iz SPEC §6.4 nema gubitak refleksije (PVGIS `l_aoi` −2,95 %).
+- [ ] **Step 2: Napiši testove koji padaju** (`tests/test_validate.py`). Prag je odluka tima (Global Constraints): `|diff_pct| ≤ 6`. Izmjereno 4.12. sa pvlib 0.16.1: krov ≈ 1351,2 kWh (+5,5 %), centar ≈ 1458,1 kWh (+4,0 %). Engine daje više jer model iz SPEC §6.4 nema gubitak refleksije (PVGIS `l_aoi` −2,95 %); to je prihvaćeno, pa se IAM gubitak ne dodaje.
 
 ```python
 import json
@@ -402,20 +419,21 @@ from pathlib import Path
 import pytest
 
 FIXTURES = Path(__file__).parent / "fixtures"
+TEAM_THRESHOLD_PCT = 6.0  # team decision 2026-12-04: "a few percent" in SPEC 6.4 means at most 6 %
 
 
-@pytest.mark.parametrize(("fixture", "pvgis", "low", "high"), [
-    ("validate_roof_2090_144.json", 1280.4, 4.0, 7.0),
-    ("validate_podgorica_center.json", 1402.48, 2.5, 5.5),
+@pytest.mark.parametrize(("fixture", "pvgis"), [
+    ("validate_roof_2090_144.json", 1280.4),
+    ("validate_podgorica_center.json", 1402.48),
 ])
-def test_validate_stays_within_a_few_percent_of_pvgis(client, fixture, pvgis, low, high):
+def test_validate_stays_within_team_threshold_of_pvgis(client, fixture, pvgis):
     payload = json.loads((FIXTURES / fixture).read_text())
     assert len(payload["tmy"]) == 8760
     response = client.post("/validate", json=payload)
     assert response.status_code == 200
     body = response.json()
     assert body["pvgis_kwh_year"] == pvgis
-    assert low <= body["diff_pct"] <= high
+    assert abs(body["diff_pct"]) <= TEAM_THRESHOLD_PCT
     assert body["diff_pct"] == pytest.approx((body["engine_kwh_year"] - pvgis) / pvgis * 100, abs=0.01)
 
 
@@ -427,7 +445,7 @@ def test_validate_rejects_non_positive_pvgis_yield(client):
 
 - [ ] **Step 3: Pokreni testove; očekuje se FAIL.** Komanda: `cd pv-engine && uv run pytest tests/test_validate.py -v`. Pada sa `assert 501 == 200`.
 - [ ] **Step 4: Implementiraj.** Napiši `validate` u `pv_engine/validate.py`. U `main.py` dodaj `post_validate(request: ValidateRequest) -> ValidateResponse`, gdje `InvalidPvgisYield` postaje `HTTPException(422, "pvgis_kwh_year must be greater than 0")`.
-- [ ] **Step 5: Pokreni testove; očekuje se PASS.** Komanda: `cd pv-engine && uv run pytest -v`. Zapiši `engine_kwh_year` i `diff_pct` za obje tačke, jer idu u završnu poruku (Task 6).
+- [ ] **Step 5: Pokreni testove; očekuje se PASS.** Komanda: `cd pv-engine && uv run pytest -v`. Zapiši `engine_kwh_year` i `diff_pct` za obje tačke, jer idu u završnu poruku (Task 6) i odatle u izvještaj. Ako se `diff_pct` razlikuje od izmjerenog (+5,5 % / +4,0 %) za više od 0,5 procentnih poena, test i dalje može proći, ali javi `hc send t151 "tok pv-engine: validate odstupa od izmjerenog: <brojevi>"` prije commita.
 - [ ] **Step 6: Commit**
 
 ```bash
@@ -446,4 +464,4 @@ git commit -m "feat(pv-engine): POST /validate against PVGIS TMY"
 - [ ] **Step 3: Laravel provjere.** Pokreni `php artisan test --compact`; ne smije biti FAIL-ova. Zatim `vendor/bin/pint --dirty --format agent` (bez promjena, jer PHP nije mijenjan) i `vendor/bin/phpstan analyse` (bez grešaka).
 - [ ] **Step 4: Vlasništvo.** Pokreni `git diff --name-only faza-a...HEAD`. Svaki red mora počinjati sa `pv-engine/pv_engine/` ili `pv-engine/tests/`, nijedan ne smije biti `pv-engine/pv_engine/schemas.py`, a izuzetak su samo fajlovi iz Step 1.
 - [ ] **Step 5: Commit** (samo ako je Step 1 nešto promijenio): `git commit -am "test(pv-engine): enable contract tests"`.
-- [ ] **Step 6: Javi orkestratoru.** Pošalji `hc send t151 "tok pv-engine: gotovo, stream/pv-engine, /simulate i /validate rade; validate krov 2090/144 <engine> kWh/kWp (<diff> %), centar <engine> kWh/kWp (<diff> %) naspram PVGIS-a"`, sa brojevima iz Task 5, Step 5.
+- [ ] **Step 6: Javi orkestratoru.** Pošalji `hc send t151 "tok pv-engine: gotovo, stream/pv-engine, /simulate i /validate rade; validate krov 2090/144 <engine> kWh/kWp (<diff> %), centar <engine> kWh/kWp (<diff> %) naspram PVGIS-a, prag tima 6 %; za izvještaj"`, sa brojevima iz Task 5, Step 5.
