@@ -43,11 +43,10 @@ yarn-error.log
 /opencode.json
 /opencode.jsonc
 
-# eMapa fetcher (local only — contains the user's Cookie)
-/.env.emapa
-# Fetched eMapa data stays out of the repo; see docs/permissions/emapa-2026-12-04.md
-/storage/app/emapa/
-
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Fetched eMapa data stays out of the repo; see docs/permissions/emapa-2026-12-04.md
+/storage/app/emapa/
+/scripts/*/node_modules/

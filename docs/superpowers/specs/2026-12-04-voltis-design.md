@@ -11,7 +11,24 @@ Dogovor tima je `docs/SPEC.md`. Ovaj dokument **ne ponavlja** SPEC, nego dodaje 
 - **Bez Dockera.** Petar sam radi deploy na VPS. Lokalno radimo kroz Herd.
 - **Bez Google servisa** (SPEC §0.2).
 - **Novi izvor:** uz pisanu dozvolu TELETEH DOO (`docs/permissions/emapa-2026-12-04.md`) koristimo eMapu kao dodatni izvor — bez vlasnika i tereta — sa atribucijom „© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore". Ovo je dokumentovani izuzetak od pravila „samo javni, otvoreni izvori" (SPEC §0.2).
-- **eMapa podatke preuzima automatski** skripta `scripts/emapa_fetch.py`, uz User-Agent i kolačić iz `.env`, koje vlasnik portala izričito dopušta (vidi zapis dozvole). Preuzimanje je jednokratno, do 1 zahtjeva u sekundi, obilazi bbox okvir CG; sirovi `.geojson` ide u `storage/app/emapa/<sloj>/<bbox>.geojson`. Vlasnike i terete ne uzimamo. Komanda `php artisan voltis:import-emapa` ih uvozi u `buildings_emapa`, `addresses`, `parcels`.
+- **eMapa pristup**, uz pisanu dozvolu TELETEH DOO (vidi zapis dozvole):
+
+  1. **Bulk, offline** — samo `addresses` i `streets`. Povlači ih `scripts/emapa_browser/fetch.mjs` (Playwright + pravi Chrome, 1 req/s). Sirovi GeoJSON ide u `storage/app/emapa/<sloj>/<grad>_<bbox>.geojson`. Komanda `php artisan voltis:import-emapa addresses streets` ih uvozi u tabele `addresses` i `streets_emapa` (vidi §5.2). Ovo je **sve** što skidamo unaprijed. Ako pokretanje padne, proxy do Nominatim-a pokriva geokodiranje i aplikacija radi bez ovog seed-a.
+
+  2. **Live, per-click (ovo mijenja dizajn)** — eMapa anonimno izlaže `/api/parcele/at?layer={objekti|parcele}&lng={lng}&lat={lat}`. Za objekti vraća GeoJSON **sa punim atributima** ispod tačke: `id`, `gml_id`, `Broj_parcele`, `Katastarska_opština`, `Katastarski_srez`, `Opština`, `Površina`, `h` (visina u metrima), `hs` (šifra tipa krova; `g` = dvovodni i slično — mapping u `parameters:emapa.hs.*` se popunjava inkrementalno, kako se u Voltisu kliknu stvarni krovovi). Za parcele vraća poligon parcele + broj parcele + K.O. + opština. Geometrija je **EPSG:3857 metri** (ne WGS-84).
+
+     **Kako ovo koristimo u kodu:** Laravel `EmapaClient` (u `app/Services/Sources/Emapa/`) poziva ovaj URL u ime korisnika i odgovor kešira u Redis-u 7 dana po `(round(lng,6), round(lat,6), layer)`. Pozivaoci:
+     - `BuildingAt` (klik na mapi ili centar nacrtanog poligona) → `objekti` + `parcele` u jednom hit-u kroz `Promise.all` na frontu; podataci iz objekti popunjavaju `roofs.h`, `hs`, `roof_geometry.area_m2`, a iz parcele ulaze u `document_packs` za CEDIS 002 (Broj parcele, K.O., opština — bez diranja ličnih podataka);
+     - `NeighborHorizon` (FR-17) → do 36 poziva, po jedan po pravcu, sa dedupom po `id` i sa limitom 150 m (kao SPEC §6.2). Keš i Redis lock od 1 req/s drže obećanje dato vlasniku.
+
+  3. **Što ne radimo:** nikakav masovni uvoz `objekti` ili `parcele` (ti slojevi ni ne izlažu bulk endpoint), nikakvi podaci o vlasnicima i teretima (`/api/pup/*` — plaćeni dio), nikakvo ponovno povlačenje bulka bez novog odobrenja.
+
+  4. **Posljedice za SPEC §20 i §9:**
+     - §20.3 `assumed_building_height` postaje rezerva; primarno koristimo `h` iz `objekti`. Parametar ostaje u `parameters` radi fallback-a.
+     - Tabela `buildings_emapa` se **ne** popunjava bulk-om — čuvamo samo zapise objekata koje korisnik dodirne u svom krovu ili susjedu (preko `EmapaClient`), sa `source='emapa'`, `fetched_at`, `id`, `Broj_parcele`, `h`, `hs`.
+     - Overture ostaje **primarni bulk izvor zgrada za 3D mapu i indikativni potencijal** (MAP-1, FR-17 pozadina). eMapa daje tačniji per-krov obris i visinu kad korisnik klikne.
+
+  5. **Atribucija** u aplikaciji i na stranici Izvori: „© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore". Uz svaki broj izvučen iz eMape UI prikazuje istu oznaku kroz `<SourceBadge src="emapa">`.
 - **Jezik UI-ja:** crnogorski, latinica, ijekavica. Kod je na engleskom.
 
 ## 2. Tehnologija (usvojeno)
@@ -214,7 +231,7 @@ database/
 pv-engine/                 tok pv-engine (A: Pydantic šeme + primjer JSON)
 scripts/
 ├─ overture_import.sql     tok buildings-import
-├─ emapa_fetch.py          tok emapa-import (uv projekat; UA + kolačić iz .env)
+├─ emapa_browser/          tok emapa-import (Playwright + pravi Chrome; samo addresses + streets)
 ├─ load_buildings.sh       tok buildings-import
 ├─ build_pmtiles.sh        tok buildings-import
 tests/
