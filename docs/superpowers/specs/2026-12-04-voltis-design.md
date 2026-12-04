@@ -268,15 +268,15 @@ resources/js/
 ### Faza A — ugovori i temelj (orkestrator, u glavnoj sesiji)
 
 1. Instalirati **PostGIS** (`brew install postgis`), **DuckDB**, **tippecanoe**; `CREATE EXTENSION postgis` u bazama `voltis` i `voltis_testing`.
-2. Dodati biblioteke: `maplibre-gl`, `pmtiles`, `terra-draw`, `zustand`, `recharts`, `pdf-lib`, `jszip`, `date-fns` (NPM); `league/csv` (Composer). Podesiti vitest bez `--legacy-peer-deps`. U `tests/Pest.php` uključiti `Http::preventStrayRequests()`.
+2. Dodati biblioteke: `maplibre-gl`, `pmtiles`, `terra-draw`, `zustand`, `recharts`, `pdf-lib`, `jszip`, `date-fns`, `three`, `@react-three/fiber`, `@react-three/drei`, `motion` (NPM); `league/csv` (Composer). Podesiti vitest bez `--legacy-peer-deps`. U `tests/Pest.php` uključiti `Http::preventStrayRequests()`.
 3. `composer run dev` dopuniti sa `schedule:work` i `uv run uvicorn pv_engine.main:app --port 8001`.
 4. **Migracije i modeli** (cijeli §5 ovog dokumenta + §9 SPEC-a).
 5. **Seederi:** `parameters` (sve ključeve iz §6–8 SPEC-a, nepotvrđene sa `needs_source=true`), `montenegro_border` (GeoJSON), demo krovovi (§8 ovog dokumenta).
 6. **Prazne servisne klase** sa potpisima i `NotImplemented` izuzecima.
 7. **Prazni job-ovi** `FetchHourlySeries`, `RecalibrateRoofs`, `RefreshAssessments`.
 8. **Ugovorni testovi** za svaki endpoint sa `->skip('tok: X')`, uz fixture iz `tests/Fixtures/sources/`.
-9. **TS tipovi i fixtures** za sve odgovore API-ja; `useMapStore`, `useAssessmentStore`.
-10. **Shell UI:** stranice (prazne) i layout; `<SourceBadge>` komponenta.
+9. **TS tipovi i fixtures** za sve odgovore API-ja; `useMapStore`, `useAssessmentStore`, `useChatStore` (stanje razgovora, `sessionStorage`, preživljava prelaz landing → `/mapa`).
+10. **Shell UI po dizajnu iz `docs/design/`:** tokeni (boje, tipografija, razmaci) kao Tailwind v4 CSS varijable, layout, rute `/` (landing) i `/mapa`, prazne stranice; `<SourceBadge>` i prazan `<ChatPanel variant="hero|sidebar">`.
 11. **pv-engine skelet:** FastAPI, Pydantic šeme, prazne funkcije sa testovima koji padaju.
 12. Git commit „Faza A gotova". Grana `main`.
 
@@ -293,6 +293,7 @@ resources/js/
 | `emapa` | `stream/emapa` | – (fajlovi su već u `storage/app/emapa/`): `voltis:import-emapa` + `EmapaClient` sa kešom, lock-om i `null` pri ne-200 | 6.12. |
 | `map` | `stream/map` | `buildings-import` (pmtiles) | 7.12. |
 | `auth-roofs` | `stream/auth-roofs` | `series` (prvo povlačenje) | 7.12. |
+| `landing` | `stream/landing` | – (chat i podaci demo krova preko ugovora iz Faze A) | 7.12. |
 
 ### Faza B, talas 2
 
@@ -308,7 +309,7 @@ resources/js/
 
 | Tok | Čeka | Rok |
 |---|---|---|
-| `chat` | `map`, `assess-ui` | 9.12. |
+| `chat` | `map`, `assess-ui` | 9.12. — implementira `<ChatPanel>` u oba izgleda (`hero` na landingu, `sidebar` na mapi) |
 | `cedis-pack` | `pvgis-assess` | 9.12. |
 
 ### Faza C (Petar i 1–2 agenta)
@@ -352,7 +353,33 @@ Open-Meteo pozivi dnevno: 7 krovova → 6 različitih ćelija 0,025° → ~150 p
 - CSP: dozvoljeni `tile.openstreetmap.org`, `tiles.openfreemap.org`, `*.amazonaws.com` (terrain). Pregledač ne zove ostale izvore direktno (SPEC §5), pa ih CSP ne treba.
 - Nikad shell poziv sa korisničkim unosom.
 
-## 12. Otvoreno (ide u `parameters` sa `needs_source=true`)
+## 12. Vizuelni dizajn i landing
+
+### 12.1 Dizajn prije koda
+
+Izgled cijele aplikacije i landing stranice pravi posebna dizajn sesija (Claude Fable 5.2) u pen.dev-u, po `docs/design/BRIEF.md`. Rezultat je u `docs/design/`: `voltis.pen` (dizajn sistem, svi ekrani za desktop i telefon, landing kadrovi) i `MOTION.md` (specifikacija animacija). Faza A pravi tokene i layout po tom dizajnu; svi UI tokovi (`map`, `landing`, `assess-ui`, `monitoring-ui`, `chat`, `cedis-pack`, `geocode-sources`, `auth-roofs`) ga prate. Dizajn mora biti gotov i pregledan prije pokretanja tokova.
+
+### 12.2 Landing (`/`)
+
+Mapa se seli na `/mapa`. Landing je 3D priča na skrol: scena je zakačena preko cijelog ekrana, a napredak skrola pokreće kameru, sunce i objekte. Kuća, krov i paneli se prave kodom od osnovnih oblika (bez tuđih 3D modela), pa je dizajn naš (SPEC §0.1).
+
+| # | Poglavlje | Interakcija |
+|---|---|---|
+| 1 | zora iznad Podgorice, kuća, naslov „Koliko struje može dati tvoj krov?" | kamera prati miš; dugme za chat |
+| 2 | sunce prelazi nebo, sjenke se kreću preko krova | – |
+| 3 | „Azimut je važniji od nagiba" | korisnik okreće krov i mijenja nagib; broj kWh/kWp se mijenja po PVGIS tabeli iz SPEC §6.1 |
+| 4 | paneli dolete na krov, energija teče u kuću i višak u mrežu | hover na panel |
+| 5 | „Realno vrijeme": očekivano, izmjereno, stvarno | stvarni podaci demo krova (`GET /api/public/showcase`) |
+| 6 | zelena agenda, CO₂, CEDIS papiri | – |
+| 7 | kamera odleti iznad 3D Crne Gore, „Pronađi svoj krov" | vodi na `/mapa` |
+
+- **Chat:** plutajuće dugme je uvijek vidljivo i otvara `<ChatPanel variant="hero">`. Kad bot dođe do izbora zgrade, prelazi na `/mapa` i razgovor se nastavlja u `sidebar` panelu (isti `useChatStore`). Bot je vođen razgovor iz FR-22, ne slobodni AI chat.
+- **Brojevi:** svaki broj ima izvor (`<SourceBadge>`). Ušteda u eurima se ne prikazuje dok tarife imaju `needs_source=true`.
+- **`GET /api/public/showcase`** (tok `landing`): dnevni zbirovi očekivano/izmjereno za posljednjih 7 dana jednog demo krova (`VOLTIS_SHOWCASE_ROOF_ID` iz `.env`), bez ličnih podataka, keš 15 min, throttle. Dok `series` nije spojen, radi nad fixture-om.
+- **Performanse i pristupačnost:** 3D kod se učitava lijeno; `prefers-reduced-motion` daje statične kadrove; bez WebGL-a ili na slabom uređaju prikazuje se slika; tekst i dugmad rade bez 3D-a.
+- **Tehnika:** `three` + `@react-three/fiber` + `@react-three/drei` za scenu, `motion` (`useScroll`) za vezu skrola i scene i za DOM animacije.
+
+## 13. Otvoreno (ide u `parameters` sa `needs_source=true`)
 
 Ostaje iz SPEC §20. Tim ih potvrđuje do predaje. Posebno:
 
