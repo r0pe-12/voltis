@@ -65,18 +65,22 @@ Prioritet unutar talasa 1: `pv-engine` → `series` (posao svakog sata; čim su 
 ### Task 5: Prijem toka (svaki put kad tok javi „gotovo")
 
 - [ ] U worktree-ju pokreni provjere iz posljednjeg zadatka plana toka; sve mora proći.
-- [ ] Provjera vlasništva: `git diff --name-only main...stream/<ime>` ⊆ „Vlasnik nad".
+- [ ] Provjera vlasništva: `git diff --name-only main...stream/<ime>` ⊆ „Vlasnik nad“ toka ∪ dozvoljeni izuzeci (`tests/Feature/Contract/*` samo skidanje `skip('tok: <ime>')`; `tests/Feature/Foundation/ContainerTest.php` samo brisanje redova `// tok: <ime>`). Izuzetke provjeri čitanjem diff-a tih fajlova.
 - [ ] Review: `superpowers:requesting-code-review` nad `main...stream/<ime>`; ozbiljne nalaze vrati toku (`hc send <ime> "<nalazi>"`) i čekaj ponovo.
 - [ ] Spajanje: `git merge --no-ff stream/<ime>` u `main`; na `main`-u `php artisan migrate:fresh --seed`, `php artisan test --compact`, `npm run types:check`, `npm run test`, `npm run build`, `cd pv-engine && uv run pytest`.
 - [ ] Ako `main` pada: `git revert -m 1 <merge>`, nalaz toku.
 - [ ] Ugasi agenta (`hc kill <ime>; hc rm <ime>`), ukloni worktree (`git worktree remove .worktrees/<ime>`), obriši baze toka.
+- [ ] Posebni koraci poslije spajanja: `emapa` → na `main`-u `php artisan voltis:import-emapa` (adrese i ulice iz `storage/app/emapa/`); `buildings-import` → `scripts/build_pmtiles.sh`; `pvgis-assess` → ponovo `scripts/build_pmtiles.sh` (potencijal).
 - [ ] Javi aktivnim tokovima koji zavise od ovog: `hc send <tok> "main ima <ime>; spoji main (git merge main) prije integracijskog zadatka"`.
 - [ ] Kratak izvještaj Petru: šta je spojeno, šta radi, šta slijedi.
 
 ### Task 6: Faza C (poslije svih tokova)
 
 - [ ] End-to-end provjera na https://voltis.test: landing → mapa → klik na krov 2090/144 → procjena → prijava → Moj krov → unos proizvodnje → CEDIS paket; chat od landinga do mape.
-- [ ] Kontrolna grupa (SPEC §16): orkestrator predlaže 20 zgrada u Podgorici (10 kosih, 10 ravnih; istina iz OSM `roof:direction` ili mjerenje na ortofotu), Petar potvrđuje CSV; komanda `voltis:control-group` računa grešku azimuta i proizvodnje.
-- [ ] Sigurnosni pregled (`/security-review`), throttle, IDOR testovi, CSP.
+- [ ] Kontrolna grupa (SPEC §16): orkestrator predlaže 20 zgrada u Podgorici (10 kosih, 10 ravnih; istina iz OSM `roof:direction` ili mjerenje na ortofotu), Petar potvrđuje CSV `storage/app/control-group.csv` (`building_id, true_aspect, true_tilt`). Komanda `app/Console/Commands/ControlGroupCommand.php` (`voltis:control-group {csv}`) preko `RoofGeometry` i `PvgisClient` računa grešku azimuta (°) i razliku proizvodnje (%) po krovu i prosjek; test `tests/Feature/ControlGroup/ControlGroupCommandTest.php` sa `Http::fake` i 2 reda.
+- [ ] `/validate` (SPEC §16): `php artisan voltis:validate` za 2 tačke u Podgorici nad pokrenutim pv-engine-om; rezultat (razlika %) u izvještaj. Prag prihvatanja: do 6 % (odluka tima).
+- [ ] CSP: middleware `app/Http/Middleware/ContentSecurityPolicy.php` registrovan u `bootstrap/app.php` za `web` grupu; dozvoljeni izvori: `self`, `tiles.openfreemap.org`, `tile.openstreetmap.org`, `s3.amazonaws.com` (terrain), fontovi sa našeg domena; test `tests/Feature/Security/CspTest.php` provjerava zaglavlje na `/` i `/mapa`.
+- [ ] Sigurnosni pregled (`/security-review`), throttle, IDOR testovi.
 - [ ] `README.md` repoa (pokretanje, arhitektura, izvori, atribucije uključujući eMapa).
+- [ ] Za deploy Petru predati i fajlove van gita: `storage/app/emapa/*.ndjson` (pa `voltis:import-emapa` na serveru) i `public/tiles/buildings.pmtiles` (ili pokretanje `scripts/build_pmtiles.sh` na serveru).
 - [ ] Predaja Petru za deploy najkasnije 10.12.

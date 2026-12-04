@@ -74,7 +74,7 @@ Ovo je u §5.1 SPEC-a. Ponavljam samo ono što ima test u Fazi A:
 - **Vrijeme:** UTC svuda; dnevni zbir po lokalnom danu `Europe/Podgorica`.
 - **Albedo:** 0,2; **model:** izotropno nebo (isto kao Open-Meteo satelit, da bi očekivano i izmjereno bili uporedivi).
 
-Faza A piše testove za sve ovo u `tests/Contract/Conventions`.
+Faza A piše testove za sve ovo (`tests/Unit/Support/AspectTest.php`, `tests/Feature/Support/{GridCellTest,HorizonTest}.php`).
 
 ## 5. Model podataka
 
@@ -186,7 +186,7 @@ Primjer je stvaran krov iz `docs/design/data/real-data.json` (parcela 2090/144, 
     "investment": { "value": 3900, "unit": "EUR", "src": "param:price_per_kwp" },
     "savings_year": { "value": null, "unit": "EUR", "src": "voltis" },   // null dok tarife imaju needs_source
     "payback_years": { "value": null, "unit": "years", "src": "voltis" },
-    "co2_kg_year": { "value": 4145, "unit": "kg", "src": "param:emission_factor" },
+    "co2_kg_year": { "value": 4145, "unit": "kg", "src": "param:emission_factor_ifi" },
     "breakdown": { /* po mjesecima i po stavkama računa */ }
   },
   "sources": {
@@ -206,7 +206,7 @@ Lista i putanje su u §10 SPEC-a. Dopune:
 - `GET /api/buildings/at?lat&lng` radi po §5.3; odgovor uvijek nosi `source` (`emapa` ili `overture`) i polja koja taj izvor ima (ostala su `null`).
 - `POST /api/roofs` prima `{assessment_id}`: krov se čuva iz urađene procjene. Tok Sačuvaj i prati: prijavljen korisnik → `POST /api/roofs`; neprijavljen → `/prijava?assessment=<uuid>`, link u mejlu nosi `?assessment`, potvrda prijave sačuva krov i vodi na `/moj-krov`.
 - `GET /api/roofs` vraća krovove prijavljenog korisnika (ekran Moj krov).
-- Vremena u API odgovorima su UTC sa `Z`; satni `ts` je kraj sata (najbolji sati 12, 13, 14 po kraju sata = prozor 11:00–14:00 lokalno).
+- Vremena u API odgovorima su UTC sa `Z`. U bazi i prema izvorima satni `ts` je kraj sata; API prognoze izlaže početak sata (`hours[].start`), pa su najbolji sati „11–14 h“ lokalno.
 - `GET /api/packs`, `POST /api/packs`, `PATCH /api/packs/{pack}` (prijava): zapis paketa dokumenata — samo `assessment_id`, `step_status`, `dates`; bez ličnih podataka.
 - `POST /api/roofs/{id}/production` prima `{day, kwh}` ili `{csv: "date,kWh\n..."}`; vraća **pregled** prije upisa (`dryRun=true`).
 
@@ -265,7 +265,7 @@ scripts/
 ├─ load_buildings.sh       tok buildings-import
 ├─ build_pmtiles.sh        tok buildings-import
 tests/
-├─ Contract/               A (ugovori, uvijek uz .skip('tok: X'))
+├─ Feature/Contract/       A (ugovorni testovi, uz .skip('tok: X'))
 ├─ Fixtures/sources/       A (snimljeni odgovori izvora)
 resources/js/
 ├─ types/contracts.ts      A
@@ -283,7 +283,7 @@ resources/js/
 ### Faza A — ugovori i temelj (orkestrator, u glavnoj sesiji)
 
 1. Instalirati **PostGIS** (`brew install postgis`), **DuckDB**, **tippecanoe**; `CREATE EXTENSION postgis` u bazama `voltis` i `voltis_testing`.
-2. Dodati biblioteke: `maplibre-gl`, `pmtiles`, `terra-draw`, `zustand`, `recharts`, `pdf-lib`, `jszip`, `date-fns`, `three`, `@react-three/fiber`, `@react-three/drei`, `motion`, `@fontsource/bricolage-grotesque`, `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono` (NPM; fontovi se serviraju sa našeg domena, bez Google Fonts); `league/csv` (Composer). Podesiti vitest bez `--legacy-peer-deps`. U `tests/Pest.php` uključiti `Http::preventStrayRequests()`.
+2. Dodati biblioteke: `maplibre-gl`, `pmtiles`, `zustand`, `recharts`, `pdf-lib`, `jszip`, `date-fns`, `three`, `@react-three/fiber`, `@react-three/drei`, `motion`, `@fontsource/bricolage-grotesque`, `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono` (NPM; fontovi se serviraju sa našeg domena, bez Google Fonts); `league/csv` (Composer). Podesiti vitest bez `--legacy-peer-deps`. U `tests/Pest.php` uključiti `Http::preventStrayRequests()`.
 3. `composer run dev` dopuniti sa `schedule:work` i `uv run uvicorn pv_engine.main:app --port 8001`.
 4. **Migracije i modeli** (cijeli §5 ovog dokumenta + §9 SPEC-a).
 5. **Seederi:** `parameters` (sve ključeve iz §6–8 SPEC-a, nepotvrđene sa `needs_source=true`), `montenegro_border` (GeoJSON), demo krovovi (§8 ovog dokumenta).
