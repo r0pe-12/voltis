@@ -311,21 +311,21 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 - Za showcase krov seed upisuje i jedan red u `assessments` iz `real-data.json` (`kwp` 3.9, `kwh_year` 4994, `kwh_month` iz `pvgis.kwh_month`, `specific_yield` 1280.4, `inputs` = `example_inputs` u obliku `AssessRequest`, `horizon`, `rules_fired`, `economics` sa CO₂ po parametru `emission_factor_ifi`, `in_montenegro` true, `source_version` `pvgis-5.3 (seed)`), da landing i Moj krov imaju stvarnu procjenu prije toka `pvgis-assess`.
 - Demo korisnik (`config('voltis.demo_email')`) i 8 krovova: 7 iz dizajn speca §9 (OSM way ID-evi) + krov 2090/144 kao `is_showcase` (iz `real-data.json`). Za svaki krov u `demo_roofs.geojson` stoje `properties`: `label`, `roof_type`, `tilt_deg`, `aspect_deg`, `kwp`, `connection_kw` (11), `phases` (3), `building_type`. `kwp` je demo unos: 10 za ravne javne zgrade, 5 za kuće, 3,9 za showcase.
 
-- [ ] **Step 1: Pribavi podatke (jednom, sa mreže, van testova)**
+- [x] **Step 1: Pribavi podatke (jednom, sa mreže, van testova)**
   - Granica: `https://nominatim.openstreetmap.org/lookup?osm_ids=R53296&format=geojson&polygon_geojson=1` (User-Agent iz `NOMINATIM_USER_AGENT`) → `database/seeders/data/montenegro-border.geojson`.
   - 7 obrisa: Overpass `way(id:51497832,28538070,491572867,564418097,1543279396,232476358,585652844); out geom;` → GeoJSON poligoni.
   - Horizont terena za svih 7 OSM krovova: PVGIS `printhorizon` jednom po krovu, pretvoren sa `Horizon::fromPvgisProfile` (Task 5) i upisan u `properties.horizon36`; showcase koristi `horizon.terrain_36_from_north_cw` iz `real-data.json`. Seed upisuje to u `roofs.horizon_json`.
   - Za 6 kosih/ravnih OSM krovova izračunaj `aspect_deg` jednom (najduža stranica obrisa = sljeme; voda bliža jugu; ravni krov = 0) i upiši u `properties` uz `"aspect_source": "precomputed"`. Showcase: `aspect_deg = 55` (metoda iz SPEC §6.1, isto kao `RoofFactory::showcase()`; `aspect_deg_pvgis: 54` iz `real-data.json` se ne koristi — odluka N6).
-- [ ] **Step 2: Napiši test koji pada** (`SeedersTest`, `$this->seed()`):
+- [x] **Step 2: Napiši test koji pada** (`SeedersTest`, `$this->seed()`):
   - broj redova u `parameters` = 60, a broj različitih ključeva = 46 (tabela gore); `Parameters::value('system_loss') === 0.14`; `Parameters::get('network_fee_vt', CarbonImmutable::parse('2026-12-04'))->value === 0.039178`, na `2027-01-03` → 0.034534, na `2028-06-01` → 0.034084; `Parameters::get('energy_price_vt', CarbonImmutable::parse('2028-06-01'))->value === 0.052424` (red iz 2026. ostaje otvoren); `needs_source` je `true` samo za `assumed_building_height`;
   - tačno 8 krovova demo korisnika i tačno jedan `is_showcase`, sa `area_m2` 159,93 ± 2 %;
   - svih 8 krovova je unutar `montenegro_border` (`ST_Contains`); tačke Dubrovnik (42.6507, 18.0944), Skadar (42.0683, 19.5126) i Trebinje (42.7114, 18.3442) nijesu;
   - `grid_cell` svakog krova = `GridCell::forPoint` njegovog centroida;
   - `horizon_json` svakog krova je niz od tačno 36 brojeva; za showcase prvi element je 3,8.
-- [ ] **Step 3: Pokreni — FAIL**
-- [ ] **Step 4: Implementiraj seed-ove** (seed ne ide na mrežu; čita samo fajlove)
-- [ ] **Step 5: Pokreni — PASS**; `php artisan migrate:fresh --seed` na lokalnoj bazi bez greške
-- [ ] **Step 6: Commit** — `feat(foundation): parameters, Montenegro border and demo roofs seeders`
+- [x] **Step 3: Pokreni — FAIL**
+- [x] **Step 4: Implementiraj seed-ove** (seed ne ide na mrežu; čita samo fajlove)
+- [x] **Step 5: Pokreni — PASS**; `php artisan migrate:fresh --seed` na lokalnoj bazi bez greške
+- [x] **Step 6: Commit** — `feat(foundation): parameters, Montenegro border and demo roofs seeders`
 
 ---
 
