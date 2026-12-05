@@ -373,11 +373,11 @@ DTO-ovi (`App\Contracts\Data`, `final readonly class`, polja u ovom redu):
 - `AssessInput(?string $buildingId, ?int $emapaBuildingId, ?array $polygon, string $roofType, ?float $tiltDeg, ?float $aspectDeg, Consumption $consumption, float $connectionKw, int $phases, bool $hasDiscount, string $buildingType, array $overrides)`
 - `FetchReport(int $cells, int $roofs, int $hoursWritten, array $failedCells, CarbonImmutable $finishedAt)`
 
-- [ ] **Step 1: Napiši test koji pada** — `ContainerTest`: (a) za svaki interfejs iz tabele `app(<Interfejs>::class)` je instanca navedene klase; (b) provjera da prazna implementacija baca `NotImplemented` je **dataset sa po jednim redom po interfejsu**, sa komentarom `// tok: <ime>` u redu — tok koji implementira servis briše samo svoj red (kao skidanje `skip`-a).
-- [ ] **Step 2: Pokreni — FAIL**
-- [ ] **Step 3: Napiši interfejse, DTO-ove, prazne klase i `VoltisServiceProvider`** (vezivanje `bind`; `Parameters` kao `singleton`). U istom provideru definiši rate limitere: `assess` 10/min po IP-u, `geocode` 30/min po IP-u, `buildings` 60/min po IP-u, `magic-link` 5/min po emailu + IP-u, `showcase` 60/min po IP-u.
-- [ ] **Step 4: Pokreni — PASS**
-- [ ] **Step 5: Commit** — `feat(foundation): service contracts, DTOs and placeholder implementations`
+- [x] **Step 1: Napiši test koji pada** — `ContainerTest`: (a) za svaki interfejs iz tabele `app(<Interfejs>::class)` je instanca navedene klase; (b) provjera da prazna implementacija baca `NotImplemented` je **dataset sa po jednim redom po interfejsu**, sa komentarom `// tok: <ime>` u redu — tok koji implementira servis briše samo svoj red (kao skidanje `skip`-a).
+- [x] **Step 2: Pokreni — FAIL**
+- [x] **Step 3: Napiši interfejse, DTO-ove, prazne klase i `VoltisServiceProvider`** (vezivanje `bind`; `Parameters` kao `singleton`). U istom provideru definiši rate limitere: `assess` 10/min po IP-u, `geocode` 30/min po IP-u, `buildings` 60/min po IP-u, `magic-link` 5/min po emailu + IP-u, `showcase` 60/min po IP-u.
+- [x] **Step 4: Pokreni — PASS**
+- [x] **Step 5: Commit** — `feat(foundation): service contracts, DTOs and placeholder implementations`
 
 ---
 
