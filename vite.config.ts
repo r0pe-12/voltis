@@ -3,7 +3,7 @@ import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
+import { fontsource } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
@@ -12,8 +12,26 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: true,
             fonts: [
-                bunny('Instrument Sans', {
+                fontsource('Bricolage Grotesque', {
+                    alias: 'display',
+                    weights: [500, 600, 700],
+                    subsets: ['latin', 'latin-ext'],
+                    preload: false,
+                    fallbacks: ['ui-sans-serif', 'system-ui', 'sans-serif'],
+                }),
+                fontsource('IBM Plex Sans', {
+                    alias: 'sans',
                     weights: [400, 500, 600],
+                    subsets: ['latin', 'latin-ext'],
+                    preload: false,
+                    fallbacks: ['ui-sans-serif', 'system-ui', 'sans-serif'],
+                }),
+                fontsource('IBM Plex Mono', {
+                    alias: 'mono',
+                    weights: [400, 500],
+                    subsets: ['latin', 'latin-ext'],
+                    preload: false,
+                    fallbacks: ['ui-monospace', 'monospace'],
                 }),
             ],
         }),
@@ -24,6 +42,11 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    test: {
+        environment: 'jsdom',
+        include: ['resources/js/**/*.test.{ts,tsx}'],
+        setupFiles: ['resources/js/test/setup.ts'],
+    },
     server: {
         watch: {
             ignored: [

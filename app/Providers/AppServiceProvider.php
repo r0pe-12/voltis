@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        DevCommands::except('server');
+        DevCommands::artisan('schedule:work', 'scheduler');
+        DevCommands::register('uv run --directory pv-engine uvicorn pv_engine.main:app --host 127.0.0.1 --port 8001 --reload', 'pv-engine');
     }
 
     /**

@@ -95,11 +95,11 @@ Expected: verzija PostGIS-a (npr. `3.7 USE_GEOS=1 …`). Ako `CREATE EXTENSION p
 **Interfaces:**
 - Produces: npm skripta `test` (`vp test run --passWithNoTests`); dev procesi `queue`, `logs`, `vite`, `scheduler`, `pv-engine` (bez `server` — Herd servira sajt); shadcn komponente u `resources/js/components/ui/`.
 
-- [ ] **Step 1: Napiši test koji pada** — `it('registers the voltis dev processes')`: `Artisan::call('dev:list')`; izlaz sadrži `scheduler` i `pv-engine`, a ne sadrži `server`.
+- [x] **Step 1: Napiši test koji pada** — `it('registers the voltis dev processes')`: `Artisan::call('dev:list')`; izlaz sadrži `scheduler` i `pv-engine`, a ne sadrži `server`.
 
-- [ ] **Step 2: Pokreni — FAIL**
+- [x] **Step 2: Pokreni — FAIL**
 
-- [ ] **Step 3: Instaliraj i podesi**
+- [x] **Step 3: Instaliraj i podesi**
 
 ```bash
 npm install maplibre-gl pmtiles zustand @pdf-lib/fontkit recharts pdf-lib jszip date-fns three @react-three/fiber @react-three/drei motion @fontsource/bricolage-grotesque @fontsource/ibm-plex-sans @fontsource/ibm-plex-mono
@@ -116,9 +116,9 @@ Bez `--legacy-peer-deps`. Ako neki paket traži nekompatibilan peer, prijavi ork
 - `package.json`: `"test": "vp test run --passWithNoTests"`.
 - `AppServiceProvider::boot()`: `DevCommands::except('server')`, `DevCommands::artisan('schedule:work', 'scheduler')`, `DevCommands::register('uv run --directory pv-engine uvicorn pv_engine.main:app --host 127.0.0.1 --port 8001 --reload', 'pv-engine')`.
 
-- [ ] **Step 4: Provjeri** — test PASS; `npm run types:check`, `npm run build`, `npm run test` prolaze.
+- [x] **Step 4: Provjeri** — test PASS; `npm run types:check`, `npm run build`, `npm run test` prolaze.
 
-- [ ] **Step 5: Commit** — `feat(foundation): dependencies, fonts, shadcn, dev processes`
+- [x] **Step 5: Commit** — `feat(foundation): dependencies, fonts, shadcn, dev processes`
 
 ---
 
