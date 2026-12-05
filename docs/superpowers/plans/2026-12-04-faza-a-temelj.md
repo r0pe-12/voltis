@@ -185,15 +185,15 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 - `RoofFactory` ima stanje `showcase()` sa obrisom iz `docs/design/data/real-data.json` (`roof.outline_lonlat`), `aspect_deg = 55` (metoda iz SPEC §6.1, kao `roof_geometry` showcase procjene; odluka N6), `tilt_deg = 30`, `roof_type = gable`, `kwp = 3.9`, `grid_cell = '42.4375_19.2875'`, `label = 'Podgorica, kod ugla Dositeja Obradovića i Aerodromske'`, `horizon_json` = `horizon.terrain_36_from_north_cw` iz `real-data.json`, `is_showcase = true`.
 - `assessments.inputs` je tačno tijelo `AssessRequest` (Task 9), `assessments.horizon` je `{terrain: list<float>(36), buildings: list<float>(36)|null, combined: list<float>(36)}`, `assessments.kwp > 0`.
 
-- [ ] **Step 1: Napiši testove koji padaju** (`ModelsTest`):
+- [x] **Step 1: Napiši testove koji padaju** (`ModelsTest`):
   - `it('stores the showcase roof with its real area')` — `Roof::factory()->showcase()->create()`; `Roof::query()->select(Geo::areaM2())->value('st_area')` je 159,93 ± 2 %.
   - `it('converts an eMapa web-mercator polygon to 4326')` — upis `docs/design/data/raw/emapa_objekti_at.json` geometrije preko `Geo::fromWebMercatorGeoJson` u `buildings_emapa`; centroid je 42,43226 / 19,27724 ± 0,00005.
   - `it('deletes roofs and series with the user')` — brisanje korisnika briše njegove `roofs`, `hourly_series`, `actual_production`.
   - `it('gives assessments uuid keys')`.
-- [ ] **Step 2: Pokreni — FAIL**
-- [ ] **Step 3: Implementiraj modele, factory klase i `Geo`**
-- [ ] **Step 4: Pokreni — PASS**
-- [ ] **Step 5: Commit** — `feat(foundation): models, factories, geometry helpers`
+- [x] **Step 2: Pokreni — FAIL**
+- [x] **Step 3: Implementiraj modele, factory klase i `Geo`**
+- [x] **Step 4: Pokreni — PASS**
+- [x] **Step 5: Commit** — `feat(foundation): models, factories, geometry helpers`
 
 ---
 

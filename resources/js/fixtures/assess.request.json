@@ -1,0 +1,31 @@
+{
+    "building_id": null,
+    "emapa_building_id": 173393,
+    "polygon": {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [19.2772361, 42.4323531],
+                [19.2773565, 42.4322291],
+                [19.2772613, 42.4321798],
+                [19.2772139, 42.43223],
+                [19.2771435, 42.4323044],
+                [19.2772361, 42.4323531]
+            ]
+        ]
+    },
+    "roof_type": "gable",
+    "tilt_deg": null,
+    "aspect_deg": null,
+    "consumption": { "kind": "kwh_year", "value": 5000, "values": null },
+    "connection_kw": 11,
+    "phases": 3,
+    "has_discount": false,
+    "building_type": "house",
+    "overrides": {
+        "kwp": null,
+        "price_per_kwp": null,
+        "usable_factor": null,
+        "panel_wp_per_m2": null
+    }
+}

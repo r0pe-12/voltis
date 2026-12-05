@@ -2,42 +2,70 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Carbon;
 
 /**
+ * A Voltis account. Sign-in is by magic link only, so there is no password.
+ *
  * @property int $id
- * @property string $name
  * @property string $email
- * @property Carbon|null $email_verified_at
- * @property string $password
+ * @property string|null $name
  * @property string|null $remember_token
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
-     * Get the attributes that should be cast.
-     *
+     * @var list<string>
+     */
+    protected $fillable = ['email', 'name'];
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = ['remember_token'];
+
+    /**
+     * @return HasMany<Roof, $this>
+     */
+    public function roofs(): HasMany
+    {
+        return $this->hasMany(Roof::class);
+    }
+
+    /**
+     * @return HasMany<DocumentPack, $this>
+     */
+    public function documentPacks(): HasMany
+    {
+        return $this->hasMany(DocumentPack::class);
+    }
+
+    /**
+     * @return HasMany<MagicLinkToken, $this>
+     */
+    public function magicLinkTokens(): HasMany
+    {
+        return $this->hasMany(MagicLinkToken::class);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
         ];
     }
 }
