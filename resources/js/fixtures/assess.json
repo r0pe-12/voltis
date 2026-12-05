@@ -1,0 +1,447 @@
+{
+    "id": "9b1c7c1e-3f0a-4c1e-9a52-2f1d0c8e7a10",
+    "inputs": {
+        "building_id": null,
+        "emapa_building_id": 173393,
+        "polygon": {
+            "type": "Polygon",
+            "coordinates": [
+                [
+                    [19.2772361, 42.4323531],
+                    [19.2773565, 42.4322291],
+                    [19.2772613, 42.4321798],
+                    [19.2772139, 42.43223],
+                    [19.2771435, 42.4323044],
+                    [19.2772361, 42.4323531]
+                ]
+            ]
+        },
+        "roof_type": "gable",
+        "tilt_deg": null,
+        "aspect_deg": null,
+        "consumption": {
+            "kind": "kwh_year",
+            "value": 5000,
+            "values": null
+        },
+        "connection_kw": 11,
+        "phases": 3,
+        "has_discount": false,
+        "building_type": "house",
+        "overrides": {
+            "kwp": null,
+            "price_per_kwp": null,
+            "usable_factor": null,
+            "panel_wp_per_m2": null
+        }
+    },
+    "roof": {
+        "area_m2": {
+            "value": 159.93,
+            "unit": "m²",
+            "src": "emapa"
+        },
+        "usable_area_m2": {
+            "value": 112,
+            "unit": "m²",
+            "src": "param:usable_factor"
+        },
+        "max_kwp": {
+            "value": 25.2,
+            "unit": "kWp",
+            "src": "param:panel_wp_per_m2"
+        },
+        "aspect_deg": {
+            "value": 55,
+            "src": "voltis"
+        },
+        "tilt_deg": {
+            "value": 30,
+            "src": "param:default_tilt_sloped"
+        },
+        "centroid": [42.43226, 19.27724],
+        "in_montenegro": true
+    },
+    "horizon": {
+        "terrain": [
+            3.8, 4.1, 2.8, 3.1, 4.5, 5.0, 4.6, 5.3, 5.3, 5.0, 4.9, 3.2, 3.1,
+            2.9, 2.4, 1.1, 1.1, 1.1, 1.1, 1.8, 1.5, 1.1, 1.2, 1.2, 1.5, 1.9,
+            1.9, 1.9, 2.3, 2.0, 2.3, 1.6, 1.9, 2.3, 3.1, 3.5
+        ],
+        "buildings": null,
+        "combined": [
+            3.8, 4.1, 2.8, 3.1, 4.5, 5.0, 4.6, 5.3, 5.3, 5.0, 4.9, 3.2, 3.1,
+            2.9, 2.4, 1.1, 1.1, 1.1, 1.1, 1.8, 1.5, 1.1, 1.2, 1.2, 1.5, 1.9,
+            1.9, 1.9, 2.3, 2.0, 2.3, 1.6, 1.9, 2.3, 3.1, 3.5
+        ]
+    },
+    "production": {
+        "kwp": {
+            "value": 3.9,
+            "src": "rules"
+        },
+        "kwh_year": {
+            "value": 4994,
+            "unit": "kWh",
+            "src": "pvgis"
+        },
+        "kwh_month": {
+            "value": [
+                246, 273, 409, 468, 533, 569, 620, 578, 460, 374, 244, 219
+            ],
+            "unit": "kWh",
+            "src": "pvgis"
+        },
+        "specific_yield": {
+            "value": 1280.4,
+            "unit": "kWh/kWp",
+            "src": "pvgis"
+        }
+    },
+    "recommendation": {
+        "kwp": 3.9,
+        "regime": "net_metering",
+        "pack_eligible": true,
+        "rules": [
+            {
+                "id": "R1",
+                "fired": true,
+                "title": "Snaga prati godišnju potrošnju",
+                "explanation": "5.000 kWh ÷ 1.280 kWh po kWp ≈ 3,9 kWp.",
+                "basis": "naše zaključivanje iz čl. 68"
+            },
+            {
+                "id": "R2",
+                "fired": false,
+                "title": "Krov ograničava snagu",
+                "explanation": "Ne važi: krov prima do 25,2 kWp, a ciljna snaga je 3,9 kWp.",
+                "basis": "geometrija"
+            },
+            {
+                "id": "R3",
+                "fired": false,
+                "title": "Priključna snaga ograničava",
+                "explanation": "Ne važi: 3,9 kW je manje od priključne snage (11 kW).",
+                "basis": "Zakon o OIE čl. 62 st. 1"
+            },
+            {
+                "id": "R4",
+                "fired": true,
+                "title": "Do 16 kW: neto mjerenje",
+                "explanation": "Pojednostavljeni postupak; CEDIS odlučuje u roku od 30 dana.",
+                "basis": "čl. 62, 64, 66, 68"
+            },
+            {
+                "id": "R5",
+                "fired": false,
+                "title": "Od 16 do 50 kW: neto obračun",
+                "explanation": "Ne važi: 3,9 kW je do 16 kW.",
+                "basis": "čl. 69"
+            },
+            {
+                "id": "R6",
+                "fired": false,
+                "title": "Strana krova je nepovoljna",
+                "explanation": "Ne važi: voda gleda 55° od juga (do 90°).",
+                "basis": "naše pravilo"
+            },
+            {
+                "id": "R7",
+                "fired": false,
+                "title": "Zajednički kupac-proizvođač",
+                "explanation": "Ne važi: objekat nije stambena zgrada sa više stanova.",
+                "basis": "čl. 71"
+            },
+            {
+                "id": "R8",
+                "fired": false,
+                "title": "Popust na struju",
+                "explanation": "Ne važi: nemaš popust na struju.",
+                "basis": "EPCG popusti"
+            },
+            {
+                "id": "R9",
+                "fired": true,
+                "title": "Snaga u granicama priključka",
+                "explanation": "3,9 kW ne prelazi priključnu snagu (11 kW).",
+                "basis": "čl. 62 st. 1"
+            },
+            {
+                "id": "R10",
+                "fired": true,
+                "title": "Možeš dobiti paket dokumenata",
+                "explanation": "Snaga je do 16 kW i objekat je u Crnoj Gori.",
+                "basis": "čl. 62 st. 4; 153-DEV t. 2"
+            },
+            {
+                "id": "R11",
+                "fired": false,
+                "title": "Monofazni priključak",
+                "explanation": "Ne važi: priključak je trofazni.",
+                "basis": "čl. 62 st. 4"
+            },
+            {
+                "id": "R12",
+                "fired": false,
+                "title": "Zajedničko djelovanje u zgradi",
+                "explanation": "Ne važi: objekat nije stambena zgrada sa više stanova.",
+                "basis": "Pravilnik 3.6.2026, čl. 9, 20–22"
+            }
+        ],
+        "warnings": [],
+        "variants": []
+    },
+    "economics": {
+        "investment": {
+            "value": 5070,
+            "unit": "EUR",
+            "src": "param:price_per_kwp"
+        },
+        "savings_year": {
+            "value": 508.23,
+            "unit": "EUR",
+            "src": "voltis"
+        },
+        "payback_years": {
+            "value": 10,
+            "unit": "years",
+            "src": "voltis"
+        },
+        "co2_kg_year": {
+            "value": 3691,
+            "unit": "kg",
+            "src": "param:emission_factor_ifi"
+        },
+        "breakdown": {
+            "regime": "net_metering",
+            "status": "complete",
+            "valid_on": "2027-01-03",
+            "unconfirmed": [],
+            "nt_share": 0.142857,
+            "kwh": {
+                "production": 4994,
+                "consumption": 5000,
+                "self_covered": 3913.3,
+                "surplus": 1079.7
+            },
+            "items": {
+                "energy": 186.45,
+                "network_fee": 122.83,
+                "network_losses_fee": 57.34,
+                "oie_fee": 6.62,
+                "surplus_energy": 56.6,
+                "discount": 0,
+                "vat": 78.38
+            },
+            "discount": {
+                "applied": false,
+                "key": null,
+                "rate": null
+            },
+            "months": [
+                {
+                    "month": 1,
+                    "kwh": 246,
+                    "savings": 36.12
+                },
+                {
+                    "month": 2,
+                    "kwh": 273,
+                    "savings": 36.36
+                },
+                {
+                    "month": 3,
+                    "kwh": 409,
+                    "savings": 94.18
+                },
+                {
+                    "month": 4,
+                    "kwh": 468,
+                    "savings": 38.1
+                },
+                {
+                    "month": 5,
+                    "kwh": 533,
+                    "savings": 38.68
+                },
+                {
+                    "month": 6,
+                    "kwh": 569,
+                    "savings": 39
+                },
+                {
+                    "month": 7,
+                    "kwh": 620,
+                    "savings": 39.45
+                },
+                {
+                    "month": 8,
+                    "kwh": 578,
+                    "savings": 39.08
+                },
+                {
+                    "month": 9,
+                    "kwh": 460,
+                    "savings": 38.03
+                },
+                {
+                    "month": 10,
+                    "kwh": 374,
+                    "savings": 37.26
+                },
+                {
+                    "month": 11,
+                    "kwh": 244,
+                    "savings": 36.1
+                },
+                {
+                    "month": 12,
+                    "kwh": 219,
+                    "savings": 35.88
+                }
+            ]
+        }
+    },
+    "sources": {
+        "emapa": {
+            "label": "© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore",
+            "url": "https://emapa.me",
+            "date": null,
+            "needs_source": false
+        },
+        "param:cedis_decision_days": {
+            "label": "Zakon OIE (82/24), čl. 62 st. 6",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:consumption_nt_share": {
+            "label": "REGAGEN Odluka CEDIS 2024–2025, Tabela 11 (0,4 kV, dvotarifno)",
+            "url": "https://regagen.co.me/wp-content/uploads/2023/11/2023.11.28_CEDIS_Odluka-RDP-i-cijene-za-2024.-i-2025-1.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:default_tilt_sloped": {
+            "label": "SPEC §6.1",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:emission_factor_ifi": {
+            "label": "IFI v3.2 (UNFCCC), CM intermitentna, Montenegro",
+            "url": "https://unfccc.int/sites/default/files/resource/Harmonized_IFI_Default_Grid_Factors_2021_v3.2_0.xlsx",
+            "date": null,
+            "needs_source": false
+        },
+        "param:energy_price_nt": {
+            "label": "EPCG cjenovnik 2026, Tabela 1, Osnovni model",
+            "url": "https://www.epcg.com/cijene",
+            "date": null,
+            "needs_source": false
+        },
+        "param:energy_price_vt": {
+            "label": "EPCG cjenovnik 2026, Tabela 1, Osnovni model",
+            "url": "https://www.epcg.com/cijene",
+            "date": null,
+            "needs_source": false
+        },
+        "param:network_fee_nt": {
+            "label": "REGAGEN, CEDIS privremene cijene 2026, tač. 3e",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:network_fee_vt": {
+            "label": "REGAGEN, CEDIS privremene cijene 2026, tač. 3e",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:network_losses_fee_nt": {
+            "label": "REGAGEN, CEDIS privremene cijene 2026, tač. 5d",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:network_losses_fee_vt": {
+            "label": "REGAGEN, CEDIS privremene cijene 2026, tač. 5d",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:nt_share_sunday": {
+            "label": "SPEC §8 (1/7)",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:oie_fee": {
+            "label": "EPCG cjenovnik 2026, Tabela 2, OIE2",
+            "url": "https://www.epcg.com/_next/static/media/table_2.4bd8a554.png",
+            "date": null,
+            "needs_source": false
+        },
+        "param:oie_free_kwh_month": {
+            "label": "Uredba o naknadi za OIE, Sl. list CG 29/19, čl. 4 — prvih 300 kWh mjesečno bez naknade",
+            "url": "https://regagen.co.me/wp-content/uploads/2021/12/20210325_Uredba_o_naknadi_za_podsticanje_proizvodnje_elektricne_energije_iz_obnovljivih_izvora_i_visokoefikasne_kogeneracije.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:panel_wp_per_m2": {
+            "label": "Trina Vertex S+ NEG9R.28, TSM_DE_2026_A (450 Wp / 1,998 m²)",
+            "url": "https://www-cdn.trinasolar.com/wwwstorage/sites/8/260227_Datasheet_Vertex-S_NEG9R.28_DE_2026_A_web.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:price_per_kwp": {
+            "label": "Emanuel Gruppe, 5 kW na mreži, cijena sa PDV-om (donja granica)",
+            "url": "https://emanuel-gruppe.me/solarni-paneli/ugradnja-za-kuce/",
+            "date": null,
+            "needs_source": false
+        },
+        "param:prosumer_max_kw": {
+            "label": "Zakon OIE (82/24), čl. 66 st. 1 t. 2 — gornja granica neto obračuna; iznad je komercijalna šema, van obima Voltisa",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:simplified_max_kw": {
+            "label": "Zakon OIE (82/24), čl. 62 st. 4 i čl. 66 st. 1 t. 1",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:usable_factor": {
+            "label": "NREL/TP-6A20-65298, Tabela 1 (0,70; isti za kose krovove jer Voltis računa na cijeloj površini vode, sa ivicama i preprekama)",
+            "url": "https://docs.nlr.gov/docs/fy16osti/65298.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:vat_rate": {
+            "label": "Zakon o PDV, prečišćeni tekst do 12/2026, čl. 24",
+            "url": "https://www.gov.me/en/documents/734c0a71-0f52-4e02-9407-f48a47673839",
+            "date": null,
+            "needs_source": false
+        },
+        "pvgis": {
+            "label": "PVGIS 5.3 (EU JRC)",
+            "url": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+            "date": "2026-12-04",
+            "needs_source": false
+        },
+        "rules": {
+            "label": "Pravila ekspertnog sistema Voltisa",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        },
+        "voltis": {
+            "label": "Proračun Voltisa",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        }
+    },
+    "stale": false,
+    "fetched_at": "2026-12-04T09:45:49Z"
+}

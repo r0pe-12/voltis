@@ -1,0 +1,261 @@
+{
+    "roof": {
+        "label": "Podgorica, kod ugla Dositeja Obradovića i Aerodromske",
+        "system_kw": {
+            "value": 3.9,
+            "unit": "kW",
+            "src": "rules"
+        }
+    },
+    "refreshed": {
+        "forecast": "2026-12-04T09:45:49Z",
+        "satellite": "2026-12-04T09:45:49Z"
+    },
+    "days": [
+        {
+            "day": "2026-11-28",
+            "expected_kwh": 2.95,
+            "measured_kwh": 1.83,
+            "measured_partial": false,
+            "actual_kwh": null
+        },
+        {
+            "day": "2026-11-29",
+            "expected_kwh": 10.16,
+            "measured_kwh": 6.66,
+            "measured_partial": false,
+            "actual_kwh": null
+        },
+        {
+            "day": "2026-11-30",
+            "expected_kwh": 10.86,
+            "measured_kwh": 11.72,
+            "measured_partial": false,
+            "actual_kwh": null
+        },
+        {
+            "day": "2026-12-01",
+            "expected_kwh": 11.58,
+            "measured_kwh": 12.06,
+            "measured_partial": false,
+            "actual_kwh": null
+        },
+        {
+            "day": "2026-12-02",
+            "expected_kwh": 11.39,
+            "measured_kwh": 12.01,
+            "measured_partial": false,
+            "actual_kwh": null
+        },
+        {
+            "day": "2026-12-03",
+            "expected_kwh": 10.84,
+            "measured_kwh": 11.8,
+            "measured_partial": false,
+            "actual_kwh": null
+        },
+        {
+            "day": "2026-12-04",
+            "expected_kwh": 9.95,
+            "measured_kwh": 1.69,
+            "measured_partial": true,
+            "actual_kwh": null
+        },
+        {
+            "day": "2026-12-05",
+            "expected_kwh": 10.72,
+            "measured_kwh": null,
+            "measured_partial": false,
+            "actual_kwh": null
+        }
+    ],
+    "orientation": [
+        {
+            "side": "south",
+            "yield": {
+                "value": 1402,
+                "unit": "kWh/kWp",
+                "src": "param:orientation_yield_south_30"
+            }
+        },
+        {
+            "side": "southeast",
+            "yield": {
+                "value": 1325,
+                "unit": "kWh/kWp",
+                "src": "param:orientation_yield_southeast_30"
+            }
+        },
+        {
+            "side": "east",
+            "yield": {
+                "value": 1123,
+                "unit": "kWh/kWp",
+                "src": "param:orientation_yield_east_30"
+            }
+        },
+        {
+            "side": "north",
+            "yield": {
+                "value": 767,
+                "unit": "kWh/kWp",
+                "src": "param:orientation_yield_north_30"
+            }
+        }
+    ],
+    "yearly": {
+        "kwh_year": {
+            "value": 4994,
+            "unit": "kWh",
+            "src": "pvgis"
+        },
+        "co2_kg_year": {
+            "value": 3691,
+            "unit": "kg",
+            "src": "param:emission_factor_ifi"
+        },
+        "fetched_at": "2026-12-04T09:45:49Z"
+    },
+    "facts": {
+        "system_loss": {
+            "value": 0.14,
+            "unit": "fraction",
+            "src": "param:system_loss"
+        },
+        "panel_wp_per_m2": {
+            "value": 225,
+            "unit": "Wp/m²",
+            "src": "param:panel_wp_per_m2"
+        },
+        "emission_factor": {
+            "value": 0.739,
+            "unit": "kg/kWh",
+            "src": "param:emission_factor_ifi"
+        },
+        "neighbor_radius": {
+            "value": 150,
+            "unit": "m",
+            "src": "param:neighbor_radius"
+        },
+        "simplified_max_kw": {
+            "value": 16,
+            "unit": "kW",
+            "src": "param:simplified_max_kw"
+        },
+        "cedis_decision_days": {
+            "value": 30,
+            "unit": "days",
+            "src": "param:cedis_decision_days"
+        }
+    },
+    "sources": {
+        "law:153-dev": {
+            "label": "CEDIS Procedura 153-DEV v1 o pojednostavljenom postupku priključenja kupaca-proizvođača",
+            "url": "https://cedis.me/wp-content/uploads/2026/04/ID-153-DEV-V1-Procedura-o-pojednostavljenom-postupku-prikljucenja-kupaca-proizvodaca-na-distributivni-sistem.pdf",
+            "date": "2025-09-25",
+            "needs_source": false
+        },
+        "law:oie": {
+            "label": "Zakon o korišćenju energije iz obnovljivih izvora (Sl. list CG 82/24)",
+            "url": "https://cedis.me/wp-content/uploads/2025/05/Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf",
+            "date": "2024-08-23",
+            "needs_source": false
+        },
+        "open-meteo-forecast": {
+            "label": "Open-Meteo Forecast (CC BY 4.0)",
+            "url": "https://open-meteo.com/en/docs",
+            "date": null,
+            "needs_source": false
+        },
+        "open-meteo-satellite": {
+            "label": "Open-Meteo Satellite Radiation (CC BY 4.0)",
+            "url": "https://open-meteo.com/en/docs/satellite-radiation-api",
+            "date": null,
+            "needs_source": false
+        },
+        "overture": {
+            "label": "Overture Maps Foundation, zgrade (ODbL)",
+            "url": "https://docs.overturemaps.org/guides/buildings",
+            "date": null,
+            "needs_source": false
+        },
+        "param:cedis_decision_days": {
+            "label": "Zakon OIE (82/24), čl. 62 st. 6",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:emission_factor_ifi": {
+            "label": "IFI v3.2 (UNFCCC), CM intermitentna, Montenegro",
+            "url": "https://unfccc.int/sites/default/files/resource/Harmonized_IFI_Default_Grid_Factors_2021_v3.2_0.xlsx",
+            "date": null,
+            "needs_source": false
+        },
+        "param:neighbor_radius": {
+            "label": "SPEC §6.2",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:orientation_yield_east_30": {
+            "label": "SPEC §6.1",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:orientation_yield_north_30": {
+            "label": "SPEC §6.1",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:orientation_yield_south_30": {
+            "label": "SPEC §6.1",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:orientation_yield_southeast_30": {
+            "label": "SPEC §6.1",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:panel_wp_per_m2": {
+            "label": "Trina Vertex S+ NEG9R.28, TSM_DE_2026_A (450 Wp / 1,998 m²)",
+            "url": "https://www-cdn.trinasolar.com/wwwstorage/sites/8/260227_Datasheet_Vertex-S_NEG9R.28_DE_2026_A_web.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:simplified_max_kw": {
+            "label": "Zakon OIE (82/24), čl. 62 st. 4 i čl. 66 st. 1 t. 1",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf",
+            "date": null,
+            "needs_source": false
+        },
+        "param:system_loss": {
+            "label": "PVGIS / SPEC §6.3",
+            "url": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+            "date": null,
+            "needs_source": false
+        },
+        "pvgis": {
+            "label": "PVGIS 5.3 (EU JRC)",
+            "url": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+            "date": null,
+            "needs_source": false
+        },
+        "rules": {
+            "label": "Pravila ekspertnog sistema Voltisa",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        },
+        "user": {
+            "label": "Unos korisnika",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        }
+    }
+}

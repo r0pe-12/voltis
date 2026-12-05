@@ -3,6 +3,9 @@
 use Dotenv\Dotenv;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\Contract;
 use Tests\TestCase;
 
 /*
@@ -63,3 +66,21 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->beforeEach(fn () => Http::preventStrayRequests())
     ->in('Feature');
+
+/*
+|--------------------------------------------------------------------------
+| Functions
+|--------------------------------------------------------------------------
+|
+| expectMatchesContract() checks a JSON response against the shape of a
+| contract fixture in resources/js/fixtures (rules in Tests\Support\Contract).
+|
+*/
+
+/**
+ * @param  TestResponse<covariant Response>  $response
+ */
+function expectMatchesContract(TestResponse $response, string $fixture): void
+{
+    Contract::assertMatches($response, $fixture);
+}

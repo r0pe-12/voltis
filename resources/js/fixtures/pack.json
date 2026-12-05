@@ -1,0 +1,79 @@
+{
+    "assessment_id": "9b1c7c1e-3f0a-4c1e-9a52-2f1d0c8e7a10",
+    "eligible": true,
+    "regime": "net_metering",
+    "building_type": "house",
+    "location": {
+        "value": "Podgorica",
+        "src": "emapa"
+    },
+    "parcel_no": {
+        "value": "2090/144",
+        "src": "emapa"
+    },
+    "cadastral_municipality": {
+        "value": "Podgorica III",
+        "src": "emapa"
+    },
+    "centroid": [42.43226, 19.27724],
+    "in_montenegro": true,
+    "installed_kw": {
+        "value": 3.9,
+        "unit": "kW",
+        "src": "rules"
+    },
+    "connection_kw": {
+        "value": 11,
+        "unit": "kW",
+        "src": "user"
+    },
+    "phases": 3,
+    "kwh_year": {
+        "value": 4994,
+        "unit": "kWh",
+        "src": "pvgis"
+    },
+    "kwh_month": {
+        "value": [246, 273, 409, 468, 533, 569, 620, 578, 460, 374, 244, 219],
+        "unit": "kWh",
+        "src": "pvgis"
+    },
+    "cedis_decision_days": {
+        "value": 30,
+        "unit": "days",
+        "src": "param:cedis_decision_days"
+    },
+    "assessed_at": "2026-12-04T09:45:49Z",
+    "sources": {
+        "emapa": {
+            "label": "© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore",
+            "url": "https://emapa.me",
+            "date": null,
+            "needs_source": false
+        },
+        "rules": {
+            "label": "Pravila ekspertnog sistema Voltisa",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        },
+        "user": {
+            "label": "Unos korisnika",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        },
+        "pvgis": {
+            "label": "PVGIS 5.3 (EU JRC)",
+            "url": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+            "date": "2026-12-04",
+            "needs_source": false
+        },
+        "param:cedis_decision_days": {
+            "label": "Zakon OIE (82/24), čl. 62 st. 6",
+            "url": "https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf",
+            "date": null,
+            "needs_source": false
+        }
+    }
+}

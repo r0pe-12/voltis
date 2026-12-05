@@ -1,0 +1,18 @@
+{
+    "candidates": [
+        {
+            "label": "Podgorica, Aerodromska 22",
+            "lat": 42.431993,
+            "lng": 19.277539,
+            "source": "emapa"
+        }
+    ],
+    "sources": {
+        "emapa": {
+            "label": "© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore",
+            "url": "https://emapa.me",
+            "date": null,
+            "needs_source": false
+        }
+    }
+}

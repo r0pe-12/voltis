@@ -1,0 +1,47 @@
+{
+    "source": "emapa",
+    "building_id": null,
+    "emapa_id": 173393,
+    "building_class": null,
+    "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [19.2772361, 42.4323531],
+                [19.2773565, 42.4322291],
+                [19.2772613, 42.4321798],
+                [19.2772139, 42.43223],
+                [19.2771435, 42.4323044],
+                [19.2772361, 42.4323531]
+            ]
+        ]
+    },
+    "area_m2": {
+        "value": 159.93,
+        "unit": "m²",
+        "src": "emapa"
+    },
+    "height_m": {
+        "value": 12,
+        "unit": "m",
+        "src": "emapa"
+    },
+    "num_floors": null,
+    "roof_shape": null,
+    "roof_code": "g",
+    "roof_direction_deg": null,
+    "parcel": {
+        "id": null,
+        "parcel_no": "2090/144",
+        "cadastral_municipality": "PODGORICA III",
+        "municipality": "Podgorica"
+    },
+    "sources": {
+        "emapa": {
+            "label": "© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore",
+            "url": "https://emapa.me",
+            "date": null,
+            "needs_source": false
+        }
+    }
+}

@@ -1,0 +1,55 @@
+{
+    "source": "overture",
+    "building_id": "ovt-showcase",
+    "emapa_id": null,
+    "building_class": "apartments",
+    "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [19.2772361, 42.4323531],
+                [19.2773565, 42.4322291],
+                [19.2772613, 42.4321798],
+                [19.2772139, 42.43223],
+                [19.2771435, 42.4323044],
+                [19.2772361, 42.4323531]
+            ]
+        ]
+    },
+    "area_m2": {
+        "value": 159.94827923323393,
+        "unit": "m²",
+        "src": "voltis"
+    },
+    "height_m": {
+        "value": 12.5,
+        "unit": "m",
+        "src": "overture"
+    },
+    "num_floors": {
+        "value": 4,
+        "src": "overture"
+    },
+    "roof_shape": "gabled",
+    "roof_code": null,
+    "roof_direction_deg": {
+        "value": 144,
+        "unit": "°",
+        "src": "overture"
+    },
+    "parcel": null,
+    "sources": {
+        "overture": {
+            "label": "Overture Maps Foundation, zgrade (ODbL)",
+            "url": "https://docs.overturemaps.org/guides/buildings",
+            "date": null,
+            "needs_source": false
+        },
+        "voltis": {
+            "label": "Proračun Voltisa",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        }
+    }
+}

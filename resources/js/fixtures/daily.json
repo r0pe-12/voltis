@@ -1,0 +1,247 @@
+{
+    "from": "2026-11-19",
+    "to": "2026-12-05",
+    "refreshed_at": {
+        "forecast": "2026-12-04T09:45:49Z",
+        "satellite": "2026-12-04T09:45:49Z"
+    },
+    "layers": {
+        "expected": {
+            "unit": "kWh",
+            "src": "open-meteo-forecast"
+        },
+        "measured": {
+            "unit": "kWh",
+            "src": "open-meteo-satellite"
+        },
+        "actual": {
+            "unit": "kWh",
+            "src": "user"
+        }
+    },
+    "days": [
+        {
+            "day": "2026-11-19",
+            "expected_kwh": null,
+            "measured_kwh": null,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-20",
+            "expected_kwh": 6.3,
+            "measured_kwh": 11.52,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-21",
+            "expected_kwh": 8.7,
+            "measured_kwh": 9.63,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-22",
+            "expected_kwh": 2.56,
+            "measured_kwh": 3.94,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-23",
+            "expected_kwh": 3.62,
+            "measured_kwh": 3.23,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-24",
+            "expected_kwh": 12.38,
+            "measured_kwh": 11.86,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-25",
+            "expected_kwh": 2.71,
+            "measured_kwh": 2.88,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-26",
+            "expected_kwh": 0.54,
+            "measured_kwh": 1.55,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-27",
+            "expected_kwh": 1.37,
+            "measured_kwh": 3.66,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-28",
+            "expected_kwh": 2.95,
+            "measured_kwh": 1.83,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-29",
+            "expected_kwh": 10.16,
+            "measured_kwh": 6.66,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-11-30",
+            "expected_kwh": 10.86,
+            "measured_kwh": 11.72,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-12-01",
+            "expected_kwh": 11.58,
+            "measured_kwh": 12.06,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-12-02",
+            "expected_kwh": 11.39,
+            "measured_kwh": 12.01,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-12-03",
+            "expected_kwh": 10.84,
+            "measured_kwh": 11.8,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        },
+        {
+            "day": "2026-12-04",
+            "expected_kwh": 9.95,
+            "measured_kwh": 1.69,
+            "actual_kwh": null,
+            "in_progress": true,
+            "measured_until": "2026-12-04T09:00:00Z"
+        },
+        {
+            "day": "2026-12-05",
+            "expected_kwh": 10.72,
+            "measured_kwh": null,
+            "actual_kwh": null,
+            "in_progress": false,
+            "measured_until": null
+        }
+    ],
+    "calibration": {
+        "k": {
+            "value": null,
+            "src": "voltis"
+        },
+        "deviation_before_pct": {
+            "value": null,
+            "unit": "%",
+            "src": "voltis"
+        },
+        "deviation_after_pct": {
+            "value": null,
+            "unit": "%",
+            "src": "voltis"
+        },
+        "window_days": null,
+        "usable_days": 0,
+        "min_days": {
+            "value": 14,
+            "unit": "days",
+            "src": "param:calibration_min_days"
+        },
+        "max_days": {
+            "value": 30,
+            "unit": "days",
+            "src": "param:calibration_max_days"
+        },
+        "k_min": {
+            "value": 0.6,
+            "src": "param:calibration_k_min"
+        },
+        "k_max": {
+            "value": 1.1,
+            "src": "param:calibration_k_max"
+        },
+        "computed_at": null
+    },
+    "sources": {
+        "open-meteo-forecast": {
+            "label": "Open-Meteo Forecast (CC BY 4.0)",
+            "url": "https://open-meteo.com/en/docs",
+            "date": null,
+            "needs_source": false
+        },
+        "open-meteo-satellite": {
+            "label": "Open-Meteo Satellite Radiation (CC BY 4.0)",
+            "url": "https://open-meteo.com/en/docs/satellite-radiation-api",
+            "date": null,
+            "needs_source": false
+        },
+        "user": {
+            "label": "Unos korisnika",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        },
+        "voltis": {
+            "label": "Proračun Voltisa",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        },
+        "param:calibration_min_days": {
+            "label": "SPEC §6.5",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:calibration_max_days": {
+            "label": "SPEC §6.5",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:calibration_k_min": {
+            "label": "SPEC §6.5",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "param:calibration_k_max": {
+            "label": "SPEC §6.5",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        }
+    }
+}

@@ -1,0 +1,80 @@
+{
+    "roofs": [
+        {
+            "id": 8,
+            "label": "Parcela 2090/144, Podgorica",
+            "roof_type": "gable",
+            "centroid": [42.43226, 19.27724],
+            "tilt_deg": {
+                "value": 30,
+                "src": "param:default_tilt_sloped"
+            },
+            "aspect_deg": {
+                "value": 55,
+                "src": "voltis"
+            },
+            "kwp": {
+                "value": 3.9,
+                "unit": "kWp",
+                "src": "rules"
+            },
+            "kwh_year": {
+                "value": 4994,
+                "unit": "kWh",
+                "src": "pvgis"
+            },
+            "forecast_fetched_at": null,
+            "satellite_fetched_at": null,
+            "created_at": "2026-12-04T09:50:00Z"
+        },
+        {
+            "id": 9,
+            "label": "Skupština Crne Gore, Podgorica",
+            "roof_type": "flat",
+            "centroid": [42.43988, 19.26045],
+            "tilt_deg": {
+                "value": 0,
+                "src": "voltis"
+            },
+            "aspect_deg": {
+                "value": 0,
+                "src": "voltis"
+            },
+            "kwp": {
+                "value": 10,
+                "unit": "kWp",
+                "src": "voltis"
+            },
+            "kwh_year": null,
+            "forecast_fetched_at": null,
+            "satellite_fetched_at": null,
+            "created_at": "2026-12-01T08:00:00Z"
+        }
+    ],
+    "sources": {
+        "param:default_tilt_sloped": {
+            "label": "SPEC §6.1",
+            "url": "docs/SPEC.md",
+            "date": null,
+            "needs_source": false
+        },
+        "voltis": {
+            "label": "Proračun Voltisa",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        },
+        "rules": {
+            "label": "Pravila ekspertnog sistema Voltisa",
+            "url": null,
+            "date": null,
+            "needs_source": false
+        },
+        "pvgis": {
+            "label": "PVGIS 5.3 (EU JRC)",
+            "url": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+            "date": null,
+            "needs_source": false
+        }
+    }
+}
