@@ -525,11 +525,11 @@ Ugovorni helper: klasa `Tests\Support\Contract` (PSR-4 `Tests\`) sa `assertMatch
 - Pydantic (`schemas.py`): `ModelParams(albedo: float 0..1, faiman_u0: float > 0, faiman_u1: float >= 0)`; `RoofIn(id: str, cell: str, lat: float, lon: float, tilt: float 0..90, aspect: float −180..180 uključivo, kwp: float > 0, gamma_pdc: float, loss: float 0..1, horizon: list[float] tačno 36)`; `WeatherHourIn(ts: datetime sa bilo kojim pomakom, normalizuje se u UTC, ghi, dni, dhi: float >= 0, temp: float, wind: float >= 0)`; `SimulateRequest(model: ModelParams, roofs: list[RoofIn], series: dict[str, list[WeatherHourIn]])`; `HourKwh(ts: datetime, kwh: float)`; `RoofResult(roof_id: str, hours: list[HourKwh])`; `SimulateResponse(results: list[RoofResult])`; `ValidateRequest(model: ModelParams, roof: RoofIn, tmy: list[WeatherHourIn], pvgis_kwh_year: float)`; `ValidateResponse(engine_kwh_year, pvgis_kwh_year, diff_pct: float)`.
 - `simulate_request.json`: krov 2090/144 (`aspect` 54, `tilt` 30, `kwp` 3.9, horizont iz `real-data.json`) + 48 sati iz `tests/Fixtures/sources/om_forecast.json`.
 
-- [ ] **Step 1: Napiši testove koji padaju** — `test_health`; `test_rejects_horizon_with_35_values` (422); `test_accepts_simulate_fixture_shape` (`SimulateRequest.model_validate_json` nad fixture-om ne baca).
-- [ ] **Step 2: Pokreni — FAIL** (`cd pv-engine && uv run pytest`)
-- [ ] **Step 3: Implementiraj** (`uv init --app`, zavisnosti `fastapi uvicorn pydantic pvlib pandas numpy`, dev `pytest httpx`)
-- [ ] **Step 4: Pokreni — PASS**; `php artisan dev` podigne `pv-engine` i `curl http://127.0.0.1:8001/health` vrati `{"status":"ok"}`
-- [ ] **Step 5: Commit** — `feat(pv-engine): service skeleton and request schemas`
+- [x] **Step 1: Napiši testove koji padaju** — `test_health`; `test_rejects_horizon_with_35_values` (422); `test_accepts_simulate_fixture_shape` (`SimulateRequest.model_validate_json` nad fixture-om ne baca).
+- [x] **Step 2: Pokreni — FAIL** (`cd pv-engine && uv run pytest`)
+- [x] **Step 3: Implementiraj** (`uv init --app`, zavisnosti `fastapi uvicorn pydantic pvlib pandas numpy`, dev `pytest httpx`)
+- [x] **Step 4: Pokreni — PASS**; `php artisan dev` podigne `pv-engine` i `curl http://127.0.0.1:8001/health` vrati `{"status":"ok"}`
+- [x] **Step 5: Commit** — `feat(pv-engine): service skeleton and request schemas`
 
 ---
 

@@ -1,0 +1,20 @@
+[project]
+name = "pv-engine"
+version = "0.1.0"
+description = "Voltis hourly PV production engine (pvlib, SPEC 6.4)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pvlib>=0.16.1",
+    "pydantic>=2.14.4",
+    "uvicorn>=0.55.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = ["httpx>=0.29.0", "pytest>=9.2.0"]
