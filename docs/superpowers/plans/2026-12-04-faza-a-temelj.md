@@ -219,7 +219,7 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 - `ImportBbox::boxes(): list<array{xmin: float, ymin: float, xmax: float, ymax: float}>` (čita `config('voltis.import_bbox')`; format je jedan ili više okvira `xmin,ymin,xmax,ymax` odvojenih sa `;`) — prazan string ili okvir koji nije tačno četiri broja → `InvalidArgumentException`. `ImportBbox::contains(float $lat, float $lng): bool` — `false` kad `boxes()` baca (prazan ili neispravan okvir), inače `true` kad je tačka u bar jednom okviru (granice uključive).
 - `SourceUnavailable(string $source, string $reason)`, `MissingParameter(string $key)`, `NotImplemented(string $what)`.
 
-- [ ] **Step 1: Napiši testove koji padaju** (tačne vrijednosti):
+- [x] **Step 1: Napiši testove koji padaju** (tačne vrijednosti):
   - GridCell: `forPoint(42.4411, 19.2636) === '42.4375_19.2625'`; `forPoint(42.43226, 19.27724) === '42.4375_19.2875'`; `forPoint(42.425, 19.25) === '42.4375_19.2625'`; `center('42.4375_19.2875') === ['lat' => 42.4375, 'lng' => 19.2875]`.
   - Aspect: `toCompass(0) = 180`, `toCompass(-90) = 90`, `toCompass(90) = 270`, `toCompass(180) = 0`, `toCompass(-180) = 0`; `fromCompass(234.4) ≈ 54.4`; `fromCompass(0) = 180`; `label(54) = 'jugozapad'`, `label(-2) = 'jug'`, `label(-90) = 'istok'`, `label(180) = 'sjever'`.
   - Horizon: `fromPvgisProfile` nad `docs/design/data/raw/pvgis_horizon.json` daje tačno `horizon.terrain_36_from_north_cw` iz `docs/design/data/real-data.json` (prvi element 3,8; deveti 5,3); `combine([1,2,…], [3,0,…])` uzima maksimum; `hash` dva ista niza je isti.
@@ -227,10 +227,10 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
   - Sources (test sam upisuje red `price_per_kwp` sa `needs_source` true): `info('param:price_per_kwp')['needs_source'] === true`; `collect(['pvgis','param:price_per_kwp'])` ima oba ključa.
   - OrientationFactor (`beforeEach` sam upisuje u tabelu `parameters` 8 redova `orientation_yield_*` sa vrijednostima iz tabele Task 6 — optimum 1411, south 1402, southeast 1325, southwest 1314, east 1123, west 1109, north 767, flat_0 1185; `valid_from` 2026-01-01, `needs_source` false — jer `ParametersSeeder` nastaje tek u Task 6; instanca `app(OrientationFactor::class)`; delta 1e-6): `forAspect(0)` = 1402/1411; `forAspect(-45)` = 1325/1411; `forAspect(22.5)` = 1358/1411; `forAspect(90)` = 1109/1411; `forRidge(144.4)` = (1314 − 205 · 9,4/45)/1411 ≈ 0,900905 (krov 2090/144: jugozapadna voda, aspect 54,4); `forRidge(324.4)` isto; `forRidge(90)` = 1402/1411 (sljeme istok–zapad → jug); `forRidge(0)` i `forRidge(180)` = 1123/1411 (istok bolji od zapada); `forAspect(135)` = (1109 + 767)/2/1411; `forAspect(-180)` = `forAspect(180)` = 767/1411; `forAspect(540)` = `forAspect(180)`; `DB::table('parameters')->where('key', 'orientation_yield_west_30')->update(['value' => null])` → `forAspect(60)` je `null`; obrisan red `orientation_yield_optimum` → `MissingParameter`. (Izmjene parametara uvijek prije prvog čitanja — `Parameters` kešira.)
   - ImportBbox: `'18.43,41.85,20.36,43.56'` → `boxes()` === `[['xmin' => 18.43, 'ymin' => 41.85, 'xmax' => 20.36, 'ymax' => 43.56]]`, `contains(42.43226, 19.27724)` `true`; dva okvira `'19.18,42.38,19.32,42.52;18.90,42.72,19.00,42.84'` → dva elementa, `contains(42.78, 18.95)` `true`, `contains(42.0683, 19.5126)` `false` (tačka van); dataset `''`, `'19.18,42.38,19.32'`, `'19.18,42.38,19.32,42.52;oops'` → `boxes()` baca `InvalidArgumentException`, a `contains(42.43226, 19.27724)` je `false`.
-- [ ] **Step 2: Pokreni — FAIL**
-- [ ] **Step 3: Implementiraj klase sa potpisima iz Interfaces**
-- [ ] **Step 4: Pokreni — PASS**
-- [ ] **Step 5: Commit** — `feat(foundation): grid cell, aspect, horizon, parameters, sources`
+- [x] **Step 2: Pokreni — FAIL**
+- [x] **Step 3: Implementiraj klase sa potpisima iz Interfaces**
+- [x] **Step 4: Pokreni — PASS**
+- [x] **Step 5: Commit** — `feat(foundation): grid cell, aspect, horizon, parameters, sources`
 
 ---
 
