@@ -13,6 +13,27 @@ jobs:
   ci:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgis/postgis:18-3.7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,6 +44,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
+          extensions: pdo_pgsql, pgsql
           tools: composer:v2
           coverage: none
 
@@ -30,9 +52,56 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
 
-      - name: Setup Application
-        run: composer setup
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: pv-engine
 
-      - name: Run CI Checks
-        run: composer ci:check
+      - name: Create test database
+        run: |
+          createdb voltis_testing
+          psql --dbname=voltis_testing --set=ON_ERROR_STOP=1 \
+            --command='CREATE EXTENSION IF NOT EXISTS postgis' \
+            --command='CREATE EXTENSION IF NOT EXISTS pg_trgm'
+
+      - name: Install dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          cp .env.example .env.testing
+          sed -i \
+            -e 's/^APP_ENV=.*/APP_ENV=testing/' \
+            -e 's/^DB_DATABASE=.*/DB_DATABASE=voltis_testing/' \
+            -e 's/^DB_USERNAME=.*/DB_USERNAME=postgres/' \
+            -e 's/^DB_PASSWORD=.*/DB_PASSWORD=postgres/' \
+            -e 's/^CACHE_STORE=.*/CACHE_STORE=array/' \
+            -e 's/^SESSION_DRIVER=.*/SESSION_DRIVER=array/' \
+            -e 's/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=sync/' \
+            -e 's/^MAIL_MAILER=.*/MAIL_MAILER=array/' \
+            .env.testing
+          php artisan key:generate --env=testing
+
+      - name: Build assets
+        run: npm run build
+
+      - name: Frontend checks
+        run: |
+          npm run check
+          npm run types:check
+          npm run test
+
+      - name: Backend checks
+        run: composer test
+
+      - name: pv-engine tests
+        working-directory: pv-engine
+        run: |
+          uv sync --locked
+          uv run pytest

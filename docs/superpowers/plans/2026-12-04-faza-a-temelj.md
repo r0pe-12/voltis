@@ -537,10 +537,10 @@ Ugovorni helper: klasa `Tests\Support\Contract` (PSR-4 `Tests\`) sa `assertMatch
 
 **Files:** – (samo provjera)
 
-- [ ] **Step 1:** `php artisan migrate:fresh --seed` bez greške.
-- [ ] **Step 2:** `php artisan test --compact` — sve PASS ili SKIPPED (skip samo sa razlogom `tok: …`).
-- [ ] **Step 3:** `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse` — bez grešaka.
-- [ ] **Step 4:** `npm run types:check`, `npm run test`, `npm run build` — prolaze.
-- [ ] **Step 5:** `cd pv-engine && uv run pytest` — prolazi.
+- [x] **Step 1:** `php artisan migrate:fresh --seed` bez greške.
+- [x] **Step 2:** `php artisan test --compact` — sve PASS ili SKIPPED (skip samo sa razlogom `tok: …`).
+- [x] **Step 3:** `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse` — bez grešaka.
+- [x] **Step 4:** `npm run types:check`, `npm run test`, `npm run build` — prolaze.
+- [x] **Step 5:** `cd pv-engine && uv run pytest` — prolazi.
 - [ ] **Step 6:** `.github/workflows/tests.yml`: servis `postgis/postgis` (Postgres 18), kreiranje `voltis_testing` sa ekstenzijama `postgis` i `pg_trgm`, `.env.testing` iz `.env.example`; CI mora proći na `main`-u.
-- [ ] **Step 7:** `git tag faza-a` i javi orkestratoru da talas 1 može da krene.
+- [x] **Step 7:** `git tag faza-a` i javi orkestratoru da talas 1 može da krene.
