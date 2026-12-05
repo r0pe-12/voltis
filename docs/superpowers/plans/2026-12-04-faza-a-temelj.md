@@ -46,7 +46,7 @@
 **Interfaces:**
 - Produces: `config('voltis.*')` ključevi: `pv_engine_url`, `nominatim_user_agent`, `emapa_base_url`, `overture_release`, `import_bbox`, `llm_enabled`, `demo_email`, `grid_cell_deg` (0.025), `timezone` (`Europe/Podgorica`).
 
-- [ ] **Step 1: Instaliraj alate i bazu za testove**
+- [x] **Step 1: Instaliraj alate i bazu za testove**
 
 ```bash
 brew install postgis duckdb tippecanoe
@@ -57,16 +57,16 @@ psql -h 127.0.0.1 -d voltis -c "SELECT PostGIS_Version();"
 
 Expected: verzija PostGIS-a (npr. `3.7 USE_GEOS=1 …`). Ako `CREATE EXTENSION postgis` padne zbog Postgres-a 18, prijavi orkestratoru (`hc send`) prije bilo čega drugog — ne mijenjaj verziju Postgres-a na svoju ruku.
 
-- [ ] **Step 2: Napiši test koji pada**
+- [x] **Step 2: Napiši test koji pada**
 
 `tests/Feature/Foundation/DatabaseTest.php`:
 - `it('has postgis and pg_trgm')` — `DB::scalar('select PostGIS_Version()')` nije prazno; `DB::scalar("select count(*) from pg_extension where extname = 'pg_trgm'")` = 1.
 - `it('blocks stray http in tests')` — `expect(fn () => Http::get('https://example.com'))->toThrow(Illuminate\Http\Client\StrayRequestException::class)`.
 - `it('speaks Montenegrin in validation')` — `__('validation.required', ['attribute' => 'email'])` sadrži `obavezno`.
 
-- [ ] **Step 3: Pokreni — očekuje se FAIL** (`php artisan test --compact tests/Feature/Foundation/DatabaseTest.php`; sqlite nema PostGIS)
+- [x] **Step 3: Pokreni — očekuje se FAIL** (`php artisan test --compact tests/Feature/Foundation/DatabaseTest.php`; sqlite nema PostGIS)
 
-- [ ] **Step 4: Podesi**
+- [x] **Step 4: Podesi**
 - `phpunit.xml`: samo `DB_CONNECTION=pgsql` (obriši `DB_DATABASE` i `DB_URL` iz phpunit.xml — ime test baze dolazi iz `.env.testing`, da svaki worktree toka ima svoju).
 - `.env.testing` (van gita; dodaj u `.gitignore`): kopija `.env` sa `APP_ENV=testing`, `DB_DATABASE=voltis_testing`, `CACHE_STORE=array`, `SESSION_DRIVER=array`, `QUEUE_CONNECTION=sync`, `MAIL_MAILER=array`. U `.env.example` dodaj napomenu da se pravi `.env.testing`.
 - `.gitignore`: dodaj `/.worktrees/`, `/.env.testing` i `/public/tiles/*.pmtiles` (pločice se grade skriptom, ne čuvaju u gitu).
@@ -76,9 +76,9 @@ Expected: verzija PostGIS-a (npr. `3.7 USE_GEOS=1 …`). Ako `CREATE EXTENSION p
 - `.env`: `SESSION_DRIVER=redis`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, `APP_LOCALE=cnr`, `APP_FALLBACK_LOCALE=en`; `APP_TIMEZONE` ostaje `UTC`.
 - `lang/cnr/validation.php`: sve poruke na crnogorskom (ijekavica), npr. `'required' => 'Polje :attribute je obavezno.'`.
 
-- [ ] **Step 5: Pokreni — očekuje se PASS**
+- [x] **Step 5: Pokreni — očekuje se PASS**
 
-- [ ] **Step 6: Commit** — `feat(foundation): postgis, testing database, stray request guard`
+- [x] **Step 6: Commit** — `feat(foundation): postgis, testing database, stray request guard`
 
 ---
 

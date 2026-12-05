@@ -13,6 +13,7 @@
 /vendor
 .env
 .env.backup
+/.env.testing
 .env.production
 .phpactor.json
 .phpunit.result.cache
@@ -50,3 +51,9 @@ __pycache__/
 # Fetched eMapa data stays out of the repo; see docs/permissions/emapa-2026-12-04.md
 /storage/app/emapa/
 /scripts/*/node_modules/
+
+# Stream worktrees
+/.worktrees/
+
+# Vector tiles are built by a script, never stored in git
+/public/tiles/*.pmtiles
