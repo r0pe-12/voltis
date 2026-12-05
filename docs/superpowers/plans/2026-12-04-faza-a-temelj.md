@@ -391,11 +391,11 @@ DTO-ovi (`App\Contracts\Data`, `final readonly class`, polja u ovom redu):
 **Interfaces:**
 - Produces: `FetchHourlySeries::handle(SeriesFetcher $fetcher): void`, `RecalibrateRoofs::handle(Calibrator $calibrator): void` (tijelo: `Roof::query()->lazyById()->each(fn (Roof $roof) => $calibrator->calibrate($roof))`), `RefreshAssessments::handle(AssessmentService $service): void` (tijelo: `$service->refreshStale()`) — tijela samo pozivaju servis (tokovi popunjavaju servise, ne poslove). Svi `ShouldQueue`, `$tries = 1`, `withoutOverlapping`.
 
-- [ ] **Step 1: Napiši test koji pada** — iz `Schedule` događaja: `FetchHourlySeries` sa izrazom `25 * * * *`, `RecalibrateRoofs` sa `0 3 * * *`, `RefreshAssessments` sedmično (`0 4 * * 1`); vremenska zona `Europe/Podgorica`.
-- [ ] **Step 2: Pokreni — FAIL**
-- [ ] **Step 3: Implementiraj**
-- [ ] **Step 4: Pokreni — PASS**
-- [ ] **Step 5: Commit** — `feat(foundation): jobs and schedule`
+- [x] **Step 1: Napiši test koji pada** — iz `Schedule` događaja: `FetchHourlySeries` sa izrazom `25 * * * *`, `RecalibrateRoofs` sa `0 3 * * *`, `RefreshAssessments` sedmično (`0 4 * * 1`); vremenska zona `Europe/Podgorica`.
+- [x] **Step 2: Pokreni — FAIL**
+- [x] **Step 3: Implementiraj**
+- [x] **Step 4: Pokreni — PASS**
+- [x] **Step 5: Commit** — `feat(foundation): jobs and schedule`
 
 ---
 
