@@ -161,8 +161,8 @@ Primjer je stvaran krov iz `docs/design/data/real-data.json` (parcela 2090/144, 
   "id": "uuid",
   "roof": {
     "area_m2": { "value": 159.93, "unit": "m²", "src": "emapa" },
-    "usable_area_m2": { "value": 90, "unit": "m²", "src": "param:usable_factor" },
-    "max_kwp": { "value": 15.3, "unit": "kWp", "src": "param:panel_wp_per_m2" },
+    "usable_area_m2": { "value": 112, "unit": "m²", "src": "param:usable_factor" },
+    "max_kwp": { "value": 25.2, "unit": "kWp", "src": "param:panel_wp_per_m2" },
     "aspect_deg": { "value": 54, "src": "emapa|overture|user|voltis" },
     "tilt_deg": { "value": 30, "src": "user|pvgis" },
     "centroid": [42.43226, 19.27724],
@@ -185,15 +185,15 @@ Primjer je stvaran krov iz `docs/design/data/real-data.json` (parcela 2090/144, 
     "warnings": []
   },
   "economics": {
-    "investment": { "value": 3900, "unit": "EUR", "src": "param:price_per_kwp" },
-    "savings_year": { "value": null, "unit": "EUR", "src": "voltis" },   // null dok tarife imaju needs_source
-    "payback_years": { "value": null, "unit": "years", "src": "voltis" },
-    "co2_kg_year": { "value": 4145, "unit": "kg", "src": "param:emission_factor_ifi" },
-    "breakdown": { /* po mjesecima i po stavkama računa */ }
+    "investment": { "value": 5070, "unit": "EUR", "src": "param:price_per_kwp" },     // 3,9 kWp × 1.300 €/kWp sa PDV-om
+    "savings_year": { "value": 508.23, "unit": "EUR", "src": "voltis" },   // null dok neka tarifa nema vrijednost ili ima needs_source
+    "payback_years": { "value": 10.0, "unit": "years", "src": "voltis" },
+    "co2_kg_year": { "value": 3691, "unit": "kg", "src": "param:emission_factor_ifi" },  // 4.994 kWh × 0,739
+    "breakdown": { /* po mjesecima i po stavkama računa (§13, P4); brojevi: docs/superpowers/plans/review/economics_reference.py */ }
   },
   "sources": {
     "pvgis": { "label": "PVGIS 5.3 (EU JRC)", "url": "...", "date": "2026-12-04", "needs_source": false },
-    "param:price_per_kwp": { "label": "Solari 5000+", "url": "...", "date": "2024-12", "needs_source": true }
+    "param:price_per_kwp": { "label": "Emanuel Gruppe, 5 kW na mreži, cijena sa PDV-om (donja granica)", "url": "https://emanuel-gruppe.me/solarni-paneli/ugradnja-za-kuce/", "date": null, "needs_source": false }
   }
 }
 ```
@@ -221,7 +221,7 @@ Isti za prognozu i satelit, bez spoljnih poziva, bez konstanti u kodu.
 {
   "roofs": [
     {"id": "...", "cell": "42.4375_19.2625", "lat": 42.44, "lon": 19.26,
-     "tilt": 30, "aspect": 0, "kwp": 5, "gamma_pdc": -0.0035, "loss": 0.14,
+     "tilt": 30, "aspect": 0, "kwp": 5, "gamma_pdc": -0.0029, "loss": 0.14,
      "horizon": [/*36 vrijednosti, od sjevera u smjeru kazaljke (§4)*/]}
   ],
   "series": {
@@ -399,17 +399,17 @@ Mapa se seli na `/mapa`. Landing je 3D priča na skrol: scena je zakačena preko
 
 ## 13. Odluke tima (4.12.2026)
 
-- **CO₂:** koristi se IFI harmonizovani faktor 0,83 kg/kWh (parametar `emission_factor_ifi`). Gdje dizajn prikazuje raspon 1.298–4.145 kg, aplikacija prikazuje jednu vrijednost (krov 2090/144: 4.145 kg/god) sa izvorom.
-- **Ušteda u eurima** se računa **sa PDV-om** (parametar `vat_rate`), jer korisnik tako plaća račun.
+- **CO₂:** koristi se IFI harmonizovani faktor 0,739 kg/kWh (parametar `emission_factor_ifi`; IFI v3.2, CM intermitentna, Crna Gora). Odluka P1 od 5.12.2026 (`docs/superpowers/plans/review/2026-12-04-odluke.md`, „Treći krug") zamjenjuje 0,83 kg/kWh iz odluke od 4.12. (IFI v2.0 iz 2019, zastarjelo). Gdje dizajn prikazuje raspon 1.298–4.145 kg, aplikacija prikazuje jednu vrijednost (krov 2090/144: 3.691 kg/god) sa izvorom.
+- **Ušteda u eurima** se računa **sa PDV-om** (parametar `vat_rate`) na razliku računa, jer korisnik tako plaća račun; isplata viška na kraju perioda je bez PDV-a.
+- **Ušteda po mjesecima (odluka P4, 5.12.2026):** obračunski period april–mart; proizvodnja i potrošnja se dijele na VT/NT (`nt_share_sunday`, `consumption_nt_share`); neto mjerenje (do `simplified_max_kw`) prenosi kWh depozit po tarifi, a ostatak se u martu plaća po `energy_price_vt/_nt` bez mreže i PDV-a; neto obračun (do `prosumer_max_kw`) daje mjesečni novčani kredit umanjen za `net_billing_discount`. OIE naknada ima prag `oie_free_kwh_month` (granični), popust važi samo za mjesec do `discount_max_kwh_period` (sve ili ništa). Naknada za gubitke ima VT i NT ključ (`network_losses_fee_vt`/`_nt`, P2), a stavka `breakdown.items.network_losses_fee` je njihov zbir. Showcase (5.000 kWh, bez popusta, procjena 4.12.2026): 508,23 €/god, povrat 10,0 god.
 - **Kontrolna grupa (SPEC §16):** orkestrator u Fazi C predlaže 20 zgrada u Podgorici (10 kosih, 10 ravnih); nezavisna „prava" orijentacija dolazi iz ručno mapiranog OSM `roof:direction` gdje postoji, inače je tim mjeri na ortofotu. Petar potvrđuje CSV.
-- **Tarife, mrežarina, naknade, popusti i parametri panela:** vrijednosti iz primarnih izvora pribavlja orkestrator, Petar potvrđuje; dotle `needs_source = true`.
+- **Tarife, mrežarina, naknade, popusti i parametri panela:** vrijednosti iz primarnih izvora su u seed-u (odluka P1, 5.12.2026; `docs/superpowers/plans/review/2026-12-05-tarife-istrazivanje.md`): cijene bez PDV-a, mrežne cijene po redu za 2026, 2027. i 2028, `price_per_kwp` 1.300 €/kWp sa PDV-om. `needs_source = true` ostaje samo za `assumed_building_height` (6,0 m, pretpostavka P+1).
 
-## 14. Otvoreno (ide u `parameters` sa `needs_source=true`)
+## 14. Otvoreno
 
-Ostaje iz SPEC §20. Tim ih potvrđuje do predaje. Posebno:
+Tarife, mrežarina, OIE naknada, popusti, PDV, emisioni faktor, `usable_factor`, `panel_wp_per_m2`, `gamma_pdc` i cijena po kWp su potvrđeni primarnim izvorima 5.12.2026. (odluke P1–P6, `docs/superpowers/plans/review/2026-12-05-tarife-istrazivanje.md`). Ostaje:
 
-- EPCG VT/NT cijene za 2026. i REGAGEN mrežarina;
-- emisioni faktor (IFI 0,83 ili prosjek mreže 0,26–0,36);
-- `usable_factor`, `panel_wp_per_m2`, `gamma_pdc`, `assumed_building_height`;
-- popusti EPCG (38 % i 21,5 %);
+- `assumed_building_height` (6 m, pretpostavka P+1; `needs_source = true`);
+- odluka EPCG o popustima za 2027. (do tada se računa sa popustima iz 2026.);
+- da li se naknada za predaju energije iz odluke REGAGEN 26/2902-22 (tač. 5c, 6c) odnosi na domaćinstva kupce-proizvođače;
 - domen, VPS, SMTP.

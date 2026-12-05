@@ -69,7 +69,7 @@ Sve tačke je orkestrator odlučio 4.12. i upisao u Fazu A i dizajn spec. Plan i
 
 ## Ugovor: primjer `assess.json` i oblici JSON kolona
 
-Primjer je stvaran ishod ugovornog zahtjeva `assess.request.json` (krov 2090/144, eMapa zgrada 173393, pripremu propisuje Faza A Task 9). Strana krova je 55 (orijentisani omotač, tok roof-geometry), a nagib je podrazumijevani za kosi krov. Proizvodnja je iz `tests/Fixtures/sources/pvgis_roof.json`. `usable_factor` i `panel_wp_per_m2` nemaju vrijednost, pa su `usable_area_m2` i `max_kwp` `null`. Tarife čekaju potvrdu, pa su ušteda i povrat `null`. Tekstovi pravila su iz plana `rules` (Task 3–5). Ako se tamo razlikuju, važi plan `rules`, jer ugovorni test provjerava samo oblik.
+Primjer je stvaran ishod ugovornog zahtjeva `assess.request.json` (krov 2090/144, eMapa zgrada 173393, pripremu propisuje Faza A Task 9). Strana krova je 55 (orijentisani omotač, tok roof-geometry), a nagib je podrazumijevani za kosi krov. Proizvodnja je iz `tests/Fixtures/sources/pvgis_roof.json`. Parametri su seed P1 (Faza A Task 6): `usable_factor` 0,70 i `panel_wp_per_m2` 225 daju `usable_area_m2` 112,0 m² (159,93 × 0,70) i `max_kwp` 25,2 kWp, pa R2 može da se provjeri. Tarife su potvrđene, pa su ušteda i povrat izračunati po planu `economics` (P4; brojevi iz `python3 docs/superpowers/plans/review/economics_reference.py`, slučaj `cases.showcase_seed`): investicija 3,9 × 1.300 = 5.070 €, ušteda 508,23 €/god, povrat 10,0 godina, CO₂ 4.994 × 0,739 = 3.691 kg. Tekstovi pravila su iz plana `rules` (Task 3–5). Ako se tamo razlikuju, važi plan `rules`, jer ugovorni test provjerava samo oblik.
 
 ```json
 {
@@ -90,8 +90,8 @@ Primjer je stvaran ishod ugovornog zahtjeva `assess.request.json` (krov 2090/144
   },
   "roof": {
     "area_m2": { "value": 159.93, "unit": "m²", "src": "emapa" },
-    "usable_area_m2": { "value": null, "unit": "m²", "src": "param:usable_factor" },
-    "max_kwp": { "value": null, "unit": "kWp", "src": "param:panel_wp_per_m2" },
+    "usable_area_m2": { "value": 112, "unit": "m²", "src": "param:usable_factor" },
+    "max_kwp": { "value": 25.2, "unit": "kWp", "src": "param:panel_wp_per_m2" },
     "aspect_deg": { "value": 55, "src": "voltis" },
     "tilt_deg": { "value": 30, "src": "param:default_tilt_sloped" },
     "centroid": [42.43226, 19.27724],
@@ -114,7 +114,7 @@ Primjer je stvaran ishod ugovornog zahtjeva `assess.request.json` (krov 2090/144
     "pack_eligible": true,
     "rules": [
       { "id": "R1", "fired": true, "title": "Snaga prati godišnju potrošnju", "explanation": "5.000 kWh ÷ 1.280 kWh po kWp ≈ 3,9 kWp.", "basis": "naše zaključivanje iz čl. 68" },
-      { "id": "R2", "fired": null, "title": "Krov ograničava snagu", "explanation": "Još ne možemo provjeriti: najveća snaga krova zavisi od dva parametra koja tim nije potvrdio.", "basis": "geometrija" },
+      { "id": "R2", "fired": false, "title": "Krov ograničava snagu", "explanation": "Ne važi: krov prima do 25,2 kWp, a ciljna snaga je 3,9 kWp.", "basis": "geometrija" },
       { "id": "R3", "fired": false, "title": "Priključna snaga ograničava", "explanation": "Ne važi: 3,9 kW je manje od priključne snage (11 kW).", "basis": "Zakon o OIE čl. 62 st. 1" },
       { "id": "R4", "fired": true, "title": "Do 16 kW: neto mjerenje", "explanation": "Pojednostavljeni postupak; CEDIS odlučuje u roku od 30 dana.", "basis": "čl. 62, 64, 66, 68" },
       { "id": "R5", "fired": false, "title": "Od 16 do 50 kW: neto obračun", "explanation": "Ne važi: 3,9 kW je do 16 kW.", "basis": "čl. 69" },
@@ -130,31 +130,31 @@ Primjer je stvaran ishod ugovornog zahtjeva `assess.request.json` (krov 2090/144
     "variants": []
   },
   "economics": {
-    "investment": { "value": 3900, "unit": "EUR", "src": "param:price_per_kwp" },
-    "savings_year": { "value": null, "unit": "EUR", "src": "voltis" },
-    "payback_years": { "value": null, "unit": "years", "src": "voltis" },
-    "co2_kg_year": { "value": 4145, "unit": "kg", "src": "param:emission_factor_ifi" },
+    "investment": { "value": 5070, "unit": "EUR", "src": "param:price_per_kwp" },
+    "savings_year": { "value": 508.23, "unit": "EUR", "src": "voltis" },
+    "payback_years": { "value": 10, "unit": "years", "src": "voltis" },
+    "co2_kg_year": { "value": 3691, "unit": "kg", "src": "param:emission_factor_ifi" },
     "breakdown": {
       "regime": "net_metering",
-      "status": "awaiting_tariffs",
+      "status": "complete",
       "valid_on": "2027-01-03",
-      "unconfirmed": ["energy_price_vt", "energy_price_nt", "network_fee_vt", "network_fee_nt", "network_losses_fee", "oie_fee", "oie_free_kwh_month", "vat_rate"],
+      "unconfirmed": [],
       "nt_share": 0.142857,
-      "kwh": { "production": 4994, "consumption": 5000, "self_covered": 4994, "surplus": 0 },
-      "items": { "energy": null, "network_fee": null, "network_losses_fee": null, "oie_fee": null, "surplus_energy": null, "discount": null, "vat": null },
+      "kwh": { "production": 4994, "consumption": 5000, "self_covered": 3913.3, "surplus": 1079.7 },
+      "items": { "energy": 186.45, "network_fee": 122.83, "network_losses_fee": 57.34, "oie_fee": 6.62, "surplus_energy": 56.6, "discount": 0, "vat": 78.38 },
       "discount": { "applied": false, "key": null, "rate": null },
       "months": [
-        { "month": 1, "kwh": 246, "savings": null }, { "month": 2, "kwh": 273, "savings": null },
-        { "month": 3, "kwh": 409, "savings": null }, { "month": 4, "kwh": 468, "savings": null },
-        { "month": 5, "kwh": 533, "savings": null }, { "month": 6, "kwh": 569, "savings": null },
-        { "month": 7, "kwh": 620, "savings": null }, { "month": 8, "kwh": 578, "savings": null },
-        { "month": 9, "kwh": 460, "savings": null }, { "month": 10, "kwh": 374, "savings": null },
-        { "month": 11, "kwh": 244, "savings": null }, { "month": 12, "kwh": 219, "savings": null }
+        { "month": 1, "kwh": 246, "savings": 36.12 }, { "month": 2, "kwh": 273, "savings": 36.36 },
+        { "month": 3, "kwh": 409, "savings": 94.18 }, { "month": 4, "kwh": 468, "savings": 38.1 },
+        { "month": 5, "kwh": 533, "savings": 38.68 }, { "month": 6, "kwh": 569, "savings": 39 },
+        { "month": 7, "kwh": 620, "savings": 39.45 }, { "month": 8, "kwh": 578, "savings": 39.08 },
+        { "month": 9, "kwh": 460, "savings": 38.03 }, { "month": 10, "kwh": 374, "savings": 37.26 },
+        { "month": 11, "kwh": 244, "savings": 36.1 }, { "month": 12, "kwh": 219, "savings": 35.88 }
       ]
     }
   },
   "sources": {
-    "param:usable_factor": { "label": "…", "url": null, "date": null, "needs_source": true },
+    "voltis": { "label": "…", "url": null, "date": null, "needs_source": false },
     "pvgis": { "label": "…", "url": "…", "date": "2026-12-04", "needs_source": false }
   },
   "stale": false,
@@ -162,7 +162,7 @@ Primjer je stvaran ishod ugovornog zahtjeva `assess.request.json` (krov 2090/144
 }
 ```
 
-`sources` u fixture-u Faza A puni izlazom `Sources::collect` nad svim ključevima ovog ishoda: `emapa`, `param:cedis_decision_days`, `param:default_tilt_sloped`, `param:emission_factor_ifi`, `param:energy_price_nt`, `param:energy_price_vt`, `param:network_fee_nt`, `param:network_fee_vt`, `param:network_losses_fee`, `param:nt_share_sunday`, `param:oie_fee`, `param:oie_free_kwh_month`, `param:panel_wp_per_m2`, `param:price_per_kwp`, `param:prosumer_max_kw`, `param:simplified_max_kw`, `param:usable_factor`, `param:vat_rate`, `pvgis`, `rules`, `voltis`. Bar jedan unos ima `url: null` i `date: null` (odluka N18; redosljed ključeva nije bitan). `sources.pvgis.date` je datum iz `fetched_at`.
+`sources` u fixture-u Faza A puni izlazom `Sources::collect` nad svim ključevima ovog ishoda: `emapa`, `param:cedis_decision_days`, `param:consumption_nt_share`, `param:default_tilt_sloped`, `param:emission_factor_ifi`, `param:energy_price_nt`, `param:energy_price_vt`, `param:network_fee_nt`, `param:network_fee_vt`, `param:network_losses_fee_nt`, `param:network_losses_fee_vt`, `param:nt_share_sunday`, `param:oie_fee`, `param:oie_free_kwh_month`, `param:panel_wp_per_m2`, `param:price_per_kwp`, `param:prosumer_max_kw`, `param:simplified_max_kw`, `param:usable_factor`, `param:vat_rate`, `pvgis`, `rules`, `voltis`. Bar jedan unos ima `url: null` i `date: null` (odluka N18; redosljed ključeva nije bitan). `sources.pvgis.date` je datum iz `fetched_at`.
 
 Oblici kolona tabele `assessments` (isti ishod; `AssessmentFactory::showcase()` i seed upisuju tačno ovo):
 
@@ -171,8 +171,8 @@ Oblici kolona tabele `assessments` (isti ishod; `AssessmentFactory::showcase()` 
   ```json
   {
     "area_m2": { "value": 159.93, "unit": "m²", "src": "emapa" },
-    "usable_area_m2": { "value": null, "unit": "m²", "src": "param:usable_factor" },
-    "max_kwp": { "value": null, "unit": "kWp", "src": "param:panel_wp_per_m2" },
+    "usable_area_m2": { "value": 112, "unit": "m²", "src": "param:usable_factor" },
+    "max_kwp": { "value": 25.2, "unit": "kWp", "src": "param:panel_wp_per_m2" },
     "aspect_deg": { "value": 55, "src": "voltis" },
     "tilt_deg": { "value": 30, "src": "param:default_tilt_sloped" },
     "centroid": [42.43226, 19.27724],
@@ -187,7 +187,7 @@ Oblici kolona tabele `assessments` (isti ishod; `AssessmentFactory::showcase()` 
 - **`economics`** = blok `economics` iz primjera i još `source_keys` (`Economics::$sourceKeys`, redom kako ih vrati kalkulator). Za krov van Crne Gore kolona je `NULL`:
 
   ```json
-  "source_keys": ["param:price_per_kwp", "param:simplified_max_kw", "param:prosumer_max_kw", "param:cedis_decision_days", "param:nt_share_sunday", "param:energy_price_vt", "param:energy_price_nt", "param:network_fee_vt", "param:network_fee_nt", "param:network_losses_fee", "param:oie_fee", "param:oie_free_kwh_month", "param:vat_rate", "voltis"]
+  "source_keys": ["param:price_per_kwp", "param:simplified_max_kw", "param:prosumer_max_kw", "param:cedis_decision_days", "param:nt_share_sunday", "param:consumption_nt_share", "param:energy_price_vt", "param:energy_price_nt", "param:network_fee_vt", "param:network_fee_nt", "param:network_losses_fee_vt", "param:network_losses_fee_nt", "param:oie_fee", "param:oie_free_kwh_month", "param:vat_rate", "voltis"]
   ```
 
 ## Global Constraints
@@ -446,7 +446,7 @@ git commit -m "feat(pvgis): PVcalc, horizon and optimal angles with cache and re
     - `outlineSource === 'user'`, `polygon` je `toEqual(contractRequest()['polygon'])` (tip `Polygon`, ne `MultiPolygon` iz baze);
     - `cadastralAreaM2 === 159.93`, `roofHeightM === 12.0`, `roofHeightSrc === 'emapa'`, `excludeBuildingKey === 'emapa:173393'`.
   - Isto sa obrisom `AssessFixtures::square(42.43226, 19.27724, 8)` uz `emapa_building_id: 173393` → `polygon` je taj kvadrat, a površina i visina su i dalje iz eMape.
-  - `it('leaves a drawn roof without height until the team sets an assumed height')` — `input()` → `outlineSource 'user'`, `roofHeightM null`, `roofHeightSrc null`, `excludeBuildingKey null`. Poslije `setParameter('assumed_building_height', 7.0, true)` i novog `app(RoofSubjectResolver::class)` → `7.0` i `'param:assumed_building_height'`.
+  - `it('gives a drawn roof the assumed height while the table has one')` — `input()` → `outlineSource 'user'`, `roofHeightM 6.0`, `roofHeightSrc 'param:assumed_building_height'` (seed P1: 6,0 m, `needs_source` true), `excludeBuildingKey null`. Poslije `setParameter('assumed_building_height', null, true)` i novog `app(RoofSubjectResolver::class)` → `roofHeightM null` i `roofHeightSrc null` (bez izmišljene visine).
   - `it('stores exactly the AssessRequest body')` — `$body = AssessFixtures::contractRequest()` → `array_keys(AssessInputData::toArray(AssessInputData::fromArray($body)))` je `toEqualCanonicalizing(array_keys($body))`, isto za `consumption` i `overrides`, a `toArray(fromArray($body))` je `toEqual($body)`.
   - `it('normalizes input for storage and comparison')`:
     - `AssessInputData::toArray(AssessFixtures::input(['overrides' => null]))['overrides']` je `['kwp' => null, 'price_per_kwp' => null, 'usable_factor' => null, 'panel_wp_per_m2' => null]`;
@@ -499,7 +499,7 @@ git commit -m "feat(assess): normalized input and roof subject from eMapa, Overt
 - [ ] **Step 1: Napiši test koji pada** — `RoofAssessorTest` (`beforeEach`: seed `ParametersSeeder` i `MontenegroBorderSeeder`, `PvgisFake::up()`):
   - `it('assesses the drawn showcase roof')` — `assess(AssessFixtures::input())`:
     - `areaM2` je `value` 159,95 ± 0,02 (katastar 159,93), `unit 'm²'`, `src 'user'`;
-    - `usableAreaM2 === ['value' => null, 'unit' => 'm²', 'src' => 'param:usable_factor']`, `maxKwp === ['value' => null, 'unit' => 'kWp', 'src' => 'param:panel_wp_per_m2']`;
+    - `usableAreaM2 === ['value' => 112.0, 'unit' => 'm²', 'src' => 'param:usable_factor']`, `maxKwp === ['value' => 25.2, 'unit' => 'kWp', 'src' => 'param:panel_wp_per_m2']` (seed P1: 159,95 · 0,70 = 111,97; · 0,225 = 25,19);
     - `aspectDeg === ['value' => 54.0, 'src' => 'user']`, `tiltDeg === ['value' => 30.0, 'src' => 'user']`;
     - `roofBlock()['centroid']` je 42,432266 / 19,27725 ± 0,000002, `in_montenegro === true`;
     - `horizon->terrain36 === AssessFixtures::terrain36()`, `buildings36 === null`, `combined36 === terrain36`;
@@ -510,8 +510,8 @@ git commit -m "feat(assess): normalized input and roof subject from eMapa, Overt
     - `areaM2 === ['value' => 159.93, 'unit' => 'm²', 'src' => 'emapa']`;
     - `usableAreaM2 === ['value' => 96.0, 'unit' => 'm²', 'src' => 'user']`;
     - `maxKwp === ['value' => 19.2, 'unit' => 'kWp', 'src' => 'user']`.
-  - `it('uses panel parameters once the team confirms them')` — `setParameter('usable_factor', 0.6)`, `setParameter('panel_wp_per_m2', 170.0)`, novi `app(RoofAssessor::class)`, nacrtan obris → `usableAreaM2 === ['value' => 96.0, 'unit' => 'm²', 'src' => 'param:usable_factor']`, a `maxKwp === ['value' => 16.3, 'unit' => 'kWp', 'src' => 'param:panel_wp_per_m2']` (159,95 · 0,6 · 0,17 = 16,31). `roofMaxKwp` je 16,31 ± 0,02 (nezaokružen).
-  - `it('hands the rules an unrounded roof maximum')` — iste dvije vrijednosti, obris `AssessFixtures::square(42.43226, 19.27724, 0.6)` (0,36 m²) → `maxKwp['value'] === 0.0` (prikaz), a `roofMaxKwp` je 0,0367 ± 0,001 i `> 0`. Bez `panel_wp_per_m2` → `roofMaxKwp === null`.
+  - `it('follows panel parameters from the table')` — `setParameter('usable_factor', 0.6)`, `setParameter('panel_wp_per_m2', 170.0)`, novi `app(RoofAssessor::class)`, nacrtan obris → `usableAreaM2 === ['value' => 96.0, 'unit' => 'm²', 'src' => 'param:usable_factor']`, a `maxKwp === ['value' => 16.3, 'unit' => 'kWp', 'src' => 'param:panel_wp_per_m2']` (159,95 · 0,6 · 0,17 = 16,31). `roofMaxKwp` je 16,31 ± 0,02 (nezaokružen).
+  - `it('hands the rules an unrounded roof maximum')` — iste dvije vrijednosti, obris `AssessFixtures::square(42.43226, 19.27724, 0.6)` (0,36 m²) → `maxKwp['value'] === 0.0` (prikaz), a `roofMaxKwp` je 0,0367 ± 0,001 i `> 0`. Poslije `setParameter('panel_wp_per_m2', null, true)` i novog `app(RoofAssessor::class)` → `roofMaxKwp === null` i `maxKwp['value'] === null`.
   - `it('takes area and height from eMapa for a sent outline')` — `insertShowcaseEmapa()`, `AssessInputData::fromArray(AssessFixtures::contractRequest())`:
     - `areaM2 === ['value' => 159.93, 'unit' => 'm²', 'src' => 'emapa']`;
     - `aspectDeg === ['value' => 55.0, 'src' => 'voltis']`, `tiltDeg === ['value' => 30.0, 'src' => 'param:default_tilt_sloped']` (korisnik nije poslao ni jedno);
@@ -522,7 +522,7 @@ git commit -m "feat(assess): normalized input and roof subject from eMapa, Overt
     - `aspectDeg === ['value' => 0.0, 'src' => 'voltis']`;
     - `PvgisFake::calls('optimal') === 1`.
   - `it('uses the default tilt for a sloped roof')` — `tilt_deg: null` → `['value' => 30.0, 'src' => 'param:default_tilt_sloped']` i `calls('optimal') === 0`.
-  - `it('passes roof height and exclusion key to the horizon')` — `$this->mock(HorizonBuilder::class)` hvata argumente `build`. Za eMapa unos: visina `12.0` i ključ `'emapa:173393'`. Za nacrtan obris: `0.0` i `null`. Vraća `new HorizonResult(terrain36(), null, terrain36(), Horizon::hash(terrain36()), ['pvgis'])`.
+  - `it('passes roof height and exclusion key to the horizon')` — `$this->mock(HorizonBuilder::class)` hvata argumente `build`. Za eMapa unos: visina `12.0` i ključ `'emapa:173393'`. Za nacrtan obris: `6.0` (`assumed_building_height` iz seed-a) i `null`; poslije `setParameter('assumed_building_height', null, true)` i novog `app(RoofAssessor::class)`: `0.0` i `null`. Vraća `new HorizonResult(terrain36(), null, terrain36(), Horizon::hash(terrain36()), ['pvgis'])`.
   - `it('rejects an outline it cannot repair')` — `polygon` sa dvije tačke (`[[19.26, 42.44], [19.2601, 42.44], [19.26, 42.44]]`) → `ValidationException`, `errors()['polygon'] === [T3]`, `PvgisFake::calls('printhorizon') === 0`.
   - `it('knows a roof outside Montenegro')` — `AssessFixtures::square(42.0683, 19.5126, 10)` (Skadar) → `roofBlock()['in_montenegro'] === false`, bez izuzetka.
   - `it('keeps the roof block keys stable')` — `array_keys(roofBlock()) === ['area_m2', 'usable_area_m2', 'max_kwp', 'aspect_deg', 'tilt_deg', 'centroid', 'in_montenegro', 'roof_height_m', 'aspect_method']`.
@@ -569,7 +569,7 @@ git commit -m "feat(assess): roof block with area, aspect, tilt, panel capacity 
     5. Kad je `rec.kwp !== null`:
        - `kwhYear = round(rec.kwp × pv.kwhYear)` i `kwhMonth[i] = round(rec.kwp × pv.kwhMonth[i])`;
        - `variants = variants->for(rec, kwhYear, aspect)` (`aspect` = vrijednost iz `AssessedRoof::$aspectDeg`);
-       - samo kad je `inMontenegro`: `econ = savings->calculate(new EconomicsInput(rec.kwp, kwhYear, kwhMonth, annual, hasDiscount, overrides.price_per_kwp))` i `co2 = co2->calculate(kwhYear)`. Van Crne Gore se ne zovu, a `economics` je `null`.
+       - samo kad je `inMontenegro`: `econ = savings->calculate(new EconomicsInput(rec.kwp, kwhYear, kwhMonth, annual, hasDiscount, overrides.price_per_kwp, consumption.kind === 'kwh_monthly' ? consumption.values : null))` i `co2 = co2->calculate(kwhYear)`. Van Crne Gore se ne zovu, a `economics` je `null`.
 
        Kad je `rec.kwp` `null`, baca se `ValidationException::withMessages(['consumption.value' => [T5]])` i ništa se ne upisuje (`assessments.kwp > 0`, dizajn spec §6.3).
     6. Upis (`forceFill`, pa `save`):
@@ -628,10 +628,12 @@ it('assesses the showcase roof like real-data.json', function () {
             'id' => 'R1', 'fired' => true, 'title' => 'Snaga prati godišnju potrošnju',
             'explanation' => '5.000 kWh ÷ 1.280 kWh po kWp ≈ 3,9 kWp.', 'basis' => 'naše zaključivanje iz čl. 68',
         ])
-        ->and($assessment->economics['investment'])->toBe(['value' => 3900.0, 'unit' => 'EUR', 'src' => 'param:price_per_kwp'])
-        ->and($assessment->economics['savings_year']['value'])->toBeNull()
-        ->and($assessment->economics['co2_kg_year'])->toBe(['value' => 4145.0, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'])
-        ->and($assessment->economics['breakdown']['status'])->toBe('awaiting_tariffs')
+        ->and($assessment->economics['investment'])->toBe(['value' => 5070.0, 'unit' => 'EUR', 'src' => 'param:price_per_kwp'])
+        ->and($assessment->economics['savings_year'])->toBe(['value' => 508.23, 'unit' => 'EUR', 'src' => 'voltis'])
+        ->and($assessment->economics['payback_years'])->toBe(['value' => 10.0, 'unit' => 'years', 'src' => 'voltis'])
+        ->and($assessment->economics['co2_kg_year'])->toBe(['value' => 3691.0, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'])
+        ->and($assessment->economics['breakdown']['status'])->toBe('complete')
+        ->and($assessment->roof_geometry['max_kwp'])->toBe(['value' => 25.2, 'unit' => 'kWp', 'src' => 'param:panel_wp_per_m2'])
         ->and($assessment->rules_fired['variants'])->toBe([])
         ->and(array_keys($assessment->roof_geometry))->toBe(['area_m2', 'usable_area_m2', 'max_kwp', 'aspect_deg', 'tilt_deg', 'centroid', 'in_montenegro', 'roof_height_m', 'aspect_method', 'horizon_source_keys'])
         ->and(array_keys($assessment->rules_fired))->toBe(['kwp', 'regime', 'pack_eligible', 'rules', 'warnings', 'variants'])
@@ -646,11 +648,11 @@ it('assesses the showcase roof like real-data.json', function () {
   `PvgisFake::endpoint(Request $r): ?string` je javna pomoćna metoda iz Task 2. Ostali testovi:
   - `it('keeps the power the user chose')` — `overrides.kwp: 5`:
     - `kwp === 5.0`, `kwh_year === 6402.0`;
-    - `economics.investment.value === 5000.0`;
+    - `economics.investment.value === 6500.0` (5 × 1.300);
     - `explanation` pravila R2 i R3 je `'Ne važi: snagu si izabrao sam (5 kWp).'`.
   - `it('keeps a chosen power above the connection but withholds the pack')` — `overrides.kwp: 12` → `kwp === 12.0`, `pack_eligible === false`, `warnings` sadrži `'Snaga (12 kW) prelazi priključnu snagu (11 kW): paket dokumenata se ne pravi.'`.
   - `it('refuses consumption too small for a system')` — `consumption.value: 50` → `ValidationException`, `errors()['consumption.value'] === [T5]`, `Assessment::count() === 0`.
-  - `it('refuses a bill it cannot convert yet')` — `consumption: {kind: bill_monthly_eur, value: 50, values: null}` → `ValidationException`, `errors()['consumption.value'] === [T1]`, `Http::recorded()` je prazan.
+  - `it('refuses a bill it cannot convert yet')` — `setParameter('energy_price_vt', null, true)` (seed P1 ima sve tarife, pa test sam briše jednu), novi servis, pa `consumption: {kind: bill_monthly_eur, value: 50, values: null}` → `ValidationException`, `errors()['consumption.value'] === [T1]`, `Http::recorded()` je prazan.
   - `it('refuses zero consumption')` — `kwh_monthly` sa 12 nula → `[T2]` i nijedan PVGIS poziv.
   - `it('reuses PVGIS answers for the same roof')` — dvaput isti unos → dva reda u `assessments`, `PvgisFake::calls('PVcalc') === 1`, `calls('printhorizon') === 1`.
   - `it('hands back the last result when PVGIS is down')`:
@@ -658,9 +660,11 @@ it('assesses the showcase roof like real-data.json', function () {
     - `Cache::flush()`, `PvgisFake::down()`, pa isti unos → `AssessmentUnavailable` sa `lastKnown->id` jednakim prvom id-u;
     - unos sa `connection_kw: 12` → `lastKnown === null`;
     - u bazi ostaje jedan red.
-  - `it('values savings once tariffs are confirmed, but not outside Montenegro')` — `setParameter` za `energy_price_vt` 0.10, `energy_price_nt` 0.05, `network_fee_vt` 0.04, `network_fee_nt` 0.02, `network_losses_fee` 0.01, `oie_fee` 0.01, `vat_rate` 0.21, `oie_free_kwh_month` 300 (`needsSource: false`; test vrijednosti iz plana economics):
-    - krov 2090/144 → `economics.savings_year.value === 862.92`, `economics.payback_years.value === 4.5`;
+  - `it('values savings with the seeded tariffs, but not outside Montenegro')` — seed P1 bez izmjena (brojevi iz `economics_reference.py`, `cases.showcase_seed`; isti kao plan `economics` Task 4):
+    - krov 2090/144 → `economics.savings_year.value === 508.23`, `economics.payback_years.value === 10.0`, `economics.breakdown.items.network_losses_fee === 57.34` (VT + NT);
     - `polygon: AssessFixtures::square(42.0683, 19.5126, 10)`, `roof_type: 'flat'` (Skadar, isti PVGIS fixture) → `in_montenegro === false`, `rules_fired.regime === 'out_of_scope'`, `kwp === 3.9`, `kwh_year === 4994.0`, a `economics` je `null` (ni `breakdown` ne postoji).
+  - `it('hides savings while a tariff waits for a source')` — `setParameter('vat_rate', 0.21, true)` i novi servis → `economics.savings_year.value === null`, `economics.payback_years.value === null`, `economics.breakdown.status === 'awaiting_tariffs'`, `economics.breakdown.unconfirmed === ['vat_rate']`, a `economics.investment.value === 5070.0`.
+  - `it('passes monthly consumption to the savings calculator')` — `consumption: {kind: kwh_monthly, value: null, values: [600 × 6, 200 × 6]}` i `$this->mock(SavingsCalculator::class, fn (MockInterface $m) => $m->shouldReceive('calculate')->andReturnUsing(function (EconomicsInput $in) use (&$captured) { $captured = $in; return app(NetMeteringSavingsCalculator::class)->calculate($in); }))` → `$captured->annualConsumptionKwh === 4800.0`, `$captured->consumptionKwhMonth === [600.0, 600.0, 600.0, 600.0, 600.0, 600.0, 200.0, 200.0, 200.0, 200.0, 200.0, 200.0]`; za unos `kwh_year` → `$captured->consumptionKwhMonth === null`.
   - `it('does not price a roof outside Montenegro')` — `$this->mock(SavingsCalculator::class)->shouldNotReceive('calculate')` i `$this->mock(Co2Calculator::class)->shouldNotReceive('calculate')`, Skadar kao gore → procjena je upisana, `economics === null`, `pack_eligible === false`.
   - `it('offers east and west variants for a roof facing north')` — `aspect_deg: 180` → R6 ima `fired === true`, a `rules_fired['variants']` je:
     `[['side' => 'istok', 'aspect_deg' => -90.0, 'kwh_year' => ['value' => 7312.0, 'unit' => 'kWh', 'src' => 'param:orientation_yield_east_30']], ['side' => 'zapad', 'aspect_deg' => 90.0, 'kwh_year' => ['value' => 7221.0, 'unit' => 'kWh', 'src' => 'param:orientation_yield_west_30']]]`
@@ -746,8 +750,8 @@ git commit -m "feat(assess): PVGIS production, rules, economics and CO2 in one s
     - 200 (ugovorni oblik provjerava sljedeći test: nacrtan krov ima `inputs.emapa_building_id: null`, a primjer `173393`, pa ga helper ne bi primio);
     - `production.kwp === ['value' => 3.9, 'src' => 'rules']`, `production.kwh_year.value === 4994.0`, `production.specific_yield.value === 1280.4`;
     - `roof.area_m2.src === 'user'`, `roof.aspect_deg === ['value' => 54.0, 'src' => 'user']`;
-    - `recommendation.pack_eligible === true`, `economics.co2_kg_year.value === 4145.0`;
-    - `sources` ima ključeve `pvgis`, `user`, `rules`, `voltis`, `param:price_per_kwp`, `param:emission_factor_ifi`, `param:usable_factor`, `param:panel_wp_per_m2`, a `sources['param:price_per_kwp']['needs_source'] === true` i `sources.pvgis.date === '2026-12-04'`;
+    - `recommendation.pack_eligible === true`, `economics.co2_kg_year.value === 3691.0`, `economics.savings_year.value === 508.23`;
+    - `sources` ima ključeve `pvgis`, `user`, `rules`, `voltis`, `param:price_per_kwp`, `param:emission_factor_ifi`, `param:usable_factor`, `param:panel_wp_per_m2`, `param:assumed_building_height` (visina nacrtanog krova), `param:network_losses_fee_vt` i `param:network_losses_fee_nt`, a `sources['param:price_per_kwp']['needs_source'] === false`, `sources['param:assumed_building_height']['needs_source'] === true` i `sources.pvgis.date === '2026-12-04'`;
     - `stale === false`, `fetched_at === '2026-12-04T10:45:00Z'`;
     - `json('inputs')` je `toEqual(AssessFixtures::request())`.
   - `it('answers the contract request for an eMapa building with its outline')` — `insertShowcaseEmapa()`, `postJson(route('api.assess'), AssessFixtures::contractRequest())` (`emapa_building_id` 173393 **i** `polygon`):
@@ -954,7 +958,7 @@ Expected: broj (offset u satima) i `int(48)`. Ako je `MISSING`: `hc send t151 "t
     - `it('refuses a TMY without the offset')` — kopija fixture-a bez `irradiance_time_offset` → `SourceUnavailable`.
   - `ValidateEngineCommandTest` (seed `ParametersSeeder`; krov `Roof::factory()->showcase()->create(['horizon_json' => AssessFixtures::terrain36(), 'aspect_deg' => 54.0])` — strana 54 kao u `pvgis_roof.json`, izuzetak odluke N6; `PvgisFake::up()`):
     - `it('compares the engine with PVGIS for a roof')` — `$this->mock(PvEngineClient::class)` očekuje `validate` jednom. `withArgs` provjerava:
-      - `roof['kwp'] === 1.0`, `roof['aspect'] === 54.0`, `roof['tilt'] === 30.0`, `roof['loss'] === 0.14`, `roof['gamma_pdc'] === -0.0035`, `roof['cell'] === '42.4375_19.2875'`, `roof['horizon'] === terrain36()`;
+      - `roof['kwp'] === 1.0`, `roof['aspect'] === 54.0`, `roof['tilt'] === 30.0`, `roof['loss'] === 0.14`, `roof['gamma_pdc'] === -0.0029` (seed P1), `roof['cell'] === '42.4375_19.2875'`, `roof['horizon'] === terrain36()`;
       - `count($r->tmy) === 48`, `$r->pvgisKwhYear === 1280.4`;
       - `$r->model === ['albedo' => 0.2, 'faiman_u0' => 25.0, 'faiman_u1' => 6.84]`.
 

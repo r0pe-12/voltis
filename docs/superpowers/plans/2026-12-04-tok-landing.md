@@ -40,20 +40,20 @@ Poslije pregleda (`docs/superpowers/plans/review/2026-12-04-odluke.md`, red `lan
      ],
      "yearly": {
        "kwh_year":    { "value": 4994, "unit": "kWh", "src": "pvgis" },
-       "co2_kg_year": { "value": 4145, "unit": "kg",  "src": "param:emission_factor_ifi" },
+       "co2_kg_year": { "value": 3691, "unit": "kg",  "src": "param:emission_factor_ifi" },
        "fetched_at": "2026-12-04T09:45:49Z"
      },
      "facts": {
        "system_loss":         { "value": 0.14, "unit": "fraction", "src": "param:system_loss" },
-       "panel_wp_per_m2":     { "value": null, "unit": "Wp/m²",    "src": "param:panel_wp_per_m2" },
-       "emission_factor":     { "value": 0.83, "unit": "kg/kWh",   "src": "param:emission_factor_ifi" },
+       "panel_wp_per_m2":     { "value": 225,  "unit": "Wp/m²",    "src": "param:panel_wp_per_m2" },
+       "emission_factor":     { "value": 0.739, "unit": "kg/kWh",  "src": "param:emission_factor_ifi" },
        "neighbor_radius":     { "value": 150,  "unit": "m",        "src": "param:neighbor_radius" },
        "simplified_max_kw":   { "value": 16,   "unit": "kW",       "src": "param:simplified_max_kw" },
        "cedis_decision_days": { "value": 30,   "unit": "days",     "src": "param:cedis_decision_days" }
      },
      "sources": {
        // tačno ovih 18 ključeva, sortirano; vrijednost svakog = Sources::info(<ključ>) poslije ParametersSeeder-a
-       // (Faza A ih ispisuje iz koda, ne ručno); param:panel_wp_per_m2 ima "needs_source": true
+       // (Faza A ih ispisuje iz koda, ne ručno); poslije odluke P1 nijedan od njih nema "needs_source": true
        "law:153-dev": { "label": "…", "url": "…", "date": "…", "needs_source": false },
        "law:oie": { … }, "open-meteo-forecast": { … }, "open-meteo-satellite": { … }, "overture": { … },
        "param:cedis_decision_days": { … }, "param:emission_factor_ifi": { … }, "param:neighbor_radius": { … },
@@ -98,7 +98,7 @@ Poslije pregleda (`docs/superpowers/plans/review/2026-12-04-odluke.md`, red `lan
 ## Odluke ovog plana
 
 - **7 dana, ne 14.** Okvir Landing 5 piše „posljednjih 14 dana", a dizajn spec §12.2 kaže 7; važi spec. Podnaslov grafikona: „koliko struje dnevno, kWh · posljednjih 7 dana i sjutra".
-- **CO₂ po odluci tima (§13):** umjesto kartice „nepotvrđeno" iz okvira Landing 6 prikazuje se jedna vrijednost (`yearly.co2_kg_year`) sa izvorom `param:emission_factor_ifi`; „nepotvrđeno" samo ako faktor ima `needs_source = true`. API čita CO₂ iz `economics.co2_kg_year` posljednje procjene showcase krova (izračunao ga je `pvgis-assess` ili seed) i ne zove `Co2Calculator`, pa landing ne zavisi od toka `economics`. Vrijednost faktora uvijek dolazi iz parametra `emission_factor_ifi`; nijedan broj CO₂ ni faktora nije u kodu landinga, a testovi ga uzimaju iz parametra ili fixture-a.
+- **CO₂ po odluci P1 (§13; faktor 0,739 kg/kWh, IFI v3.2, zamjenjuje 0,83 iz odluke tima od 4.12.):** umjesto kartice „nepotvrđeno" iz okvira Landing 6 prikazuje se jedna vrijednost (`yearly.co2_kg_year`) sa izvorom `param:emission_factor_ifi`; „nepotvrđeno" samo ako faktor ima `needs_source = true`. API čita CO₂ iz `economics.co2_kg_year` posljednje procjene showcase krova (izračunao ga je `pvgis-assess` ili seed) i ne zove `Co2Calculator`, pa landing ne zavisi od toka `economics`. Vrijednost faktora uvijek dolazi iz parametra `emission_factor_ifi`; nijedan broj CO₂ ni faktora nije u kodu landinga, a testovi ga uzimaju iz parametra ili fixture-a.
 - **Sat → lokalni dan po sredini sata:** `ts` je kraj sata (Open-Meteo), pa red pripada lokalnom danu (`Europe/Podgorica`) trenutka `ts − 30 min`. Isto pravilo koristi `monitoring-api` za `/daily`.
 - **Nepotpun dan kao u `/daily`:** sloj (`expected`, `measured`) je potpun kad ima vrijednost u svakom satu lokalnog dana (23/24/25 sati). Nepotpun prošli dan i sjutra → `null`, nikad djelimičan zbir kao cio dan. Jedino današnje izmjereno je zbir do sada, sa `measured_partial: true`. Isto pravilo ima `monitoring-api` (`DailyReport`), pa primjer krova na landingu i na Moj krov pokazuje iste brojeve.
 - **„Osvježeno u HH:MM"** pokazuje stariji od dva sloja (`forecast`, `satellite`), da nikad ne precijeni svježinu. Prag i format kao `monitoring-ui`: zastarjelo je kad je stariji sloj stariji od 120 min (tačno 120 min još nije; posao radi svaki sat, NFR-1), konstanta `STALE_AFTER_MINUTES = 120` u `lib/showcase-view.ts`; datum `d.M.` bez razmaka („3.12.") iz `formatDayMonth` Faze A (odluka N8), kao oznake grafikona i okvir Landing 5.
@@ -119,7 +119,7 @@ Poslije pregleda (`docs/superpowers/plans/review/2026-12-04-odluke.md`, red `lan
 - „Nema konstanti u kodu" i „nema izmišljenih vrijednosti": svaki broj koji landing prikazuje dolazi iz `/api/public/showcase` (i ima `<SourceBadge>`); dok se učitava — skelet; kad ne stigne — poruka, nikad rezervni broj (prototip ima `PCT = {jug: 100, …}` — **ne prepisivati**). Izuzetak su stilizovane vrijednosti scene iz MOTION-a (kamera, putanja sunca, vremenska traka 06:00–18:00) — to nijesu podaci.
 - Ušteda u eurima se ne prikazuje na landingu (dizajn spec §12.2).
 - Pregledač zove samo `/api/public/showcase` (preko `apiGet` iz `@/lib/api` i Wayfinder rute `api.public.showcase`) i statične fajlove iz `public/landing/`. Bez Google servisa.
-- Brojevi kroz `formatNumber` iz `@/lib/format` (`sr-Latn-ME`: 4.145; 3,9). Vrijeme u API-ju je UTC (`Y-m-d\TH:i:s\Z`); lokalni dan i prikaz vremena po `config('voltis.timezone')` / `Europe/Podgorica`.
+- Brojevi kroz `formatNumber` iz `@/lib/format` (`sr-Latn-ME`: 3.691; 3,9). Vrijeme u API-ju je UTC (`Y-m-d\TH:i:s\Z`); lokalni dan i prikaz vremena po `config('voltis.timezone')` / `Europe/Podgorica`.
 - Animira se samo `opacity`, `transform`, `pathLength`; trajanja i krive iz CSS varijabli tokena (`--ease-out`, `--ease-in-out`, `--duration-*`). Mete dodira ≥ 44 × 44 px.
 - Budžet (MOTION §7): JS za prvi prikaz ≤ 170 KB gzip; 3D dio lijeno, ≤ 250 KB gzip; 3D resursi ≤ 1,5 MB; statična slika ≤ 120 KB; scena kuće ≤ 80.000 trouglova i ≤ 60 poziva crtanja; `frameloop="demand"`; CLS 0.
 - Samo CC0 resursi (Poly Haven, ambientCG, Kenney), upisani u `docs/design/ASSETS.md` **prije** nego fajl uđe u repo.
@@ -319,12 +319,22 @@ it('serves facts with their sources and flags unconfirmed ones', function () {
     $response = $this->getJson('/api/public/showcase');
 
     expect($response->json('facts.system_loss'))->toEqual(['value' => 0.14, 'unit' => 'fraction', 'src' => 'param:system_loss'])
-        ->and($response->json('facts.panel_wp_per_m2.value'))->toBeNull()
-        ->and($response->json('sources')['param:panel_wp_per_m2']['needs_source'])->toBeTrue()
+        ->and($response->json('facts.panel_wp_per_m2'))->toEqual(['value' => 225, 'unit' => 'Wp/m²', 'src' => 'param:panel_wp_per_m2'])
+        ->and($response->json('sources')['param:panel_wp_per_m2']['needs_source'])->toBeFalse()
         ->and($response->json('facts.emission_factor'))->toEqual(['value' => app(Parameters::class)->value('emission_factor_ifi'), 'unit' => 'kg/kWh', 'src' => 'param:emission_factor_ifi'])
         ->and($response->json('facts.neighbor_radius.value'))->toEqual(150)
         ->and($response->json('facts.simplified_max_kw.value'))->toEqual(16)
         ->and($response->json('facts.cedis_decision_days.value'))->toEqual(30);
+});
+
+it('flags a fact whose parameter waits for a source', function () {
+    // seed P1 ima 225 bez needs_source; test sam postavlja stanje „nepotvrđeno" (odluka P5)
+    DB::table('parameters')->where('key', 'panel_wp_per_m2')->update(['value' => null, 'needs_source' => true]);
+
+    $response = $this->getJson('/api/public/showcase');
+
+    expect($response->json('facts.panel_wp_per_m2.value'))->toBeNull()
+        ->and($response->json('sources')['param:panel_wp_per_m2']['needs_source'])->toBeTrue();
 });
 
 it('lists a source for every src in the response', function () {
@@ -337,14 +347,14 @@ it('lists a source for every src in the response', function () {
 
 it('reads yearly production and CO2 from the latest assessment without the CO2 calculator', function () {
     $roof = Roof::query()->where('is_showcase', true)->sole();
-    ShowcaseFixtures::assessment($roof, 3000, 2490.0, '2026-11-01T08:00:00Z');
-    ShowcaseFixtures::assessment($roof, 4994, 4145.0, '2026-12-04T09:45:49Z');
+    ShowcaseFixtures::assessment($roof, 3000, 2217.0, '2026-11-01T08:00:00Z');
+    ShowcaseFixtures::assessment($roof, 4994, 3691.0, '2026-12-04T09:45:49Z');
     $this->mock(Co2Calculator::class)->shouldNotReceive('calculate');
 
     $yearly = $this->getJson('/api/public/showcase')->json('yearly');
 
     expect($yearly['kwh_year'])->toEqual(['value' => 4994, 'unit' => 'kWh', 'src' => 'pvgis'])
-        ->and($yearly['co2_kg_year'])->toEqual(['value' => 4145, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'])
+        ->and($yearly['co2_kg_year'])->toEqual(['value' => 3691, 'unit' => 'kg', 'src' => 'param:emission_factor_ifi'])
         ->and($yearly['fetched_at'])->toBe('2026-12-04T09:45:49Z');
 });
 
@@ -389,7 +399,7 @@ it('matches the showcase contract', function () {
         ShowcaseFixtures::seedDay($roof, $day, $expected, $measured, $day === '2026-12-04' ? 11 : null);
     }
     $roof->update(['forecast_fetched_at' => '2026-12-04T09:45:49Z', 'satellite_fetched_at' => '2026-12-04T09:45:49Z']);
-    ShowcaseFixtures::assessment($roof, 4994, 4145.0, '2026-12-04T09:45:49Z');
+    ShowcaseFixtures::assessment($roof, 4994, 3691.0, '2026-12-04T09:45:49Z');
 
     expectMatchesContract($this->getJson('/api/public/showcase'), 'showcase.json');
 });
@@ -619,7 +629,7 @@ expectVec(panelFlight(9, 0.3, home).position, [2.8, 14.4, -1]);
 expect(energyDrawn(0.5)).toBe(0); expect(energyDrawn(0.675)).toBeCloseTo(0.5); expect(energyDrawn(0.9)).toBe(1);
 ```
 
-`chapters/panels.test.tsx`: `it('shows panel facts with sources')` — tooltip (otvoren hover-om/dodirom) ima red „Koliko panela staje na krov" sa oznakom „nepotvrđeno" (vrijednost `null`, `needs_source`) i red „Gubici u kablovima i pretvaraču" sa „14 %" i `SourceBadge src="param:system_loss"`; nema reda „PANEL · HOVER". `it('renders the roof, house and grid nodes')` — tri čvora „Krov · proizvodnja", „Kuća · potrošnja", „Mreža · višak" i tvrdnja „Obračun je jednom godišnje, 1. aprila." sa badge-om zakona.
+`chapters/panels.test.tsx`: `it('shows panel facts with sources')` — tooltip (otvoren hover-om/dodirom) ima red „Koliko panela staje na krov" sa vrijednošću iz fixture-a (`` `${formatNumber(fixture.facts.panel_wp_per_m2.value!)} Wp/m²` ``, seed P1: 225) i `SourceBadge src="param:panel_wp_per_m2"`, bez oznake „nepotvrđeno"; kad test sam postavi `facts.panel_wp_per_m2.value` na `null` i `sources['param:panel_wp_per_m2'].needs_source` na `true` (P5) → isti red sa „nepotvrđeno" i bez broja; i red „Gubici u kablovima i pretvaraču" sa „14 %" i `SourceBadge src="param:system_loss"`; nema reda „PANEL · HOVER". `it('renders the roof, house and grid nodes')` — tri čvora „Krov · proizvodnja", „Kuća · potrošnja", „Mreža · višak" i tvrdnja „Obračun je jednom godišnje, 1. aprila." sa badge-om zakona.
 - [ ] **Step 2: Pokreni — FAIL**.
 - [ ] **Step 3: Implementiraj** po MOTION §2.6 i okviru Landing 4: 10 panela (`InstancedMesh` 1,45 × 0,06 × 1,62, 5 × 2, djeca grupe `house`) koji dolijeću; cijev r 0,05 `emissive sun-500` krov → zid → tlo → stub sa `setDrawRange` po `energyDrawn`, poslije toga crtice teku (1,2 s po ciklusu; `invalidate` u rAF samo dok je pogl. 4 aktivno i kartica vidljiva); stub (valjak 7,2 m + 2 prečke na (12, 0, 6,5)) vidljiv od pogl. 4; hover/dodir panela → `emissive 0 → 0,35` za 150 ms i tooltip (`opacity`, `y 4 → 0`, 150 ms; telefon: zatvaranje dodirom van); prozori opet svijetle od `t = 0,9`.
 - [ ] **Step 4: Pokreni — PASS**; snimak `?still=4` (1440, 390) pored `kadar-4-paneli-i-tok-energije-*.jpg`; ispravi razlike.
@@ -691,7 +701,7 @@ expect(drawWindow(0.1, 'expected')).toBe(0); expect(drawWindow(0.55, 'expected')
 const { yearly, facts, sources } = fixture; // brojevi CO₂ i faktora samo iz fixture-a, nikad zakucani u testu
 expect(co2View(facts.emission_factor, yearly, sources)).toEqual({ kind: 'yearly', kg: yearly.co2_kg_year.value, factor: facts.emission_factor.value });
 expect(co2View(facts.emission_factor, { ...yearly, co2_kg_year: { ...yearly.co2_kg_year, value: null } }, sources)).toEqual({ kind: 'factor', factor: facts.emission_factor.value });
-expect(factorText(0.83)).toBe('0,83'); expect(factorText(0.125)).toBe('0,125'); expect(factorText(0.1234)).toBe('0,123'); expect(factorText(1)).toBe('1');
+expect(factorText(0.739)).toBe('0,739'); expect(factorText(0.125)).toBe('0,125'); expect(factorText(0.1234)).toBe('0,123'); expect(factorText(1)).toBe('1');
 expect(co2View({ ...fixture.facts.emission_factor, value: null }, fixture.yearly, fixture.sources)).toEqual({ kind: 'unconfirmed' });
 expect(paperworkState(0.2).dev001).toBe('waiting'); expect(paperworkState(0.25).dev001).toBe('filled');
 expect(paperworkState(0.45).dev002.status).toBe('filling'); expect(paperworkState(0.45).dev002.progress).toBeCloseTo(0.5);

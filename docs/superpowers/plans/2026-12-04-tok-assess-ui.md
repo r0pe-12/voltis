@@ -38,7 +38,7 @@ Oba zahtjeva ovog toka su upisana u Fazu A; Task 1 samo provjerava da su primije
 - Tok mijenja **samo** `resources/js/pages/assess/` i `resources/js/features/assess/`. Jedine dozvoljene izmjene fajlova Faze A su u posljednjem zadatku (skidanje `->skip('tok: assess-ui')` i brisanje redova `// tok: assess-ui`, ako postoje). `contracts.ts`, `fixtures/`, `stores/`, `lib/api.ts`, `lib/format.ts`, `components/` (uključujući `source-badge.tsx` i `ui/*`), `layouts/`, `app.tsx`, `app.css`, `vite.config.ts`, `package.json` se samo čitaju. Nema novih npm paketa.
 - Prije koda aktiviraj skill-ove `inertia-react-development`, `wayfinder-development` i `tailwindcss-development`.
 - Tekst za korisnika je na crnogorskom (latinica, ijekavica) i tačno kao u sekciji **Tekstovi** ispod; svi tekstovi žive u `features/assess/copy.ts`. Kod, imena i komentari su na engleskom.
-- Brojevi kroz `formatNumber` iz `@/lib/format` (`sr-Latn-ME`): kWh, €, kg, kWh po kWp i m² bez decimala osim površine (2 decimale: 159,93); kWp i kW najviše 1 decimala bez nule na kraju (3,9; 11) i emisioni faktor najviše 2 (0,83) kroz `formatCompact` (Task 2); stepeni bez decimala; rok povrata 1 decimala. Datum `formatDate` iz `@/lib/format`, vrijeme `formatTime` (Task 2), oba u `Europe/Podgorica`.
+- Brojevi kroz `formatNumber` iz `@/lib/format` (`sr-Latn-ME`): kWh, €, kg, kWh po kWp i m² bez decimala osim površine (2 decimale: 159,93); kWp i kW najviše 1 decimala bez nule na kraju (3,9; 11) i emisioni faktor najviše 3 (0,739) kroz `formatCompact` (Task 2); stepeni bez decimala; rok povrata 1 decimala. Datum `formatDate` iz `@/lib/format`, vrijeme `formatTime` (Task 2), oba u `Europe/Podgorica`.
 - **Nema konstanti ni izmišljenih vrijednosti:** frontend ne računa proizvodnju, uštedu, najveću snagu krova ni pragove; svaki broj dolazi iz odgovora API-ja ili iz `GET /api/parameters`. `null` se prikazuje kao „—" uz stanje („čeka potvrdu tarife", „nepotvrđeno", „čeka parametar", „računa se u procjeni"), nikad kao 0. Podrazumijevani nagib i stranu krova bira server, pa ih forma ne šalje dok ih korisnik ne izabere (M13). Dozvoljene UI konstante: ponuđeni nagibi 10/20/30/40°, klizač 0–60°, korak napretka 800 ms, pravila R1–R3 uvijek vidljiva u skraćenoj listi, spisak ključeva tarifa koje traži konverter računa (`TARIFF_KEYS`, Task 4).
 - Uz svaki broj stoji `<SourceBadge>` (FR-14) kad je njegov `src` u rječniku izvora; vrijednost koja čeka tarifu dobija oznaku „nepotvrđeno". Rječnik izvora je stvaran (odluka M14): na Detaljima `roofSources(target, index)` = `sources` zgrade iz `GET /api/buildings/at` + izvori parametara + opis `user` (strana krova koju je korisnik postavio na mapi) istim tekstom kao tok `map` (Task 4); na Procjeni `result.sources`. Test ne smije sam dodati izvor koji produkcija nema.
 - Pregledač zove samo naš API kroz `@/lib/api` (`apiGet`, `apiPost`). Putanje stranica i API-ja iz Wayfinder-a (`@/routes`, `.url()`), nikad ručno pisani URL. U planu `api.assess`, `assess.result`, `pack` … označavaju Wayfinder rutu tog imena (tačan uvoz po Task 1).
@@ -96,7 +96,7 @@ Oba zahtjeva ovog toka su upisana u Fazu A; Task 1 samo provjerava da su primije
 
 1. **Broj u crnogorskom formatu** — korisnik upiše „5.000" kWh ili „3,9" kW; mora otići 5000 i 3,9, ne 5 ni greška. → testovi u Task 2 i Task 6.
 2. **Osvježena stranica ili link `/procjena/{id}` bez stanja u memoriji** — procjena iz `sessionStorage` ili API-ja, inače stanje „Ova procjena nije dostupna"; nikad prazan ekran ni pad. → Task 4 i Task 8.
-3. **`null` i `needs_source`** (ušteda, rok povrata, najveća snaga krova, R2 `fired: null`) — „—" uz „nepotvrđeno"/„čeka parametar", nikad „0 €", „NaN" ni brojač. → Task 5 i Task 7.
+3. **`null` i `needs_source`** (ušteda, rok povrata, najveća snaga krova, R2 `fired: null`) — „—" uz „nepotvrđeno"/„čeka parametar", nikad „0 €", „NaN" ni brojač. Seed P1 i showcase primjer više nemaju ta stanja (tarife i parametri panela imaju vrijednost, R2 je `false`), pa ih testovi sami postavljaju (odluka P5). → Task 5 i Task 7.
 4. **PVGIS ne odgovara (503), throttle (429), 422 na potrošnji, dupli klik** — jedna poruka na crnogorskom (422 na `consumption.value` ispod polja potrošnje, uz `Unesi u kWh` za račun), unos ostaje, ide tačno jedan zahtjev; zastarjeli rezultat (`stale`) nosi datum. → Task 4, Task 6 i Task 8.
 5. **Krov van CG, zgrada sa više stanova, snaga iznad priključka** — nema dugmeta „Pripremi dokumentaciju"; za zgradu stoji objašnjenje R12. → Task 7 i Task 8.
 
@@ -115,9 +115,9 @@ Dodatno pokriveno u zadacima: ravan krov ne šalje azimut (Task 3), izbor druge 
 - [ ] **Step 3:** `sed -n '1,400p' resources/js/types/contracts.ts` — zapiši tačna imena polja tipova iz tabele „Pretpostavljena polja ugovora". `AssessResponse` ima `fetched_at`, `stale`, `inputs` i `recommendation.variants`; `AssessRequest` ima `emapa_building_id`; `BuildingAtResponse` ima `building_class`, a `area_m2` i `num_floors` su `Sourced<number> | null`; postoji `RoofStoreRequest` sa `assessment_id`; `ParametersResponse` je `{ parameters: ParameterItem[] }`; `ApiError` ima konstruktor `(status, message, errors = {})`. `AssessResponse.economics` je `… | null` (odluka M11: van CG cijeli objekat `null`). Ako nešto od ovoga fali, idi na Step 8 (javi i stani). Svako odstupanje upiši na vrh svog radnog dnevnika i koristi imena iz `contracts.ts`.
 - [ ] **Step 4:** `ls resources/js/fixtures/ && grep -c '' resources/js/fixtures/{assess,assess.request,buildings-at.emapa,buildings-at.overture,parameters}.json` → svih pet postoji.
   - `assess.request.json` je tačno pin Faze A: `building_id: null`, `emapa_building_id: 173393`, `polygon` = `outline_lonlat` (7 decimala), `roof_type: "gable"`, `tilt_deg: null`, `aspect_deg: null`, `consumption {kwh_year, 5000, null}`, `connection_kw: 11`, `phases: 3`, `has_discount: false`, `building_type: "house"`, sva četiri `overrides` `null`.
-  - `assess.json` (stvarni ishod za taj zahtjev, po primjeru plana `pvgis-assess`) sadrži `4994`, `1280.4`, `3900`, `4145` i 12 mjesečnih vrijednosti (`246` … `219`); `inputs` je jednak `assess.request.json`; `economics.savings_year.value` i `payback_years.value` su `null` (tarife čekaju izvor); `co2_kg_year.src` je `param:emission_factor_ifi`; `recommendation.variants` je `[]`; `fetched_at` je `2026-12-04T09:45:49Z`; ključevi `sources` uključuju `voltis` i `emapa`.
+  - `assess.json` (stvarni ishod za taj zahtjev, po primjeru plana `pvgis-assess`) sadrži `4994`, `1280.4`, `5070`, `3691` i 12 mjesečnih vrijednosti (`246` … `219`); `inputs` je jednak `assess.request.json`; `economics.savings_year.value` je `508.23`, `payback_years.value` `10`, `breakdown.status` `complete` (seed P1, skripta `review/economics_reference.py`); `roof.max_kwp.value` je `25.2`, R2 `fired: false`; `co2_kg_year.src` je `param:emission_factor_ifi`; `recommendation.variants` je `[]`; `fetched_at` je `2026-12-04T09:45:49Z`; ključevi `sources` uključuju `voltis` i `emapa`.
   - `buildings-at.emapa.json` ima `parcel.cadastral_municipality: "PODGORICA III"`, `area_m2.src: "emapa"`, `sources` samo sa `emapa`; `buildings-at.overture.json` ima `building_class`, `num_floors` i `area_m2.src: "voltis"`.
-  - `parameters.json` sadrži ključeve `price_per_kwp` (vrijednost 1000), `default_tilt_sloped` (30), `usable_factor`, `panel_wp_per_m2`, `discount_rate_a`, sve ključeve iz `TARIFF_KEYS` (Task 4) i bar jedan `fixed_fee_monthly_le_*` (ako fali neki, Task 4 test gradi `ParametersResponse` sam).
+  - `parameters.json` sadrži ključeve `price_per_kwp` (vrijednost 1300, `needs_source: false`), `default_tilt_sloped` (30), `usable_factor`, `panel_wp_per_m2`, `discount_rate_a`, sve ključeve iz `TARIFF_KEYS` (Task 4) i bar jedan `fixed_fee_monthly_le_*` (ako fali neki, Task 4 test gradi `ParametersResponse` sam).
 - [ ] **Step 5:** `sed -n '1,200p' resources/js/stores/{map,assessment}.ts resources/js/lib/{api,format}.ts resources/js/components/source-badge.tsx resources/js/test/setup.ts` → postoje `useMapStore` (`select`, `setAspect`, `clear`, `finishDrawing`), `useAssessmentStore` (`setDraft` plitko spaja, `reset` briše `draft` i `result`), `apiGet`, `apiPost`, `ApiError`, `formatNumber`, `formatDate`, `SourceBadge` sa potpisima iz Faze A Task 10; `setup.ts` uvozi `@testing-library/jest-dom/vitest`, ima `afterEach(cleanup)` i jsdom dodatke, a `vite.config.ts` ga ima u `test.setupFiles`. Zapiši kako `lib/api.ts` bira primjer u režimu `VITE_USE_FIXTURES`.
 - [ ] **Step 6:** `cat resources/js/pages/assess/{details,result}.tsx resources/js/app.tsx routes/web/pages.php` → ljušture postoje; zapiši kako stranica dobija layout i props (`result` dobija `assessment: string`, bez vezivanja modela). `ls resources/js/routes resources/js/routes/api` → postoje `map`, `assess.details`, `assess.result`, `pack`, `login`, `roofs.show`, `sources`, `api.assess`, `api.parameters`, `api.roofs.store`, `api.assessments.show`.
 - [ ] **Step 7:** `grep -n "auth" app/Http/Middleware/HandleInertiaRequests.php` → dijeli se `auth.user` (ili `null`). `ls resources/js/components/ui/` → postoje `button`, `toggle-group`, `slider`, `skeleton`, `badge`.
@@ -158,7 +158,7 @@ it.each(['', 'abc', '5.000 kWh', '1,2,3', '12.34.5'])('rejects %s', (input) =>
 it('formats input numbers', () => {
   expect(formatCompact(11, 1)).toBe('11');
   expect(formatCompact(3.905, 1)).toBe('3,9');
-  expect(formatCompact(0.83, 2)).toBe('0,83');
+  expect(formatCompact(0.739, 3)).toBe('0,739');
   expect(formatInputNumber(5000)).toBe('5.000');
   expect(formatInputNumber(3.9)).toBe('3,9');
   expect(parseLocaleNumber(formatInputNumber(45.5))).toBe(45.5);
@@ -235,7 +235,7 @@ it('draws a metric square as a square', () => {
   - `toAssessRequest(form: DetailsForm, target: RoofTarget): AssessRequest` — samo za formu bez grešaka; `emapa_building_id = target.emapaId`; `tilt_deg = form.tiltTouched ? form.tiltDeg : null`; `aspect_deg = roofType === 'flat' ? null : target.aspectDeg` (M13: `null` kad korisnik nije okretao)
   - `toDraft(form: DetailsForm, target: RoofTarget | null): Partial<AssessRequest>` — samo polja koja se mogu pročitati, uz `building_id`, `emapa_building_id`, `polygon` krova; `tilt_deg` i `aspect_deg` po istom pravilu kao `toAssessRequest` (uvijek prisutni, `null` kad ih korisnik nije postavio — `setDraft` plitko spaja, pa `null` briše staru vrijednost)
   - `session.ts`: `saveDetailsSession(state: { target: RoofTarget; form: DetailsForm | null }): void`, `loadDetailsSession(): { target: RoofTarget; form: DetailsForm | null } | null` (ključ `voltis-assess`, oblik `{ v: 1, target, form }`), `rememberAssessment(result: AssessResponse): void`, `recallAssessment(id: string): AssessResponse | null` (ključ `voltis-assess-result`, samo posljednja). Svako čitanje i pisanje u `try/catch`; neispravan JSON ili drugi `v` → `null`.
-  - `test-support/showcase.ts`: `showcaseTarget(): RoofTarget` (= `roofTargetFromMap` nad `@/fixtures/buildings-at.emapa.json`, `aspectDeg: null` jer korisnik nije okretao strelicu), `SHOWCASE_REQUEST: AssessRequest` (= `@/fixtures/assess.request.json` bez izmjena: eMapa zgrada 173393 sa obrisom, `tilt_deg: null`, `aspect_deg: null` jer korisnik nije dirao nagib ni strelicu; jednak zahtjevu koji forma pravi u Step 1), `SHOWCASE_RULES` (12 pravila: `fired` redom `[true, null, false, true, false, false, false, false, true, true, false, false]`; naslovi i objašnjenja R1–R4 i R10 sa ekrana `procjena-1440.png`, ostala `Pravilo Rn`), `showcaseAssessment(overrides?: DeepPartial<AssessResponse>): AssessResponse` (= `@/fixtures/assess.json` (već nosi `fetched_at: '2026-12-04T09:45:49Z'`, `stale: false`, `inputs` = `SHOWCASE_REQUEST`, `variants: []`) + `SHOWCASE_RULES`; `overrides` se spajaju rekurzivno, a nizovi se zamjenjuju; `DeepPartial<T>` je definisan u istom fajlu). Indeks parametara testovi prave samo iz `@/fixtures/parameters.json` kroz `indexParameters` (Task 4) — ručno sastavljen indeks sa izvorima koje produkcija nema nije dozvoljen (M14).
+  - `test-support/showcase.ts`: `showcaseTarget(): RoofTarget` (= `roofTargetFromMap` nad `@/fixtures/buildings-at.emapa.json`, `aspectDeg: null` jer korisnik nije okretao strelicu), `SHOWCASE_REQUEST: AssessRequest` (= `@/fixtures/assess.request.json` bez izmjena: eMapa zgrada 173393 sa obrisom, `tilt_deg: null`, `aspect_deg: null` jer korisnik nije dirao nagib ni strelicu; jednak zahtjevu koji forma pravi u Step 1), `SHOWCASE_RULES` (12 pravila: `fired` redom `[true, false, false, true, false, false, false, false, true, true, false, false]`, kao `recommendation.rules` primjera `pvgis-assess`; naslovi i objašnjenja R1–R4 i R10 sa ekrana `procjena-1440.png`, ostala `Pravilo Rn`), `showcaseAssessment(overrides?: DeepPartial<AssessResponse>): AssessResponse` (= `@/fixtures/assess.json` (već nosi `fetched_at: '2026-12-04T09:45:49Z'`, `stale: false`, `inputs` = `SHOWCASE_REQUEST`, `variants: []`) + `SHOWCASE_RULES`; `overrides` se spajaju rekurzivno, a nizovi se zamjenjuju; `DeepPartial<T>` je definisan u istom fajlu). Indeks parametara testovi prave samo iz `@/fixtures/parameters.json` kroz `indexParameters` (Task 4) — ručno sastavljen indeks sa izvorima koje produkcija nema nije dozvoljen (M14).
 
 - [ ] **Step 1: Napiši testove koji padaju**
 
@@ -408,7 +408,7 @@ it('survives blocked or corrupt storage', () => {
   - `type ParameterIndex = { sources: Record<string, SourceInfo>; values: Record<string, number | null> }`
   - `indexParameters(response: ParametersResponse): ParameterIndex` — za svaki `response.parameters[i]`: `sources['param:<key>'] = item.source`, `values[key] = item.value`
   - `useParameters(): { index: ParameterIndex; status: 'loading' | 'ready' | 'failed' }` — jedan `apiGet` po učitavanju stranice (promise keširan na nivou modula, `resetParametersCache()` za testove); greška → prazan indeks i `failed`
-  - `TARIFF_KEYS = ['energy_price_vt', 'energy_price_nt', 'network_fee_vt', 'network_fee_nt', 'network_losses_fee', 'oie_fee', 'oie_free_kwh_month', 'vat_rate', 'consumption_nt_share'] as const` — ključevi koje `ConsumptionConverter` čita za račun u € (plan `economics`, Task 5 Step 3: `PRICE_KEYS` + `oie_free_kwh_month`, `vat_rate`, `consumption_nt_share`)
+  - `TARIFF_KEYS = ['energy_price_vt', 'energy_price_nt', 'network_fee_vt', 'network_fee_nt', 'network_losses_fee_vt', 'network_losses_fee_nt', 'oie_fee', 'oie_free_kwh_month', 'vat_rate', 'consumption_nt_share'] as const` — ključevi koje `ConsumptionConverter` čita za račun u € (plan `economics`, Task 5 Step 3: `PRICE_KEYS` + `oie_free_kwh_month`, `vat_rate`, `consumption_nt_share`)
   - `tariffsPending(index: ParameterIndex, connectionKw: number | null): boolean` — `true` kad bilo koji ključ iz `TARIFF_KEYS` nema vrijednost (`null` ili ga nema), ili kad nema vrijednosti fiksna naknada stepena: među ključevima `/^fixed_fee_monthly_le_(\d+)(?:_(\d+))?kw$/` (`34_5` = 34,5) uzmi najmanju granicu ≥ `connectionKw` — nema je ili je `null` → `true`; dok `connectionKw` nije upisan, svi takvi ključevi moraju imati vrijednost (i bar jedan postoji). Isto pravilo kao konverter, pa forma ne nudi račun koji server odbija sa 422 T1.
   - `sources.ts`: `USER_SOURCE: SourceInfo` (`label` = `copy.sources.user`, `url: null`, `date: null`, `needs_source: false`; isti tekst kao `USER_SOURCE` toka `map`), `roofSources(target: RoofTarget, index: ParameterIndex): Record<string, SourceInfo>` = `{ user: USER_SOURCE, ...index.sources, ...target.sources }` (izvor iz odgovora API-ja pregazi opis iz pregledača). Pregledač ne dodaje opis `voltis`: Detalji ne prikazuju stranu krova koju korisnik nije postavio, a površina Overture zgrade nosi `voltis` iz odgovora `/api/buildings/at`.
   - `class AssessFailure extends Error { constructor(public kind: 'invalid' | 'throttled' | 'unavailable' | 'failed', message: string, public fieldErrors: Record<string, string> = {}) }` — `fieldErrors` = prva poruka po ključu iz `ApiError.errors`
@@ -423,9 +423,10 @@ it('survives blocked or corrupt storage', () => {
 import parameters from '@/fixtures/parameters.json';
 it('indexes parameter sources and values', () => {
   const index = indexParameters(parameters as ParametersResponse);
-  expect(index.sources['param:price_per_kwp'].needs_source).toBe(true);
+  expect(index.sources['param:price_per_kwp'].needs_source).toBe(false); // seed P1
+  expect(index.sources['param:assumed_building_height'].needs_source).toBe(true); // jedini takav ključ
   expect(index.values.default_tilt_sloped).toBe(30);
-  expect(index.values.usable_factor).toBeNull();
+  expect(index.values.usable_factor).toBe(0.7);
   expect(index.values.nepostoji).toBeUndefined();
 });
 it('fetches parameters once and survives a failure', async () => {
@@ -437,12 +438,13 @@ it('fetches parameters once and survives a failure', async () => {
   expect(apiGet).toHaveBeenCalledTimes(1);
 });
 it('waits for every tariff the bill converter needs', () => {
-  expect(tariffsPending(indexParameters(parameters as ParametersResponse), 11)).toBe(true); // tarife čekaju izvor
+  expect(tariffsPending(indexParameters(parameters as ParametersResponse), 11)).toBe(false); // seed P1: sve tarife imaju vrijednost
   const fees = { fixed_fee_monthly_le_8kw: 2, fixed_fee_monthly_le_16kw: 3, fixed_fee_monthly_le_34_5kw: 4 };
   const confirmed: ParameterIndex = { sources: {}, values: { ...Object.fromEntries(TARIFF_KEYS.map((k) => [k, 0.1])), ...fees } };
   const without = (key: string): ParameterIndex => ({ sources: {}, values: { ...confirmed.values, [key]: null } });
   expect(tariffsPending(confirmed, 11)).toBe(false);
   expect(tariffsPending(without('vat_rate'), 11)).toBe(true);
+  expect(tariffsPending(without('network_losses_fee_nt'), 11)).toBe(true);
   expect(tariffsPending(without('consumption_nt_share'), 11)).toBe(true);
   expect(tariffsPending(without('fixed_fee_monthly_le_16kw'), 11)).toBe(true);
   expect(tariffsPending(without('fixed_fee_monthly_le_16kw'), 6)).toBe(false);
@@ -586,13 +588,13 @@ it('opens advanced overrides with the parameter price as placeholder', () => {
   render(<AdvancedFields texts={{ kwp: '', price_per_kwp: '', usable_factor: '', panel_wp_per_m2: '' }} errors={{}} index={index} onChange={vi.fn()} />);
   expect(screen.queryByLabelText(/Cijena po kWp/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Napredno/ }));
-  expect(screen.getByLabelText(/Cijena po kWp/)).toHaveAttribute('placeholder', '1.000');
+  expect(screen.getByLabelText(/Cijena po kWp/)).toHaveAttribute('placeholder', '1.300');
 });
 it('summarises the showcase roof without inventing the max power', () => {
   const { rerender } = render(<RoofSummary target={showcaseTarget()} roofType="gable" index={index} />);
   expect(screen.getByText('159,93')).toBeInTheDocument();
-  expect(screen.getByText('—')).toBeInTheDocument();
-  expect(screen.getAllByText('nepotvrđeno').length).toBeGreaterThan(0);
+  expect(screen.getByText('—')).toBeInTheDocument(); // najveću snagu računa server u procjeni
+  expect(screen.queryByText('nepotvrđeno')).toBeNull(); // seed P1: panel_wp_per_m2 ima izvor
   expect(screen.getByText('računa se u procjeni')).toBeInTheDocument(); // strana koju korisnik nije postavio
   expect(screen.getByRole('img', { name: 'Obris krova' })).toBeInTheDocument();
   rerender(<RoofSummary target={{ ...showcaseTarget(), aspectDeg: 54 }} roofType="gable" index={index} />);
@@ -793,7 +795,7 @@ it('advances the calculating steps over time', () => {
   - `regimeChips(regime: AssessResponse['recommendation']['regime']): string[]`
   - `heroSummary(result: AssessResponse): string` — po `result.heroText`, brojevi iz `result.inputs`; `(X kWh)` samo kad je `inputs.consumption.kind === 'kwh_year'`
   - `type StatTile = { key: 'production' | 'investment' | 'savings' | 'payback' | 'co2'; label: string; value: number | null; decimals: number; unit: string; caption: string; src: string | null; pending: boolean }`
-  - `buildStatTiles(result: AssessResponse): StatTile[]` — 5 pločica redom iz `result.tiles`; `pending = value === null`; cijena po kWp = `investment / production.kwp`; faktor CO₂ = `co2 / kwh_year` (2 decimale). Krov van CG (`economics === null`, odluka M11): investicija, ušteda, rok povrata i CO₂ imaju `value: null` (prikaz „—", bez brojača), `src: null` (bez `SourceMark`), `pending: false` (nije „nepotvrđeno", nego ne važi) i opis `ne važi van Crne Gore`; pločica proizvodnje ostaje.
+  - `buildStatTiles(result: AssessResponse): StatTile[]` — 5 pločica redom iz `result.tiles`; `pending = value === null`; cijena po kWp = `investment / production.kwp`; faktor CO₂ = `co2 / kwh_year` (3 decimale). Krov van CG (`economics === null`, odluka M11): investicija, ušteda, rok povrata i CO₂ imaju `value: null` (prikaz „—", bez brojača), `src: null` (bez `SourceMark`), `pending: false` (nije „nepotvrđeno", nego ne važi) i opis `ne važi van Crne Gore`; pločica proizvodnje ostaje.
   - `monthlyBars(kwhMonth: number[]): { month: string; short: string; kwh: number }[]`
   - `packAction(result: AssessResponse): 'offer' | 'shared' | 'none'` — `pack_eligible && in_montenegro` → `offer`; inače R12 `fired === true` → `shared`; inače `none`
   - `describeRoof(result: AssessResponse, target: RoofTarget | null): string` — podnaslov `result.header`; tip krova iz `result.inputs.roof_type`; bez parcele prvo slovo veliko
@@ -803,7 +805,7 @@ it('advances the calculating steps over time', () => {
 
 Izgled po `procjena-1440.png` / `-390.png`, kretanje po `MOTION.md` §3.3:
 - **Hero:** tamna kartica `bg-ink-950`, `rounded-xl`; lijevo nadnaslov (`font-mono`, uppercase), broj `CountUp` 800 ms (`font-display`, 72 px desktop / 56 px telefon), `kWp` u `sun-400`, `SourceMark` za `production.kwp.src`, napomena; desno čipovi (prvi `bg-sun-500 text-ink-950`, ostali `bg-ink-800 text-white`) i `heroSummary`. Stanja „bez preporučene snage" nema: premala potrošnja dolazi kao 422 na `consumption.value` (Task 6).
-- **Pločice:** mreža 5 kolona (telefon 2, CO₂ preko cijele širine); naziv, broj (`CountUp` 600 ms ili `—` bez brojača), jedinica `font-mono`, opis, `SourceMark src pending`. Ulaze redom (`opacity`, `y 12 → 0`, razmak 60 ms). CO₂ je jedna vrijednost (odluka tima 4.12.2026), ne raspon iz dizajna.
+- **Pločice:** mreža 5 kolona (telefon 2, CO₂ preko cijele širine); naziv, broj (`CountUp` 600 ms ili `—` bez brojača), jedinica `font-mono`, opis, `SourceMark src pending`. Ulaze redom (`opacity`, `y 12 → 0`, razmak 60 ms). CO₂ je jedna vrijednost (faktor `emission_factor_ifi`, odluka P1), ne raspon iz dizajna.
 - **Grafikon:** Recharts `BarChart` u `ResponsiveContainer` visine 280 px, stubići `fill-ink-900` sa zaobljenim vrhom, ose `font-mono` `ink-400`, Y oznake kroz `formatNumber`, tooltip `{kwh} kWh`; stubić je svoj oblik (`shape`) sa `motion.rect` iz `motion/react` (`scaleY 0 → 1` odozdo, 500 ms, razmak 25 ms; reduced motion bez animacije); `SourceMark src={production.kwh_month.src}`; vizuelno skrivena `<table>` sa 12 redova (mjesec, kWh) za čitače ekrana; napomena o obrascu samo kad je `packAction === 'offer'`.
 - **Pravila:** kartica sa naslovom, redovi (čip ID: `bg-ink-950 text-white` za `fired`, inače `bg-ink-100`; naslov; objašnjenje; red osnova `font-mono` 11 px; status desno: kvačica `success`, trougao `warning`, isprekidan krug `ink-400`); redovi ulaze sa razmakom 50 ms; dugme proširenja ispod.
 - **Upozorenja:** `AssessAlert tone="warning"` sa naslovom `Upozorenja` i listom; ne prikazuje se kad je lista prazna.
@@ -817,12 +819,18 @@ const a = showcaseAssessment();
 it('builds the five tiles of the showcase roof', () => {
   expect(buildStatTiles(a)).toEqual([
     { key: 'production', label: 'Godišnja proizvodnja', value: 4994, decimals: 0, unit: 'kWh', caption: '1.280 kWh po kWp panela', src: a.production.kwh_year.src, pending: false },
-    { key: 'investment', label: 'Investicija', value: 3900, decimals: 0, unit: '€', caption: 'oko 1.000 €/kWp', src: a.economics!.investment.src, pending: false },
-    { key: 'savings', label: 'Godišnja ušteda', value: null, decimals: 0, unit: '€', caption: 'čeka potvrdu tarife', src: a.economics!.savings_year.src, pending: true },
-    { key: 'payback', label: 'Rok povrata', value: null, decimals: 1, unit: 'god.', caption: 'zavisi od uštede', src: a.economics!.payback_years.src, pending: true },
-    { key: 'co2', label: 'Ušteda CO₂', value: 4145, decimals: 0, unit: 'kg/god.', caption: 'faktor 0,83 kg po kWh', src: a.economics!.co2_kg_year.src, pending: false },
+    { key: 'investment', label: 'Investicija', value: 5070, decimals: 0, unit: '€', caption: 'oko 1.300 €/kWp', src: a.economics!.investment.src, pending: false },
+    { key: 'savings', label: 'Godišnja ušteda', value: 508.23, decimals: 0, unit: '€', caption: 'sa PDV-om', src: a.economics!.savings_year.src, pending: false },
+    { key: 'payback', label: 'Rok povrata', value: 10, decimals: 1, unit: 'god.', caption: 'investicija ÷ ušteda', src: a.economics!.payback_years.src, pending: false },
+    { key: 'co2', label: 'Ušteda CO₂', value: 3691, decimals: 0, unit: 'kg/god.', caption: 'faktor 0,739 kg po kWh', src: a.economics!.co2_kg_year.src, pending: false },
   ]);
   expect(a.economics!.co2_kg_year.src).toBe('param:emission_factor_ifi');
+  // stanje „tarife čekaju potvrdu" test postavlja sam (P5)
+  const waiting = showcaseAssessment({ economics: { savings_year: { value: null }, payback_years: { value: null } } });
+  expect(buildStatTiles(waiting).slice(2, 4)).toEqual([
+    { key: 'savings', label: 'Godišnja ušteda', value: null, decimals: 0, unit: '€', caption: 'čeka potvrdu tarife', src: a.economics!.savings_year.src, pending: true },
+    { key: 'payback', label: 'Rok povrata', value: null, decimals: 1, unit: 'god.', caption: 'zavisi od uštede', src: a.economics!.payback_years.src, pending: true },
+  ]);
 });
 it('says the economics do not apply outside Montenegro', () => {
   const abroad: AssessResponse = { ...showcaseAssessment({ roof: { in_montenegro: false }, recommendation: { regime: 'out_of_scope', pack_eligible: false } }), economics: null };
@@ -865,8 +873,12 @@ it('describes the roof with parcel when the target matches', () => {
 ```tsx
 // result-sections.test.tsx
 it('never shows zero for missing savings', () => {
-  render(<StatTiles result={showcaseAssessment()} />);
-  const savings = screen.getByText('Godišnja ušteda').closest('article')!;
+  const { rerender } = render(<StatTiles result={showcaseAssessment()} />);
+  const savingsOf = () => screen.getByText('Godišnja ušteda').closest('article')!;
+  expect(within(savingsOf()).getAllByText('508')).not.toHaveLength(0); // showcase: 508,23 € (seed P1)
+  expect(within(savingsOf()).queryByText('nepotvrđeno')).toBeNull();
+  rerender(<StatTiles result={showcaseAssessment({ economics: { savings_year: { value: null }, payback_years: { value: null } } })} />); // P5: test sam postavlja stanje
+  const savings = savingsOf();
   expect(within(savings).getByText('—')).toBeInTheDocument();
   expect(within(savings).getByText('čeka potvrdu tarife')).toBeInTheDocument();
   expect(within(savings).getByText('nepotvrđeno')).toBeInTheDocument();
@@ -885,7 +897,8 @@ it('gives screen readers the monthly values', () => {
   expect(within(screen.getByRole('row', { name: /jul/ })).getByText('620')).toBeInTheDocument();
 });
 it('expands the rule list and marks pending rules', () => {
-  render(<RulesList result={showcaseAssessment()} />);
+  const pendingRoof = SHOWCASE_RULES.map((r) => (r.id === 'R2' ? { ...r, fired: null } : r)); // showcase ima R2 false; stanje „čeka parametar" postavlja test (P5)
+  render(<RulesList result={showcaseAssessment({ recommendation: { rules: pendingRoof } })} />);
   expect(screen.getByText('Zašto 3,9 kWp?')).toBeInTheDocument();
   expect(screen.getAllByRole('listitem')).toHaveLength(5);
   expect(screen.getByText('čeka parametar', { selector: '[data-status]' })).toBeInTheDocument();

@@ -164,8 +164,8 @@
    },
    {
     "id": "R2",
-    "fired": null,
-    "explanation": "maks. snaga krova zavisi od usable_factor i panel_wp_per_m2 (nepotvrđeni parametri)",
+    "fired": false,
+    "explanation": "krov 159,93 m² × 0,70 × 225 Wp/m² ≈ 25,2 kWp > 3,9 kWp",
     "basis": "geometrija"
    },
    {
@@ -202,28 +202,30 @@
  },
  "economics": {
   "investment_eur": {
-   "value": 3900,
-   "needs_source": true,
-   "basis": "~1.000 €/kWp (Solari 5000+: 70 mil. € / 70 MW), nepotvrđeno"
+   "value": 5070,
+   "needs_source": false,
+   "basis": "3,9 kWp × 1.300 €/kWp sa PDV-om (Emanuel Gruppe, 5 kW na mreži, donja granica; odluka P1 5.12.2026)",
+   "note": "ranije 3900: ~1.000 €/kWp (Solari 5000+: 70 mil. € / 70 MW), nepotvrđeno"
   },
   "savings_year_eur": {
-   "value": null,
-   "needs_source": true,
-   "note": "tarife i PDV još nijesu upisani — prikazati 'čeka potvrdu tarife'; ušteda se računa sa PDV-om"
+   "value": 508.23,
+   "needs_source": false,
+   "note": "odluke P1/P4 (5.12.2026): mjesečni model po zakonu, seed P1, 5.000 kWh/god, bez popusta, procjena 4.12.2026 (tarife važeće 3.1.2027); PDV na razliku računa; broj daje docs/superpowers/plans/review/economics_reference.py. Ranije null: tarife i PDV nijesu bili upisani ('čeka potvrdu tarife')"
   },
   "payback_years": {
-   "value": null,
-   "needs_source": true,
-   "note": "zavisi od uštede"
+   "value": 10.0,
+   "needs_source": false,
+   "note": "5070 / 508.23, 1 decimala (economics_reference.py); ranije null: zavisilo od uštede"
   },
   "co2_kg_year": {
+   "ifi_0_739": 3691,
    "ifi_0_83": 4145,
    "grid_0_26": 1298,
    "grid_0_36": 1798,
    "needs_source": false,
-   "note": "odluka tima 4.12.2026: IFI 0,83 kg/kWh",
-   "chosen": "ifi_0_83",
-   "value": 4145
+   "note": "odluka P1 5.12.2026: IFI v3.2 0,739 kg/kWh (CM intermitentna) zamjenjuje odluku tima 4.12.2026 (IFI v2.0 0,83 kg/kWh → 4145)",
+   "chosen": "ifi_0_739",
+   "value": 3691
   }
  },
  "monitoring": {

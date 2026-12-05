@@ -39,7 +39,7 @@ Izvor: `docs/superpowers/plans/review/2026-12-04-odluke.md` (red `roof-geometry`
 ## Global Constraints
 
 - Tok mijenja samo `app/Services/Roof/` i `tests/Feature/Roof/`. Ne dira `composer.json`, `package.json`, migracije, modele, `app/Support`, `app/Contracts`, `app/Providers/VoltisServiceProvider.php` ni testove Faze A. Jedini izuzetak je brisanje redova `// tok: roof-geometry` u `tests/Feature/Foundation/ContainerTest.php` (Task 7). Zato su svi testovi toka u `tests/Feature/Roof/`, uključujući i čisto računske.
-- „Nema konstanti u kodu": radijus, visina sprata i pretpostavljena visina dolaze iz `parameters` (`neighbor_radius` = 150, `floor_height` = 3.0, `assumed_building_height` = `null` + `needs_source`).
+- „Nema konstanti u kodu": radijus, visina sprata i pretpostavljena visina dolaze iz `parameters` (`neighbor_radius` = 150, `floor_height` = 3.0, `assumed_building_height` = 6.0 sa `needs_source = true` — pretpostavka P+1, seed P1).
 - „Nema izmišljenih vrijednosti": kad visina, radijus ili podaci o zgradama nijesu poznati, susjed se ne računa ili je `buildings36 = null`. Nikad se ne uzima rezervni broj.
 - Konvencije (dizajn spec §4): aspect 0 = jug, −90 = istok, 90 = zapad, ±180 = sjever. Kompas je 0 = sjever, u smjeru kazaljke. Horizont je 36 vrijednosti od sjevera u smjeru kazaljke na 10°, sa 1 decimalom.
 - Geometrija u bazi je uvijek SRID 4326. Površine u metrima se računaju u UTM 34N (`EPSG:32634`).
@@ -541,6 +541,8 @@ it('falls back to floors times floor height', function () {
 });
 
 it('ignores non-positive heights and an unset assumed height', function () {
+    DB::table('parameters')->where('key', 'assumed_building_height')->update(['value' => null]);  // seed P1 ima 6,0; prije prvog čitanja Parameters
+
     expect(app(NeighborHeights::class)->resolve([RoofFixtures::sectorHit(90, 'a', 58), RoofFixtures::sectorHit(180, 'b', 30, 0.0, 0)]))
         ->toBe(['heights' => [], 'sources' => []]);
 });

@@ -208,7 +208,7 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 - `GridCell::forPoint(float $lat, float $lng): string` — centar ćelije 0,025° (`config('voltis.grid_cell_deg')`), format `%.4f_%.4f`; tačka na donjem rubu pripada toj ćeliji. `GridCell::center(string $cell): array{lat: float, lng: float}`.
 - `Aspect::toCompass(float $aspect): float` (0–360); `Aspect::fromCompass(float $compass): float` (−180 < x ≤ 180); `Aspect::label(float $aspect): string` — jedno od `jug, jugozapad, zapad, sjeverozapad, sjever, sjeveroistok, istok, jugoistok` (sektori po 45° oko 0, 45, 90…).
 - `Horizon::fromPvgisProfile(array $profile): array` (36 float-ova, 1 decimala, linearna interpolacija preko kompasa, periodično na 360°); `Horizon::combine(array $terrain, ?array $buildings): array` (maksimum po pravcu); `Horizon::hash(array $horizon): string` (sha1 od JSON-a niza sa 1 decimalom).
-- `Parameters` (singleton): `get(string $key, ?CarbonInterface $at = null): ParameterValue` (važeći red = `valid_from` ≤ datum i (`valid_to` null ili ≥ datum); kad ih ima više, pobjeđuje najkasniji `valid_from`; baca `MissingParameter` kad nema nijednog); `value(string $key): ?float`; `all(): Collection` (ParameterValue). Keš 10 min, ključ `voltis.parameters`.
+- `Parameters` (singleton): `get(string $key, ?CarbonInterface $at = null): ParameterValue` (važeći red = `valid_from` ≤ datum i (`valid_to` null ili ≥ datum); kad ih ima više, pobjeđuje najkasniji `valid_from`; baca `MissingParameter` kad nema nijednog); `value(string $key): ?float`; `all(): Collection` (ParameterValue; po jedan red za svaki ključ — onaj koji `get($key)` vraća danas; ključ bez važećeg reda se izostavlja). Keš 10 min, ključ `voltis.parameters`.
 - `ParameterValue` (readonly): `key`, `value: ?float`, `unit: ?string`, `sourceLabel: string`, `sourceUrl: ?string`, `sourceDate: ?string`, `needsSource: bool`, `validFrom: string`, `validTo: ?string`; `toSourceInfo(): array{label: string, url: ?string, date: ?string, needs_source: bool}`.
 - `Sources::info(string $src): array{label, url, date, needs_source}` za `pvgis`, `open-meteo-forecast`, `open-meteo-satellite`, `overture`, `emapa`, `nominatim`, `osm`, `voltis`, `user`, `rules`, `law:oie` (Zakon o OIE, Sl. list CG 82/24), `law:153-dev` (CEDIS Procedura 153-DEV v1), `law:izgradnja` (Zakon o izgradnji objekata 114/26) — URL-ovi iz SPEC §21 — i `param:<key>` (preko `Parameters`); `Sources::collect(array $srcKeys): array<string, array>`.
 - `Sourced::of(mixed $value, string $src, ?string $unit = null): array{value: mixed, unit?: string, src: string}`.
@@ -223,8 +223,8 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
   - GridCell: `forPoint(42.4411, 19.2636) === '42.4375_19.2625'`; `forPoint(42.43226, 19.27724) === '42.4375_19.2875'`; `forPoint(42.425, 19.25) === '42.4375_19.2625'`; `center('42.4375_19.2875') === ['lat' => 42.4375, 'lng' => 19.2875]`.
   - Aspect: `toCompass(0) = 180`, `toCompass(-90) = 90`, `toCompass(90) = 270`, `toCompass(180) = 0`, `toCompass(-180) = 0`; `fromCompass(234.4) ≈ 54.4`; `fromCompass(0) = 180`; `label(54) = 'jugozapad'`, `label(-2) = 'jug'`, `label(-90) = 'istok'`, `label(180) = 'sjever'`.
   - Horizon: `fromPvgisProfile` nad `docs/design/data/raw/pvgis_horizon.json` daje tačno `horizon.terrain_36_from_north_cw` iz `docs/design/data/real-data.json` (prvi element 3,8; deveti 5,3); `combine([1,2,…], [3,0,…])` uzima maksimum; `hash` dva ista niza je isti.
-  - Parameters: seed `price_per_kwp` = 1000 (`needs_source` true) → `get('price_per_kwp')->value === 1000.0` i `needsSource === true`; seed `energy_price_vt` = null → `value('energy_price_vt') === null`; `get('nepostoji')` baca `MissingParameter`; red sa `valid_to` u prošlosti se ne vraća; dva važeća reda (`valid_from` 2026-01-01 i 2027-01-01) → na 2027-01-03 vraća se drugi, na 2026-12-04 prvi.
-  - Sources: `info('param:price_per_kwp')['needs_source'] === true`; `collect(['pvgis','param:price_per_kwp'])` ima oba ključa.
+  - Parameters (`ParametersSeeder` nastaje tek u Task 6, pa test **sam upisuje svoje redove** u `parameters`; vrijednosti su testne, ne seed-ovane): red `price_per_kwp` = 1000 sa `needs_source` true → `get('price_per_kwp')->value === 1000.0` i `needsSource === true`; red `energy_price_vt` sa `value` null (`needs_source` true) → `value('energy_price_vt') === null`; `get('nepostoji')` baca `MissingParameter`; red sa `valid_to` u prošlosti se ne vraća; dva važeća reda istog ključa (`valid_from` 2026-01-01 i 2027-01-01, oba `valid_to` null) → na 2027-01-03 vraća se drugi, na 2026-12-04 prvi, a `all()` (vrijeme testa 2026-12-04) ima taj ključ tačno jednom, sa vrijednošću prvog reda.
+  - Sources (test sam upisuje red `price_per_kwp` sa `needs_source` true): `info('param:price_per_kwp')['needs_source'] === true`; `collect(['pvgis','param:price_per_kwp'])` ima oba ključa.
   - OrientationFactor (`beforeEach` sam upisuje u tabelu `parameters` 8 redova `orientation_yield_*` sa vrijednostima iz tabele Task 6 — optimum 1411, south 1402, southeast 1325, southwest 1314, east 1123, west 1109, north 767, flat_0 1185; `valid_from` 2026-01-01, `needs_source` false — jer `ParametersSeeder` nastaje tek u Task 6; instanca `app(OrientationFactor::class)`; delta 1e-6): `forAspect(0)` = 1402/1411; `forAspect(-45)` = 1325/1411; `forAspect(22.5)` = 1358/1411; `forAspect(90)` = 1109/1411; `forRidge(144.4)` = (1314 − 205 · 9,4/45)/1411 ≈ 0,900905 (krov 2090/144: jugozapadna voda, aspect 54,4); `forRidge(324.4)` isto; `forRidge(90)` = 1402/1411 (sljeme istok–zapad → jug); `forRidge(0)` i `forRidge(180)` = 1123/1411 (istok bolji od zapada); `forAspect(135)` = (1109 + 767)/2/1411; `forAspect(-180)` = `forAspect(180)` = 767/1411; `forAspect(540)` = `forAspect(180)`; `DB::table('parameters')->where('key', 'orientation_yield_west_30')->update(['value' => null])` → `forAspect(60)` je `null`; obrisan red `orientation_yield_optimum` → `MissingParameter`. (Izmjene parametara uvijek prije prvog čitanja — `Parameters` kešira.)
   - ImportBbox: `'18.43,41.85,20.36,43.56'` → `boxes()` === `[['xmin' => 18.43, 'ymin' => 41.85, 'xmax' => 20.36, 'ymax' => 43.56]]`, `contains(42.43226, 19.27724)` `true`; dva okvira `'19.18,42.38,19.32,42.52;18.90,42.72,19.00,42.84'` → dva elementa, `contains(42.78, 18.95)` `true`, `contains(42.0683, 19.5126)` `false` (tačka van); dataset `''`, `'19.18,42.38,19.32'`, `'19.18,42.38,19.32,42.52;oops'` → `boxes()` baca `InvalidArgumentException`, a `contains(42.43226, 19.27724)` je `false`.
 - [ ] **Step 2: Pokreni — FAIL**
@@ -242,55 +242,72 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 - Test: `tests/Feature/Foundation/SeedersTest.php`
 
 **Interfaces:**
-- Produces: parametri (ključ, vrijednost, jedinica, izvor, `needs_source`):
+- Produces: parametri (ključ, vrijednost, jedinica, `valid_from`, izvor, `needs_source`). Vrijednosti iz primarnih izvora su odluka P1 (`review/2026-12-04-odluke.md`, „Treći krug"; istraživanje `review/2026-12-05-tarife-istrazivanje.md`): cijene energije i mreže su EUR/kWh **bez PDV-a**, `price_per_kwp` je bruto cijena **sa PDV-om**. Nijedan red nema `valid_to` (`null`); kad ključ ima više redova, važi onaj sa najkasnijim `valid_from` ≤ datum (Task 5), pa red iz 2026. ostaje otvoren i 2027. ga zamjenjuje bez zatvaranja.
 
-| key | value | unit | izvor | needs_source |
-|---|---|---|---|---|
-| system_loss | 0.14 | fraction | PVGIS / SPEC §6.3 | false |
-| albedo | 0.2 | fraction | Open-Meteo Satellite (pretpostavka GTI) / SPEC §5.1 | false |
-| faiman_u0 | 25.0 | W/m²K | pvlib `temperature.faiman` | false |
-| faiman_u1 | 6.84 | W·s/m³K | pvlib `temperature.faiman` | false |
-| gamma_pdc | -0.0035 | 1/°C | pvlib tipično −0,002 do −0,005; tim potvrđuje iz deklaracije panela | true |
-| usable_factor | null | fraction | — | true |
-| panel_wp_per_m2 | null | Wp/m² | — | true |
-| assumed_building_height | null | m | — | true |
-| floor_height | 3.0 | m | SPEC §6.2 | false |
-| default_tilt_sloped | 30 | ° | SPEC §6.1 | false |
-| neighbor_radius | 150 | m | SPEC §6.2 | false |
-| price_per_kwp | 1000 | EUR/kWp | Solari 5000+ (70 mil. € / 70 MW) | true |
-| energy_price_vt, energy_price_nt | null | EUR/kWh | EPCG cjenovnik | true |
-| network_fee_vt, network_fee_nt | null | EUR/kWh | REGAGEN | true |
-| network_losses_fee | null | EUR/kWh | REGAGEN | true |
-| oie_fee | null | EUR/kWh | REGAGEN | true |
-| discount_rate_a | 0.38 | fraction | EPCG popust (potvrditi) | true |
-| discount_rate_b | 0.215 | fraction | EPCG popust (potvrditi) | true |
-| nt_share_sunday | 0.142857 | fraction | SPEC §8 (1/7) | false |
-| net_billing_discount | 0.05 | fraction | Zakon o OIE čl. 69 | false |
-| simplified_max_kw | 16 | kW | Zakon o OIE čl. 62 | false |
-| prosumer_max_kw | 50 | kW | Zakon o OIE čl. 69 | false |
-| emission_factor_ifi | 0.83 | kg/kWh | IFI harmonizovani (odluka tima 4.12.2026: koristi se za uštedu CO₂) | false |
-| consumption_nt_share | null | fraction | udio potrošnje domaćinstva u nižoj tarifi (za pretvaranje računa u kWh) | true |
-| fixed_fee_monthly_le_8kw | 0.6916 | EUR/mj | CEDIS privremene cijene 2026, tač. 4 (REGAGEN 21.11.2025) | true |
-| fixed_fee_monthly_le_16kw | 1.3832 | EUR/mj | isto | true |
-| fixed_fee_monthly_le_34_5kw | 2.9824 | EUR/mj | isto | true |
-| oie_free_kwh_month | 300 | kWh/mj | Uredba o naknadi za OIE (Sl. list 29/19), čl. 4 — prvih 300 kWh mjesečno bez naknade | true |
-| discount_max_kwh_period | 500 | kWh | EPCG popusti 2026 — važe za potrošnju do 500 kWh po obračunskom periodu | true |
-| vat_rate | null | fraction | stopa PDV-a na struju za domaćinstva (ušteda se računa sa PDV-om, odluka tima 4.12.2026) | true |
-| calibration_min_days | 14 | days | SPEC §6.5 | false |
-| calibration_max_days | 30 | days | SPEC §6.5 | false |
-| calibration_k_min | 0.6 | – | SPEC §6.5 | false |
-| calibration_k_max | 1.1 | – | SPEC §6.5 | false |
-| cedis_decision_days | 30 | days | Zakon o OIE čl. 66; 153-DEV | false |
-| orientation_yield_optimum | 1411 | kWh/kWp | SPEC §6.1 (PVGIS 5.3, centar Podgorice, 26.11.2026) | false |
-| orientation_yield_south_30 | 1402 | kWh/kWp | SPEC §6.1 | false |
-| orientation_yield_southeast_30 | 1325 | kWh/kWp | SPEC §6.1 | false |
-| orientation_yield_southwest_30 | 1314 | kWh/kWp | SPEC §6.1 | false |
-| orientation_yield_east_30 | 1123 | kWh/kWp | SPEC §6.1 | false |
-| orientation_yield_west_30 | 1109 | kWh/kWp | SPEC §6.1 | false |
-| orientation_yield_north_30 | 767 | kWh/kWp | SPEC §6.1 | false |
-| orientation_yield_flat_0 | 1185 | kWh/kWp | SPEC §6.1 | false |
+| key | value | unit | valid_from | izvor (`source_label` + `source_url`) | needs_source |
+|---|---|---|---|---|---|
+| system_loss | 0.14 | fraction | 2026-01-01 | PVGIS / SPEC §6.3 | false |
+| albedo | 0.2 | fraction | 2026-01-01 | Open-Meteo Satellite (pretpostavka GTI) / SPEC §5.1 | false |
+| faiman_u0 | 25.0 | W/m²K | 2026-01-01 | pvlib `temperature.faiman` | false |
+| faiman_u1 | 6.84 | W·s/m³K | 2026-01-01 | pvlib `temperature.faiman` | false |
+| gamma_pdc | -0.0029 | 1/°C | 2026-01-01 | [Trina Vertex S+ NEG9R.28, TSM_DE_2026_A](https://www-cdn.trinasolar.com/wwwstorage/sites/8/260227_Datasheet_Vertex-S_NEG9R.28_DE_2026_A_web.pdf) | false |
+| usable_factor | 0.70 | fraction | 2026-01-01 | [NREL/TP-6A20-65298, Tabela 1 (0,70; isti za kose krovove jer Voltis računa na cijeloj površini vode, sa ivicama i preprekama)](https://docs.nlr.gov/docs/fy16osti/65298.pdf) | false |
+| panel_wp_per_m2 | 225 | Wp/m² | 2026-01-01 | [Trina Vertex S+ NEG9R.28, TSM_DE_2026_A (450 Wp / 1,998 m²)](https://www-cdn.trinasolar.com/wwwstorage/sites/8/260227_Datasheet_Vertex-S_NEG9R.28_DE_2026_A_web.pdf) | false |
+| assumed_building_height | 6.0 | m | 2026-01-01 | [Pretpostavka P+1 = 2 × `floor_height`; MONSTAT 55/2025 (posredno)](https://www.monstat.org/uploads/files/popis%202021/saopstenja/RELEASE_DWELLINGS%202023_IV.pdf) | true |
+| floor_height | 3.0 | m | 2026-01-01 | [Pretpostavka; najviše 3,5 m po Pravilniku od 2.6.2026, tač. 15.6.2](https://www.sluzbenilist.me/propisi/394711/download) | false |
+| default_tilt_sloped | 30 | ° | 2026-01-01 | SPEC §6.1 | false |
+| neighbor_radius | 150 | m | 2026-01-01 | SPEC §6.2 | false |
+| price_per_kwp | 1300 | EUR/kWp | 2026-01-01 | [Emanuel Gruppe, 5 kW na mreži, cijena sa PDV-om (donja granica)](https://emanuel-gruppe.me/solarni-paneli/ugradnja-za-kuce/) | false |
+| energy_price_vt | 0.052424 | EUR/kWh | 2026-01-01 | [EPCG cjenovnik 2026, Tabela 1, Osnovni model](https://www.epcg.com/cijene) | false |
+| energy_price_nt | 0.026212 | EUR/kWh | 2026-01-01 | [EPCG cjenovnik 2026, Tabela 1, Osnovni model](https://www.epcg.com/cijene) | false |
+| network_fee_vt | 0.039178 | EUR/kWh | 2026-01-01 | [REGAGEN, CEDIS privremene cijene 2026, tač. 3e](https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf) | false |
+| network_fee_vt | 0.034534 | EUR/kWh | 2027-01-01 | [REGAGEN Odluka 26/2902-22, tač. 7e](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| network_fee_vt | 0.034084 | EUR/kWh | 2028-01-01 | [REGAGEN Odluka 26/2902-22, cijene za 2028. (tač. 16–18)](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| network_fee_nt | 0.019589 | EUR/kWh | 2026-01-01 | [REGAGEN, CEDIS privremene cijene 2026, tač. 3e](https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf) | false |
+| network_fee_nt | 0.017267 | EUR/kWh | 2027-01-01 | [REGAGEN Odluka 26/2902-22, tač. 7e](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| network_fee_nt | 0.017042 | EUR/kWh | 2028-01-01 | [REGAGEN Odluka 26/2902-22, cijene za 2028. (tač. 16–18)](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| network_losses_fee_vt | 0.019130 | EUR/kWh | 2026-01-01 | [REGAGEN, CEDIS privremene cijene 2026, tač. 5d](https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf) | false |
+| network_losses_fee_vt | 0.016123 | EUR/kWh | 2027-01-01 | [REGAGEN Odluka 26/2902-22, tač. 9d](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| network_losses_fee_vt | 0.015856 | EUR/kWh | 2028-01-01 | [REGAGEN Odluka 26/2902-22, cijene za 2028. (tač. 16–18)](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| network_losses_fee_nt | 0.009565 | EUR/kWh | 2026-01-01 | [REGAGEN, CEDIS privremene cijene 2026, tač. 5d](https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf) | false |
+| network_losses_fee_nt | 0.008062 | EUR/kWh | 2027-01-01 | [REGAGEN Odluka 26/2902-22, tač. 9d](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| network_losses_fee_nt | 0.007928 | EUR/kWh | 2028-01-01 | [REGAGEN Odluka 26/2902-22, cijene za 2028. (tač. 16–18)](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| oie_fee | 0.00473 | EUR/kWh | 2026-01-01 | [EPCG cjenovnik 2026, Tabela 2, OIE2](https://www.epcg.com/_next/static/media/table_2.4bd8a554.png) | false |
+| discount_rate_a | 0.38 | fraction | 2026-01-01 | [EPCG, Zlatni tim 2026 — odluka EPCG važi do 31.12.2026; za 2027. nije objavljena](https://www.epcg.com/zlatni-tim) | false |
+| discount_rate_b | 0.215 | fraction | 2026-01-01 | [EPCG saopštenje 09.02.2026 (Portal RTPV) — odluka EPCG važi do 31.12.2026; za 2027. nije objavljena](https://tvpljevlja.me/2026/02/09/epcg-popusti-na-racune-za-elektricnu-energiju-za-uredne-platise/) | false |
+| nt_share_sunday | 0.142857 | fraction | 2026-01-01 | SPEC §8 (1/7) | false |
+| net_billing_discount | 0.05 | fraction | 2026-01-01 | [Zakon OIE (82/24), čl. 69 st. 5 — samo neto obračun](https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf) | false |
+| simplified_max_kw | 16 | kW | 2026-01-01 | [Zakon OIE (82/24), čl. 62 st. 4 i čl. 66 st. 1 t. 1](https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf) | false |
+| prosumer_max_kw | 50 | kW | 2026-01-01 | [Zakon OIE (82/24), čl. 66 st. 1 t. 2 — gornja granica neto obračuna; iznad je komercijalna šema, van obima Voltisa](https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf) | false |
+| emission_factor_ifi | 0.739 | kg/kWh | 2026-01-01 | [IFI v3.2 (UNFCCC), CM intermitentna, Montenegro](https://unfccc.int/sites/default/files/resource/Harmonized_IFI_Default_Grid_Factors_2021_v3.2_0.xlsx) | false |
+| consumption_nt_share | 0.36 | fraction | 2026-01-01 | [REGAGEN Odluka CEDIS 2024–2025, Tabela 11 (0,4 kV, dvotarifno)](https://regagen.co.me/wp-content/uploads/2023/11/2023.11.28_CEDIS_Odluka-RDP-i-cijene-za-2024.-i-2025-1.pdf) | false |
+| fixed_fee_monthly_le_8kw | 0.6916 | EUR/mj | 2026-01-01 | [REGAGEN, CEDIS privremene cijene 2026, tač. 4](https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf) | false |
+| fixed_fee_monthly_le_8kw | 0.5817 | EUR/mj | 2027-01-01 | [REGAGEN Odluka 26/2902-22, tač. 8a](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| fixed_fee_monthly_le_8kw | 0.5482 | EUR/mj | 2028-01-01 | [REGAGEN Odluka 26/2902-22, cijene za 2028. (tač. 16–18)](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| fixed_fee_monthly_le_16kw | 1.3832 | EUR/mj | 2026-01-01 | [REGAGEN, CEDIS privremene cijene 2026, tač. 4](https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf) | false |
+| fixed_fee_monthly_le_16kw | 1.1633 | EUR/mj | 2027-01-01 | [REGAGEN Odluka 26/2902-22, tač. 8b](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| fixed_fee_monthly_le_16kw | 1.0963 | EUR/mj | 2028-01-01 | [REGAGEN Odluka 26/2902-22, cijene za 2028. (tač. 16–18)](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| fixed_fee_monthly_le_34_5kw | 2.9824 | EUR/mj | 2026-01-01 | [REGAGEN, CEDIS privremene cijene 2026, tač. 4](https://regagen.co.me/wp-content/uploads/2025/11/2025.11.21_CEDIS_Privremene-cijene-2026.pdf) | false |
+| fixed_fee_monthly_le_34_5kw | 2.5085 | EUR/mj | 2027-01-01 | [REGAGEN Odluka 26/2902-22, tač. 8c](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| fixed_fee_monthly_le_34_5kw | 2.3639 | EUR/mj | 2028-01-01 | [REGAGEN Odluka 26/2902-22, cijene za 2028. (tač. 16–18)](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf) | false |
+| oie_free_kwh_month | 300 | kWh/mj | 2026-01-01 | [Uredba o naknadi za OIE, Sl. list CG 29/19, čl. 4 — prvih 300 kWh mjesečno bez naknade](https://regagen.co.me/wp-content/uploads/2021/12/20210325_Uredba_o_naknadi_za_podsticanje_proizvodnje_elektricne_energije_iz_obnovljivih_izvora_i_visokoefikasne_kogeneracije.pdf) | false |
+| discount_max_kwh_period | 500 | kWh | 2026-01-01 | [EPCG, Zlatni tim 2026 — popust samo za mjesec do 500 kWh; odluka važi do 31.12.2026, za 2027. nije objavljena](https://www.epcg.com/zlatni-tim) | false |
+| vat_rate | 0.21 | fraction | 2026-01-01 | [Zakon o PDV, prečišćeni tekst do 12/2026, čl. 24](https://www.gov.me/en/documents/734c0a71-0f52-4e02-9407-f48a47673839) | false |
+| calibration_min_days | 14 | days | 2026-01-01 | SPEC §6.5 | false |
+| calibration_max_days | 30 | days | 2026-01-01 | SPEC §6.5 | false |
+| calibration_k_min | 0.6 | – | 2026-01-01 | SPEC §6.5 | false |
+| calibration_k_max | 1.1 | – | 2026-01-01 | SPEC §6.5 | false |
+| cedis_decision_days | 30 | days | 2026-01-01 | [Zakon OIE (82/24), čl. 62 st. 6](https://regagen.co.me/wp-content/uploads/2025/01/20250131_Zakon-o-koriscenju-energije-iz-obnovljivih-izvora.pdf) | false |
+| orientation_yield_optimum | 1411 | kWh/kWp | 2026-01-01 | SPEC §6.1 (PVGIS 5.3, centar Podgorice, 26.11.2026) | false |
+| orientation_yield_south_30 | 1402 | kWh/kWp | 2026-01-01 | SPEC §6.1 | false |
+| orientation_yield_southeast_30 | 1325 | kWh/kWp | 2026-01-01 | SPEC §6.1 | false |
+| orientation_yield_southwest_30 | 1314 | kWh/kWp | 2026-01-01 | SPEC §6.1 | false |
+| orientation_yield_east_30 | 1123 | kWh/kWp | 2026-01-01 | SPEC §6.1 | false |
+| orientation_yield_west_30 | 1109 | kWh/kWp | 2026-01-01 | SPEC §6.1 | false |
+| orientation_yield_north_30 | 767 | kWh/kWp | 2026-01-01 | SPEC §6.1 | false |
+| orientation_yield_flat_0 | 1185 | kWh/kWp | 2026-01-01 | SPEC §6.1 | false |
 
-  `valid_from = 2026-01-01`; URL-ovi zakona i CEDIS procedure iz SPEC §21; za stavke „SPEC §x" `source_url = docs/SPEC.md`.
+  Ukupno 46 ključeva i 60 redova (mrežni kapacitet, gubici i fiksni dio imaju po red za 2026, 2027. i 2028). Oznaka izvora je tekst iz uglastih zagrada (`source_label`), URL je `source_url`; za stavke „SPEC §x" `source_url = docs/SPEC.md`, za pvlib i PVGIS URL-ovi iz SPEC §21. `needs_source = true` ima samo `assumed_building_height` (pretpostavka bez crnogorskog izvora). `emission_factor_ifi` 0,739 zamjenjuje 0,83 (IFI v2.0 iz 2019, zastarjelo) i odluku tima od 4.12.2026. Prag od 16 kW (`simplified_max_kw`) se poredi sa kWp sistema (odluka P6; plan `rules`).
 - Za showcase krov seed upisuje i jedan red u `assessments` iz `real-data.json` (`kwp` 3.9, `kwh_year` 4994, `kwh_month` iz `pvgis.kwh_month`, `specific_yield` 1280.4, `inputs` = `example_inputs` u obliku `AssessRequest`, `horizon`, `rules_fired`, `economics` sa CO₂ po parametru `emission_factor_ifi`, `in_montenegro` true, `source_version` `pvgis-5.3 (seed)`), da landing i Moj krov imaju stvarnu procjenu prije toka `pvgis-assess`.
 - Demo korisnik (`config('voltis.demo_email')`) i 8 krovova: 7 iz dizajn speca §9 (OSM way ID-evi) + krov 2090/144 kao `is_showcase` (iz `real-data.json`). Za svaki krov u `demo_roofs.geojson` stoje `properties`: `label`, `roof_type`, `tilt_deg`, `aspect_deg`, `kwp`, `connection_kw` (11), `phases` (3), `building_type`. `kwp` je demo unos: 10 za ravne javne zgrade, 5 za kuće, 3,9 za showcase.
 
@@ -300,7 +317,7 @@ Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
   - Horizont terena za svih 7 OSM krovova: PVGIS `printhorizon` jednom po krovu, pretvoren sa `Horizon::fromPvgisProfile` (Task 5) i upisan u `properties.horizon36`; showcase koristi `horizon.terrain_36_from_north_cw` iz `real-data.json`. Seed upisuje to u `roofs.horizon_json`.
   - Za 6 kosih/ravnih OSM krovova izračunaj `aspect_deg` jednom (najduža stranica obrisa = sljeme; voda bliža jugu; ravni krov = 0) i upiši u `properties` uz `"aspect_source": "precomputed"`. Showcase: `aspect_deg = 55` (metoda iz SPEC §6.1, isto kao `RoofFactory::showcase()`; `aspect_deg_pvgis: 54` iz `real-data.json` se ne koristi — odluka N6).
 - [ ] **Step 2: Napiši test koji pada** (`SeedersTest`, `$this->seed()`):
-  - broj redova u `parameters` = broj ključeva iz tabele; `Parameters::value('system_loss') === 0.14`;
+  - broj redova u `parameters` = 60, a broj različitih ključeva = 46 (tabela gore); `Parameters::value('system_loss') === 0.14`; `Parameters::get('network_fee_vt', CarbonImmutable::parse('2026-12-04'))->value === 0.039178`, na `2027-01-03` → 0.034534, na `2028-06-01` → 0.034084; `Parameters::get('energy_price_vt', CarbonImmutable::parse('2028-06-01'))->value === 0.052424` (red iz 2026. ostaje otvoren); `needs_source` je `true` samo za `assumed_building_height`;
   - tačno 8 krovova demo korisnika i tačno jedan `is_showcase`, sa `area_m2` 159,93 ± 2 %;
   - svih 8 krovova je unutar `montenegro_border` (`ST_Contains`); tačke Dubrovnik (42.6507, 18.0944), Skadar (42.0683, 19.5126) i Trebinje (42.7114, 18.3442) nijesu;
   - `grid_cell` svakog krova = `GridCell::forPoint` njegovog centroida;
@@ -351,7 +368,7 @@ DTO-ovi (`App\Contracts\Data`, `final readonly class`, polja u ovom redu):
 - `HorizonResult(array $terrain36, ?array $buildings36, array $combined36, string $hash, array $sourceKeys = [])` — `sourceKeys` su ključevi izvora korišćenih za horizont (npr. `pvgis`, `overture`, `emapa`, `param:assumed_building_height`, `param:floor_height`), za FR-14
 - `RuleInput(float $annualConsumptionKwh, float $specificYield, ?float $maxRoofKwp, float $connectionKw, int $phases, float $aspectDeg, string $buildingType, bool $inMontenegro, bool $hasDiscount, ?float $kwpOverride = null)` — `kwpOverride` = `overrides.kwp` (snaga koju je korisnik izabrao; R9 se provjerava nad njom); `RuleResult(string $id, ?bool $fired, string $title, string $explanation, string $basis)`; `Recommendation(?float $kwp, string $regime, bool $packEligible, array $rules, array $warnings)` — `regime`: `net_metering`|`net_billing`|`out_of_scope`
 - `Consumption(string $kind, ?float $value, ?array $values)` — `kind`: `kwh_year`|`bill_monthly_eur`|`kwh_monthly`
-- `EconomicsInput(float $kwp, float $kwhYear, array $kwhMonth, float $annualConsumptionKwh, bool $hasDiscount, ?float $pricePerKwpOverride)`; `Economics(?float $investment, ?float $savingsYear, ?float $paybackYears, array $breakdown, array $sourceKeys)`; `Co2Result(?float $ifi, ?float $gridLow, ?float $gridHigh)`
+- `EconomicsInput(float $kwp, float $kwhYear, array $kwhMonth, float $annualConsumptionKwh, bool $hasDiscount, ?float $pricePerKwpOverride, ?array $consumptionKwhMonth = null)` — `consumptionKwhMonth` = 12 mjesečnih potrošnji kad ih je korisnik unio (`consumption.kind = kwh_monthly`), inače `null` (ušteda tada uzima `annualConsumptionKwh / 12`; odluka P4); `Economics(?float $investment, ?float $savingsYear, ?float $paybackYears, array $breakdown, array $sourceKeys)`; `Co2Result(?float $ifi, ?float $gridLow, ?float $gridHigh)`
 - `BuildingAt(string $source, array $geometry, ?float $areaM2, ?float $heightM, ?int $numFloors, ?string $roofShape, ?string $roofCode, ?float $roofDirectionDeg, ?array $parcel, ?string $buildingId, ?int $emapaId, ?string $buildingClass = null)` — `source`: `emapa`|`overture`; `buildingClass` = Overture `class` (SPEC §7, stambena zgrada)
 - `AssessInput(?string $buildingId, ?int $emapaBuildingId, ?array $polygon, string $roofType, ?float $tiltDeg, ?float $aspectDeg, Consumption $consumption, float $connectionKw, int $phases, bool $hasDiscount, string $buildingType, array $overrides)`
 - `FetchReport(int $cells, int $roofs, int $hoursWritten, array $failedCells, CarbonImmutable $finishedAt)`
@@ -438,7 +455,7 @@ Inertia stranice (`routes/web/pages.php`; komponenta stranice pripada toku):
 
 Stranice dobijaju samo parametre rute kao props; podatke uzimaju preko API klijenta (Task 10). `/moj-krov*` traže prijavu (redirect na `/prijava`).
 
-Ugovorni helper: klasa `Tests\Support\Contract` (PSR-4 `Tests\`) sa `assertMatches(TestResponse $response, string $fixture): void`, i globalna funkcija `expectMatchesContract(TestResponse $response, string $fixture): void` u `tests/Pest.php` koja je poziva. Pravila: rekurzivno poredi ključeve i tipove; `int`/`float` su isti tip „broj"; `null` u primjeru dozvoljava bilo šta; `null` u odgovoru prolazi samo gdje je u primjeru `null`; rječnici sa dinamičkim ključevima (`sources`, `step_status`, `dates`) porede samo oblik vrijednosti, ne skup ključeva — **svaka** vrijednost u odgovoru mora odgovarati obliku **bar jedne** vrijednosti tog rječnika u primjeru (isto pravilo kao za nizove; odluka N18); prazan niz u odgovoru prolazi; **svaki** element niza u odgovoru mora odgovarati obliku **bar jednog** elementa niza u primjeru (zato primjer, kad niz može imati elemente sa `null` poljima, sadrži i takav element — npr. `parameters.json` ima i `albedo` sa vrijednošću i `energy_price_vt` sa `value: null` i `source.url: null`).
+Ugovorni helper: klasa `Tests\Support\Contract` (PSR-4 `Tests\`) sa `assertMatches(TestResponse $response, string $fixture): void`, i globalna funkcija `expectMatchesContract(TestResponse $response, string $fixture): void` u `tests/Pest.php` koja je poziva. Pravila: rekurzivno poredi ključeve i tipove; `int`/`float` su isti tip „broj"; `null` u primjeru dozvoljava bilo šta; `null` u odgovoru prolazi samo gdje je u primjeru `null`; rječnici sa dinamičkim ključevima (`sources`, `step_status`, `dates`) porede samo oblik vrijednosti, ne skup ključeva — **svaka** vrijednost u odgovoru mora odgovarati obliku **bar jedne** vrijednosti tog rječnika u primjeru (isto pravilo kao za nizove; odluka N18); prazan niz u odgovoru prolazi; **svaki** element niza u odgovoru mora odgovarati obliku **bar jednog** elementa niza u primjeru (zato primjer, kad niz u stvarnom ishodu ima i elemente sa `null` poljima, sadrži i takav element; `parameters.json` ih poslije seed-a P1 nema — svaki parametar ima vrijednost i URL izvora).
 
 - [ ] **Step 1: Snimi izvore za testove** — kopiraj `docs/design/data/raw/{pvgis_roof,pvgis_horizon,om_forecast,om_satellite,emapa_objekti_at,emapa_parcele_at}.json` u `tests/Fixtures/sources/`; jedan poziv Nominatim-a (`/search?q=Aerodromska+22+Podgorica&format=jsonv2&countrycodes=me&limit=5`, User-Agent iz config-a) → `tests/Fixtures/sources/nominatim_search.json`. Za `emapa_parcele_at.json` zamoli Petra (`hc send`) da u konzoli emapa.me pokrene `copy(JSON.stringify(await (await fetch('/api/parcele/at?layer=parcele&lng=19.27727&lat=42.43223')).json()))` i zalijepi rezultat; dok ne stigne, fajl ne pravi.
 - [ ] **Step 2: Napravi JSON primjere** — `roof.request.json`, `roof.json`, `roofs.json`, `magic-link.json` tačno po Prilogu A plana `2026-12-04-tok-auth-roofs.md`, s tim da `calibration` u `roof.json` ima samo `{k: Sourced<number|null>, computed_at}`; `forecast.json`, `daily.json`, `production-preview.json` i `ProductionRequest` tačno po planu `2026-12-04-tok-monitoring-api.md` (puni blok `calibration` živi samo u `daily.json`); `pack-record.json`, `packs.json` i TS tipovi `PackRecord`, `PacksResponse`, `PackStepKey`, `PackStoreRequest`, `PackUpdateRequest` (`step_status` i `dates` uvijek za svih 7 koraka) tačno po planu `2026-12-04-tok-cedis-pack.md`; `assess.json` sa poljima `stale: boolean`, `fetched_at` (UTC) i `inputs` (= tačno `AssessRequest`, isto što i `assessments.inputs`) i oblikom `economics.breakdown` (uključujući `valid_on` i `items.vat`) tačno po planu `2026-12-04-tok-economics.md` i `pack.json` tačno po planu `2026-12-04-tok-pvgis-assess.md`; `showcase.json` i `ShowcaseResponse` tačno po planu `2026-12-04-tok-landing.md` (i priprema stanja za njegov ugovorni test kako je tamo propisana); `geocode.json` (`{candidates: [{label, lat, lng, source}], sources: {emapa: SourceInfo}}`) i `parameters.json` (`{parameters: [{key, value, unit, valid_from, valid_to, source: SourceInfo}]}`, važeći danas, sortirano po `key`) po planu `2026-12-04-tok-geocode-sources.md`; `buildings-at.emapa.json` i `buildings-at.overture.json` (geometrija uvijek `Polygon`) po planu `2026-12-04-tok-buildings-import.md`; ostale iz `real-data.json` (krov 2090/144, 3,9 kWp, 4.994 kWh, `monitoring.daily`, `hourly_today_tomorrow`, nepotvrđene vrijednosti kao `null` + `needs_source`). Vrijednosti u primjerima su **stvarni ishod** za krov 2090/144 (nepotvrđeni parametri → `null`, ključ CO₂ `param:emission_factor_ifi`, `sources` rječnici sa punim `SourceInfo` vrijednostima); `assess.json` i `pack.json` se prave po primjerima iz plana `pvgis-assess` (ne po dizajn specu §6.2), sa `recommendation.variants: []`; `roof.json`/`roofs.json` imaju `forecast_fetched_at` i `satellite_fetched_at` `null`; `geocode.json` ima `sources` sa ključem `emapa` kao u planu `geocode-sources`; `showcase.json` ima stvarne ključeve `sources` koje landing odgovor nosi.
