@@ -146,7 +146,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         'PvgisClient' => [PvgisClient::class], // tok: pvgis-assess
         'AssessmentService' => [AssessmentService::class], // tok: pvgis-assess
         // Stream series
-        'PvEngineClient' => [PvEngineClient::class], // tok: series
         'SeriesFetcher' => [SeriesFetcher::class], // tok: series
         // Stream geocode-sources
         'NominatimClient' => [NominatimClient::class], // tok: geocode-sources

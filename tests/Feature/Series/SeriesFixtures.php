@@ -63,22 +63,27 @@ final class SeriesFixtures
 
     /**
      * An Http::fake callback for pv-engine /simulate: every roof of the request
-     * gets every hour of the series of its cell with kWh = GHI / 1000.
+     * gets every hour of the series of its cell with kWh = GHI / 1000, as
+     * {"results": [{"roof_id", "hours": [{"ts", "kwh"}…]}…]}.
+     *
+     * A malformed request fails loudly instead of getting an empty answer: a
+     * body without roofs or series, or a roof whose cell is not in series,
+     * throws an ErrorException (undefined array key) out of the HTTP call.
      *
      * @return Closure(Request): PromiseInterface
      */
     public static function pvEngineEcho(): Closure
     {
         return function (Request $request): PromiseInterface {
-            $series = $request['series'] ?? [];
+            $series = $request['series'];
 
             $results = array_map(fn (array $roof): array => [
                 'roof_id' => $roof['id'],
                 'hours' => array_map(fn (array $hour): array => [
                     'ts' => $hour['ts'],
                     'kwh' => round($hour['ghi'] / 1000, 4),
-                ], $series[$roof['cell']] ?? []),
-            ], $request['roofs'] ?? []);
+                ], $series[$roof['cell']]),
+            ], $request['roofs']);
 
             return Http::response(['results' => $results]);
         };
