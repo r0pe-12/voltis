@@ -7,122 +7,199 @@
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
-@theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+/*
+ * Design tokens, exactly docs/design/tokens.json: every token is the CSS
+ * variable of the same name (color-ink-950 → --color-ink-950, text-sm →
+ * --text-sm, …). `static` emits every variable, also the ones no utility uses,
+ * because charts and the map read them through var() and getComputedStyle.
+ * The font stacks match the fontsource aliases in vite.config.ts (`@fonts`).
+ * Type sizes are in rem and spacing-N is N × --spacing (ds-tokeni), so both
+ * follow the browser's font size; at the default 16 px root they are exactly
+ * the px values of tokens.json (12…72, 4…96).
+ */
+@theme static {
+    --color-ink-950: #0a1220;
+    --color-ink-900: #111b2e;
+    --color-ink-800: #1b2740;
+    --color-ink-700: #2c3a55;
+    --color-ink-600: #44526d;
+    --color-ink-500: #5a6781;
+    --color-ink-400: #8691a6;
+    --color-ink-300: #b5bdcb;
+    --color-ink-200: #d8dee7;
+    --color-ink-100: #edf0f5;
+    --color-ink-50: #f5f7fa;
+    --color-sun-700: #8f5200;
+    --color-sun-600: #d98600;
+    --color-sun-500: #f5a300;
+    --color-sun-400: #ffbe3d;
+    --color-sun-200: #ffe3a3;
+    --color-sun-100: #fff3d6;
+    --color-background: #f5f7fa;
+    --color-foreground: #0a1220;
+    --color-card: #ffffff;
+    --color-card-foreground: #0a1220;
+    --color-muted: #edf0f5;
+    --color-muted-foreground: #5a6781;
+    --color-border: #d8dee7;
+    --color-input: #b5bdcb;
+    --color-ring: #f5a300;
+    --color-primary: #f5a300;
+    --color-primary-foreground: #0a1220;
+    --color-secondary: #111b2e;
+    --color-secondary-foreground: #ffffff;
+    --color-accent: #fff3d6;
+    --color-accent-foreground: #8f5200;
+    --color-destructive: #c2362b;
+    --color-destructive-soft: #fbe9e7;
+    --color-success: #1b7f52;
+    --color-success-soft: #e3f4ec;
+    --color-info: #2b66d9;
+    --color-info-soft: #e6eefc;
+    --color-warning: #8f5200;
+    --color-warning-soft: #fff3d6;
+    --color-series-expected: #5a6781;
+    --color-series-measured: #2b66d9;
+    --color-series-actual: #f5a300;
+    --color-potential-1: #c5cfdd;
+    --color-potential-2: #e9ddb4;
+    --color-potential-3: #f8cd6b;
+    --color-potential-4: #f5a300;
+    --color-potential-5: #dd7a00;
+    --color-map-land: #eef1f5;
+    --color-map-road: #ffffff;
+    --color-map-water: #cfe0f2;
+    --color-map-green: #dce9dd;
+
+    --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
+    --text-3xl: 2rem;
+    --text-4xl: 2.5rem;
+    --text-5xl: 3.5rem;
+    --text-6xl: 4.5rem;
+
+    --spacing-1: calc(var(--spacing) * 1);
+    --spacing-2: calc(var(--spacing) * 2);
+    --spacing-3: calc(var(--spacing) * 3);
+    --spacing-4: calc(var(--spacing) * 4);
+    --spacing-5: calc(var(--spacing) * 5);
+    --spacing-6: calc(var(--spacing) * 6);
+    --spacing-8: calc(var(--spacing) * 8);
+    --spacing-10: calc(var(--spacing) * 10);
+    --spacing-12: calc(var(--spacing) * 12);
+    --spacing-16: calc(var(--spacing) * 16);
+    --spacing-24: calc(var(--spacing) * 24);
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
+    --radius-full: 999px;
+
+    --shadow-sm: 0 1px 2px rgb(10 18 32 / 0.08);
+    --shadow-md: 0 6px 16px -4px rgb(10 18 32 / 0.12);
+    --shadow-lg: 0 20px 40px -12px rgb(10 18 32 / 0.22);
+
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --duration-fast: 150ms;
+    --duration-base: 250ms;
+    --duration-slow: 600ms;
 }
 
+/*
+ * shadcn colors that have no design token of their own; they point at the
+ * shadcn variables below, which point at the design tokens.
+ */
 @theme inline {
-    --font-heading: var(--font-sans);
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
+    --font-heading: var(--font-display);
     --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
-}
-
+/*
+ * shadcn variables mapped onto the semantic design tokens. Declared on `.dark`
+ * too, so inside a `.dark` subtree they follow the dark values set below.
+ */
+:root,
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --background: var(--color-background);
+    --foreground: var(--color-foreground);
+    --card: var(--color-card);
+    --card-foreground: var(--color-card-foreground);
+    --popover: var(--color-card);
+    --popover-foreground: var(--color-card-foreground);
+    --primary: var(--color-primary);
+    --primary-foreground: var(--color-primary-foreground);
+    --secondary: var(--color-secondary);
+    --secondary-foreground: var(--color-secondary-foreground);
+    --muted: var(--color-muted);
+    --muted-foreground: var(--color-muted-foreground);
+    --accent: var(--color-accent);
+    --accent-foreground: var(--color-accent-foreground);
+    --destructive: var(--color-destructive);
+    --border: var(--color-border);
+    --input: var(--color-input);
+    --ring: var(--color-ring);
+    --chart-1: var(--color-series-actual);
+    --chart-2: var(--color-series-measured);
+    --chart-3: var(--color-series-expected);
+    --chart-4: var(--color-potential-5);
+    --chart-5: var(--color-potential-1);
+    --radius: var(--radius-md);
+    --sidebar: var(--color-card);
+    --sidebar-foreground: var(--color-card-foreground);
+    --sidebar-primary: var(--color-primary);
+    --sidebar-primary-foreground: var(--color-primary-foreground);
+    --sidebar-accent: var(--color-accent);
+    --sidebar-accent-foreground: var(--color-accent-foreground);
+    --sidebar-border: var(--color-border);
+    --sidebar-ring: var(--color-ring);
+}
+
+/*
+ * Opt-in dark subtree: put `className="dark"` on an element to give the shadcn
+ * components inside it (on the dark landing scene, for example) ink and sun
+ * values. Nothing sets it by default; the landing layout and the footer use
+ * explicit ink utilities.
+ */
+.dark {
+    --color-background: var(--color-ink-950);
+    --color-foreground: var(--color-ink-50);
+    --color-card: var(--color-ink-900);
+    --color-card-foreground: var(--color-ink-50);
+    --color-muted: var(--color-ink-800);
+    --color-muted-foreground: var(--color-ink-400);
+    --color-border: var(--color-ink-700);
+    --color-input: var(--color-ink-600);
+    --color-ring: var(--color-sun-500);
+    --color-primary: var(--color-sun-500);
+    --color-primary-foreground: var(--color-ink-950);
+    --color-secondary: var(--color-ink-800);
+    --color-secondary-foreground: var(--color-ink-50);
+    --color-accent: var(--color-ink-800);
+    --color-accent-foreground: var(--color-sun-400);
 }
 
 @layer base {

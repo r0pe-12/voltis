@@ -501,15 +501,15 @@ Ugovorni helper: klasa `Tests\Support\Contract` (PSR-4 `Tests\`) sa `assertMatch
 - Zaglavlje ima meni korisnika: neprijavljen „Prijava"; prijavljen „Moj krov" i „Odjava" (forma `POST /auth/logout`).
 - Layout: zaglavlje i podnožje po `docs/design/export/` (podnožje sa svim atribucijama iz SPEC §18 + eMapa); logo iz `docs/design/logo/`.
 
-- [ ] **Step 1: Napiši testove koji padaju** (vitest):
+- [x] **Step 1: Napiši testove koji padaju** (vitest):
   - `formatNumber(1280.4) === '1.280'`, `formatNumber(3.9, 1) === '3,9'`, `formatNumber(4994) === '4.994'`;
   - `SourceBadge` sa `needs_source: true` prikazuje tekst „nepotvrđeno"; sa `false` ne prikazuje;
   - `apiPost` šalje `X-XSRF-TOKEN` iz `document.cookie` i baca `ApiError` sa statusom 501 za odgovor 501;
   - `fixtures.test.ts`: svaki primjer se provjerava sa `satisfies Widen<Tip>`, gdje `Widen<T>` duboko proširuje string/number/boolean literale (`T extends string ? string : …`, rekurzivno kroz nizove i objekte) — JSON uvoz u TS-u ne zadržava literale; tačan oblik drži Pest helper.
-- [ ] **Step 2: Pokreni — FAIL** (`npm run test`)
-- [ ] **Step 3: Implementiraj** (tokeni tačno iz `tokens.json`; imena CSS varijabli = imena tokena)
-- [ ] **Step 4: Provjeri** — `npm run test`, `npm run types:check`, `npm run build` prolaze; stranica `/` na https://voltis.test se otvara sa zaglavljem i podnožjem u fontovima iz dizajna
-- [ ] **Step 5: Commit** — `feat(foundation): app shell, design tokens, api client, stores`
+- [x] **Step 2: Pokreni — FAIL** (`npm run test`)
+- [x] **Step 3: Implementiraj** (tokeni tačno iz `tokens.json`; imena CSS varijabli = imena tokena)
+- [x] **Step 4: Provjeri** — `npm run test`, `npm run types:check`, `npm run build` prolaze; stranica `/` na https://voltis.test se otvara sa zaglavljem i podnožjem u fontovima iz dizajna
+- [x] **Step 5: Commit** — `feat(foundation): app shell, design tokens, api client, stores`
 
 ---
 
