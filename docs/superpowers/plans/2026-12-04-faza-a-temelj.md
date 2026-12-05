@@ -153,11 +153,11 @@ Bez `--legacy-peer-deps`. Ako neki paket traži nekompatibilan peer, prijavi ork
 
 Sva vremena su `timestampTz`. `cache`, `jobs`, `failed_jobs` ostaju iz skeleta.
 
-- [ ] **Step 1: Napiši test koji pada** — `SchemaTest`: za svaku tabelu `Schema::hasColumns(<tabela>, [<kolone>])` je `true`; `DB::select("select f_table_name, f_geometry_column, type, srid from geometry_columns")` sadrži `roofs.geom POLYGON 4326`, `addresses.point POINT 4326`, `streets.geom MULTILINESTRING 4326`, `buildings.geom MULTIPOLYGON 4326`; `users` nema kolonu `password`.
-- [ ] **Step 2: Pokreni — FAIL**
-- [ ] **Step 3: Napiši migracije** (`php artisan make:migration --no-interaction`; GIN trigram indeksi preko `DB::statement`)
-- [ ] **Step 4: `php artisan migrate:fresh` i test — PASS**
-- [ ] **Step 5: Commit** — `feat(foundation): full database schema`
+- [x] **Step 1: Napiši test koji pada** — `SchemaTest`: za svaku tabelu `Schema::hasColumns(<tabela>, [<kolone>])` je `true`; `DB::select("select f_table_name, f_geometry_column, type, srid from geometry_columns")` sadrži `roofs.geom POLYGON 4326`, `addresses.point POINT 4326`, `streets.geom MULTILINESTRING 4326`, `buildings.geom MULTIPOLYGON 4326`; `users` nema kolonu `password`.
+- [x] **Step 2: Pokreni — FAIL**
+- [x] **Step 3: Napiši migracije** (`php artisan make:migration --no-interaction`; GIN trigram indeksi preko `DB::statement`)
+- [x] **Step 4: `php artisan migrate:fresh` i test — PASS**
+- [x] **Step 5: Commit** — `feat(foundation): full database schema`
 
 ---
 
