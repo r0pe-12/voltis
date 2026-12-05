@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 
 from pv_engine.schemas import SimulateRequest, SimulateResponse, ValidateRequest, ValidateResponse
 from pv_engine.simulate import simulate
+from pv_engine.validate import InvalidPvgisYield, validate
 
 app = FastAPI(title="Voltis pv-engine")
 
@@ -19,6 +20,9 @@ def post_simulate(request: SimulateRequest) -> SimulateResponse:
     return simulate(request)
 
 
-@app.post("/validate")
+@app.post("/validate", response_model=ValidateResponse)
 def post_validate(request: ValidateRequest) -> ValidateResponse:
-    raise HTTPException(status_code=501, detail="POST /validate is not implemented yet")
+    try:
+        return validate(request)
+    except InvalidPvgisYield as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
