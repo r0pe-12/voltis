@@ -9,6 +9,7 @@ use App\Exceptions\MissingParameter;
 use App\Support\Parameters;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * Investment, regime and the kWh split of the first year of a system under the
@@ -22,10 +23,19 @@ use InvalidArgumentException;
  * deposit per tariff from month to month (čl. 66 st. 2, 68), net billing has
  * no deposit and a surplus every month (čl. 69).
  *
+ * Savings are the monthly bill before minus after the solar system, per
+ * tariff and without the fixed part (the same before and after), plus VAT;
+ * surplus is paid without VAT: the deposit left after March at the energy
+ * price only (čl. 68 st. 5–6), the net billing surplus every month at the
+ * energy price less net_billing_discount.
+ *
  * @phpstan-type Regime 'net_metering'|'net_billing'|'out_of_scope'|null
  * @phpstan-type TariffKwh array{vt: float, nt: float}
  * @phpstan-type MonthKwh array{before: TariffKwh, after: TariffKwh, surplus: TariffKwh}
  * @phpstan-type KwhModel array{months: array<int, MonthKwh>, deposit: TariffKwh}
+ * @phpstan-type BillItems array{energy: float, network_fee: float, network_losses_fee: float, oie_fee: float, discount: float}
+ * @phpstan-type Items array{energy: float, network_fee: float, network_losses_fee: float, oie_fee: float, surplus_energy: float, discount: float, vat: float}
+ * @phpstan-type Savings array{items: Items, months: array<int, float>}
  * @phpstan-type Breakdown array{
  *   regime: Regime,
  *   status: 'complete'|'awaiting_tariffs'|'out_of_scope',
@@ -47,12 +57,26 @@ class NetMeteringSavingsCalculator implements SavingsCalculator
 
     private const array TARIFFS = ['vt', 'nt'];
 
+    /**
+     * The items while savings in euros are not calculated.
+     */
+    private const array NO_ITEMS = [
+        'energy' => null,
+        'network_fee' => null,
+        'network_losses_fee' => null,
+        'oie_fee' => null,
+        'surplus_energy' => null,
+        'discount' => null,
+        'vat' => null,
+    ];
+
     public function __construct(private readonly Parameters $parameters) {}
 
     /**
-     * The breakdown has the shape Breakdown; savings in euros are not
-     * calculated yet, so savingsYear, paybackYears, items and the monthly
-     * savings are null.
+     * The breakdown has the shape Breakdown. Savings in euros (savingsYear,
+     * items, the monthly savings) are calculated only when the status is
+     * complete, otherwise they are null; paybackYears also needs an
+     * investment and savings above zero.
      *
      * @throws InvalidArgumentException when the input is impossible
      * @throws MissingParameter when a parameter has no row valid on its date
@@ -68,29 +92,27 @@ class NetMeteringSavingsCalculator implements SavingsCalculator
         $tariffs = TariffSnapshot::read($this->parameters, $savingsKeys, $validOn);
         $unconfirmed = [...$unconfirmed, ...$tariffs->unconfirmed()];
         $model = $this->kwhModel($in, $regime, $tariffs);
+        $status = $this->status($regime, $unconfirmed);
+        $discount = $this->discount($in->hasDiscount, $tariffs);
+        $savings = $status === 'complete' && $model !== null
+            ? $this->savings($model, $regime, $this->values($tariffs, $savingsKeys), $discount['rate'])
+            : null;
+        $savingsYear = $savings === null ? null : $this->euros(array_sum($savings['months']));
 
         return new Economics(
             investment: $investment,
-            savingsYear: null,
-            paybackYears: null,
+            savingsYear: $savingsYear,
+            paybackYears: $this->payback($investment, $savingsYear),
             breakdown: [
                 'regime' => $regime,
-                'status' => $this->status($regime, $unconfirmed),
+                'status' => $status,
                 'valid_on' => $validOn->toDateString(),
                 'unconfirmed' => $unconfirmed,
                 'nt_share' => $tariffs->value('nt_share_sunday'),
                 'kwh' => $this->kwhBalance($in, $model),
-                'items' => [
-                    'energy' => null,
-                    'network_fee' => null,
-                    'network_losses_fee' => null,
-                    'oie_fee' => null,
-                    'surplus_energy' => null,
-                    'discount' => null,
-                    'vat' => null,
-                ],
-                'discount' => $this->discount($in->hasDiscount, $tariffs),
-                'months' => $this->months($in->kwhMonth),
+                'items' => $savings['items'] ?? self::NO_ITEMS,
+                'discount' => $discount,
+                'months' => $this->months($in->kwhMonth, $savings['months'] ?? null),
             ],
             sourceKeys: [
                 $in->pricePerKwpOverride === null ? 'param:price_per_kwp' : 'user',
@@ -359,17 +381,153 @@ class NetMeteringSavingsCalculator implements SavingsCalculator
     }
 
     /**
-     * Calendar months, January first.
+     * The value of every key. Only asked when the status is complete, so
+     * every key has a value.
+     *
+     * @param  list<string>  $keys
+     * @return array<string, float>
+     *
+     * @throws LogicException when a key has no value
+     */
+    private function values(TariffSnapshot $tariffs, array $keys): array
+    {
+        $values = [];
+
+        foreach ($keys as $key) {
+            $values[$key] = $tariffs->value($key) ?? throw new LogicException("Parameter [{$key}] has no value.");
+        }
+
+        return $values;
+    }
+
+    /**
+     * Savings in euros of every month of the first year, by calendar index
+     * (0 = January), and the yearly items without VAT. A month saves its bill
+     * before minus after with VAT, plus its net billing surplus credit; March
+     * also carries the payout of the deposit left at the end of the billing
+     * period (zero in net billing, which has no deposit).
+     *
+     * @param  KwhModel  $model
+     * @param  Regime  $regime
+     * @param  array<string, float>  $values  by parameter key
+     * @return Savings
+     */
+    private function savings(array $model, ?string $regime, array $values, ?float $discountRate): array
+    {
+        $vat = $values['vat_rate'];
+        $netBillingDiscount = $regime === 'net_billing' ? $values['net_billing_discount'] : 0.0;
+        $discountMax = $discountRate === null ? 0.0 : $values['discount_max_kwh_period'];
+        $billItems = ['energy' => 0.0, 'network_fee' => 0.0, 'network_losses_fee' => 0.0, 'oie_fee' => 0.0, 'discount' => 0.0];
+        $surplusEnergy = 0.0;
+        $vatItem = 0.0;
+        $months = array_fill(0, 12, 0.0);
+
+        foreach ($model['months'] as $month => $kwh) {
+            $before = $this->bill($kwh['before'], $values, $discountRate, $discountMax);
+            $after = $this->bill($kwh['after'], $values, $discountRate, $discountMax);
+
+            foreach (array_keys($billItems) as $item) {
+                $billItems[$item] += $before[$item] - $after[$item];
+            }
+
+            $difference = array_sum($before) - array_sum($after);
+            $credit = $this->atEnergyPrice($kwh['surplus'], $values) * (1 - $netBillingDiscount);
+            $vatItem += $difference * $vat;
+            $surplusEnergy += $credit;
+            $months[$month] = $difference * (1 + $vat) + $credit;
+        }
+
+        $payout = $this->atEnergyPrice($model['deposit'], $values);
+        $months[$this->billingOrder()[11]] += $payout;
+
+        return [
+            'items' => [
+                'energy' => $this->euros($billItems['energy']),
+                'network_fee' => $this->euros($billItems['network_fee']),
+                'network_losses_fee' => $this->euros($billItems['network_losses_fee']),
+                'oie_fee' => $this->euros($billItems['oie_fee']),
+                'surplus_energy' => $this->euros($surplusEnergy + $payout),
+                'discount' => $this->euros($billItems['discount']),
+                'vat' => $this->euros($vatItem),
+            ],
+            'months' => $months,
+        ];
+    }
+
+    /**
+     * The items of a monthly bill for kWh by tariff, without the fixed part
+     * and without VAT. The OIE fee is paid on the kWh above the free monthly
+     * amount; the discount takes the rate off the energy only in a month of
+     * at most discountMax kWh (all or nothing).
+     *
+     * @param  TariffKwh  $kwh
+     * @param  array<string, float>  $values  by parameter key
+     * @return BillItems
+     */
+    private function bill(array $kwh, array $values, ?float $discountRate, float $discountMax): array
+    {
+        $total = $kwh['vt'] + $kwh['nt'];
+        $energy = $this->atEnergyPrice($kwh, $values);
+
+        return [
+            'energy' => $energy,
+            'network_fee' => $kwh['vt'] * $values['network_fee_vt'] + $kwh['nt'] * $values['network_fee_nt'],
+            'network_losses_fee' => $kwh['vt'] * $values['network_losses_fee_vt'] + $kwh['nt'] * $values['network_losses_fee_nt'],
+            'oie_fee' => max(0.0, $total - $values['oie_free_kwh_month']) * $values['oie_fee'],
+            'discount' => $discountRate !== null && $total <= $discountMax ? -$discountRate * $energy : 0.0,
+        ];
+    }
+
+    /**
+     * kWh by tariff at the energy price of their tariff.
+     *
+     * @param  TariffKwh  $kwh
+     * @param  array<string, float>  $values  by parameter key
+     */
+    private function atEnergyPrice(array $kwh, array $values): float
+    {
+        return $kwh['vt'] * $values['energy_price_vt'] + $kwh['nt'] * $values['energy_price_nt'];
+    }
+
+    /**
+     * Euros rounded to cents, never a negative zero.
+     */
+    private function euros(float $amount): float
+    {
+        return round($amount, 2) + 0.0;
+    }
+
+    /**
+     * Years until the savings pay the investment back; null without an
+     * investment or without savings above zero.
+     */
+    private function payback(?float $investment, ?float $savingsYear): ?float
+    {
+        if ($investment === null || $savingsYear === null || $savingsYear <= 0) {
+            return null;
+        }
+
+        return round($investment / $savingsYear, 1);
+    }
+
+    /**
+     * Calendar months, January first, with the savings of each month rounded
+     * to cents (null while savings are not calculated).
      *
      * @param  list<float>  $kwhMonth
+     * @param  array<int, float>|null  $savings  by calendar index
      * @return list<array{month: int, kwh: float, savings: ?float}>
      */
-    private function months(array $kwhMonth): array
+    private function months(array $kwhMonth, ?array $savings): array
     {
         $months = [];
 
         foreach ($kwhMonth as $index => $kwh) {
-            $months[] = ['month' => $index + 1, 'kwh' => round($kwh, 1), 'savings' => null];
+            $months[] = [
+                'month' => $index + 1,
+                'kwh' => round($kwh, 1),
+                'savings' => $savings === null ? null : $this->euros($savings[$index]),
+            ];
         }
 
         return $months;
