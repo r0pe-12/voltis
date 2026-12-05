@@ -158,7 +158,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         'RoofGeometry' => [RoofGeometry::class], // tok: roof-geometry
         'HorizonBuilder' => [HorizonBuilder::class], // tok: roof-geometry
         // Stream rules
-        'ExpertSystem' => [ExpertSystem::class], // tok: rules
         // Stream economics
         'SavingsCalculator' => [SavingsCalculator::class], // tok: economics
         'Co2Calculator' => [Co2Calculator::class], // tok: economics
