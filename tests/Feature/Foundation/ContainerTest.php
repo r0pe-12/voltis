@@ -160,7 +160,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         // Stream rules
         'ExpertSystem' => [ExpertSystem::class], // tok: rules
         // Stream economics
-        'ConsumptionConverter' => [ConsumptionConverter::class], // tok: economics
         // Stream buildings-import
         'BuildingRepository' => [BuildingRepository::class], // tok: buildings-import
         // Stream monitoring-api
