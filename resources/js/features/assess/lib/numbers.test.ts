@@ -22,6 +22,18 @@ describe('parseLocaleNumber', () => {
         },
     );
 
+    it('reads the dot after a leading zero as the decimal sign', () => {
+        expect(parseLocaleNumber('0.500')).toBe(0.5);
+        expect(parseLocaleNumber('0.250')).toBe(0.25);
+        expect(parseLocaleNumber('-0.500')).toBe(-0.5);
+        expect(parseLocaleNumber('00.500')).toBe(0.5);
+        expect(parseLocaleNumber('0.5')).toBe(0.5);
+        expect(parseLocaleNumber('1.500')).toBe(1500);
+        expect(parseLocaleNumber('10.500')).toBe(10500);
+        expect(parseLocaleNumber('0.500.000')).toBeNull();
+        expect(parseLocaleNumber('0.500,5')).toBeNull();
+    });
+
     it('reads a dot before exactly three digits as thousands', () => {
         expect(parseLocaleNumber('1.234')).toBe(1234);
         expect(parseLocaleNumber('11.000')).toBe(11000);

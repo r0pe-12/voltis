@@ -13,6 +13,9 @@ const DECIMAL_COMMA = /^-?\d+(,\d+)?$/;
 
 const DECIMAL_DOT = /^-?\d+\.\d+$/;
 
+/** A first group of zeros (`0.500`) groups no thousands. */
+const LEADING_ZERO_GROUP = /^-?0+\./;
+
 const compactFormats = new Map<number, Intl.NumberFormat>();
 
 function compactFormat(maxDecimals: number): Intl.NumberFormat {
@@ -34,8 +37,13 @@ function compactFormat(maxDecimals: number): Intl.NumberFormat {
  * The plain decimal text (`1234.5`) of what the user typed, or null when it
  * is no number: `5.000` and `1.234,5` have thousands dots, `3,9` a decimal
  * comma, and a dot that groups no thousands (`3.9`) is the decimal sign.
+ * After a leading zero the dot is always the decimal sign (`0.500` is 0,5).
  */
 function normalizeLocaleNumber(text: string): string | null {
+    if (LEADING_ZERO_GROUP.test(text)) {
+        return DECIMAL_DOT.test(text) ? text : null;
+    }
+
     if (GROUPED.test(text)) {
         return text.replaceAll('.', '').replace(',', '.');
     }
