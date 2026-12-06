@@ -153,16 +153,11 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         'NominatimClient' => [NominatimClient::class], // tok: geocode-sources
         'Geocoder' => [Geocoder::class], // tok: geocode-sources
         // Stream emapa
-        'EmapaClient' => [EmapaClient::class], // tok: emapa
         // Stream roof-geometry
         'RoofGeometry' => [RoofGeometry::class], // tok: roof-geometry
         'HorizonBuilder' => [HorizonBuilder::class], // tok: roof-geometry
         // Stream rules
-        'ExpertSystem' => [ExpertSystem::class], // tok: rules
         // Stream economics
-        'SavingsCalculator' => [SavingsCalculator::class], // tok: economics
-        'Co2Calculator' => [Co2Calculator::class], // tok: economics
-        'ConsumptionConverter' => [ConsumptionConverter::class], // tok: economics
         // Stream buildings-import
         // Stream monitoring-api
         'Calibrator' => [Calibrator::class], // tok: monitoring-api
