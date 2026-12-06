@@ -155,6 +155,24 @@ describe('toRoofCandidate', () => {
         });
     });
 
+    it('formats hyphenated place names of a parcel', () => {
+        const c = toRoofCandidate({
+            ...(emapa as BuildingAtResponse),
+            parcel: {
+                id: null,
+                parcel_no: '7',
+                cadastral_municipality: 'PODGORICA-III',
+                municipality: 'BIJELO POLJE (GRAD)',
+            },
+        });
+
+        expect(c.parcel).toEqual({
+            parcelNo: '7',
+            cadastralMunicipality: 'Podgorica-III',
+            municipality: 'Bijelo Polje (grad)',
+        });
+    });
+
     it('survives a response without sources', () => {
         const { sources: _sources, ...rest } = emapa as BuildingAtResponse;
         const c = toRoofCandidate(rest as BuildingAtResponse);
@@ -255,13 +273,63 @@ describe('formatPlaceName', () => {
         ['Podgorica III', 'Podgorica III'],
     ])('formats %s', (a, b) => expect(formatPlaceName(a)).toBe(b));
 
+    // Decision D1: words end at a space and at a hyphen.
+    it.each([
+        ['PODGORICA III', 'Podgorica III'],
+        ['PODGORICA-III', 'Podgorica-III'],
+        ['BIJELO POLJE (GRAD)', 'Bijelo Polje (grad)'],
+    ])('formats %s as %s', (a, b) => expect(formatPlaceName(a)).toBe(b));
+
+    it.each([
+        ['HERCEG-NOVI', 'Herceg-Novi'],
+        ['DANILOVGRAD-GRAD', 'Danilovgrad-Grad'],
+        ['ŽABLJAK-I', 'Žabljak-I'],
+        ['KOLAŠIN - GRAD', 'Kolašin - Grad'],
+        ['BAR--II', 'Bar--II'],
+        ['-TIVAT-', '-Tivat-'],
+        ['NIKŠIĆ-ŽUPA IV', 'Nikšić-Župa IV'],
+    ])('splits %j at hyphens into %j', (a, b) =>
+        expect(formatPlaceName(a)).toBe(b),
+    );
+
+    it.each([
+        ['XIV', 'XIV'],
+        ['CETINJE I', 'Cetinje I'],
+        ['BUDVA XXVIII', 'Budva XXVIII'],
+        ['I-V', 'I-V'],
+    ])('keeps the Roman numeral in %j', (a, b) =>
+        expect(formatPlaceName(a)).toBe(b),
+    );
+
+    // Only I, V and X count: L, C, D and M are far likelier to spell a word.
+    it.each([
+        ['LIC', 'Lic'],
+        ['CIVIL', 'Civil'],
+        ['MILI', 'Mili'],
+        ['XL', 'Xl'],
+        ['VILI', 'Vili'],
+        // One left-out letter at a time, so none of them can slip back in.
+        ['VIC', 'Vic'],
+        ['CIVIC', 'Civic'],
+        ['DIV', 'Div'],
+        ['MIX', 'Mix'],
+        ['BAR-CI', 'Bar-Ci'],
+        ['BAR-DI', 'Bar-Di'],
+        ['BAR-MI', 'Bar-Mi'],
+    ])('reads %j as a word, not a Roman numeral', (a, b) =>
+        expect(formatPlaceName(a)).toBe(b),
+    );
+
     it.each([
         ['', ''],
+        ['-', '-'],
         ['2090/144', '2090/144'],
         ['NIKŠIĆ', 'Nikšić'],
         ['ĐURĐEVIĆA TARA', 'Đurđevića Tara'],
         ['BIJELO  POLJE', 'Bijelo  Polje'],
         ['Herceg NOVI', 'Herceg NOVI'],
+        ['Herceg-NOVI', 'Herceg-NOVI'],
+        ['Podgorica-III', 'Podgorica-III'],
         ['podgorica', 'podgorica'],
     ])('formats %j as %j', (a, b) => expect(formatPlaceName(a)).toBe(b));
 });
@@ -297,9 +365,63 @@ describe('toAssessDraft', () => {
         expect(toAssessDraft(c, 'flat', 10)).toEqual({
             building_id: c.buildingId,
             emapa_building_id: null,
-            polygon: null,
+            polygon: c.polygon,
             roof_type: 'flat',
             aspect_deg: null,
+        });
+    });
+
+    // Decision D2: the id says which building, the outline says which part.
+    it('hands one part of a multi-part Overture building over with its own outline', () => {
+        const building = overture as BuildingAtResponse;
+        const outline = rectangle([19.2775, 42.4324], 12, 8, 30);
+        const part = toRoofCandidate({ ...building, geometry: outline });
+
+        expect(toAssessDraft(part, 'gable', null)).toEqual({
+            building_id: 'ovt-showcase',
+            emapa_building_id: null,
+            polygon: outline,
+            roof_type: 'gable',
+            aspect_deg: null,
+        });
+        expect(toAssessDraft(part, 'gable', null).polygon).not.toEqual(
+            building.geometry,
+        );
+    });
+
+    it('sends the outline of every roof, whatever it came from', () => {
+        const candidates = [
+            toRoofCandidate(emapa as BuildingAtResponse),
+            toRoofCandidate(overture as BuildingAtResponse),
+            fromDrawnPolygon(showcase),
+        ];
+
+        for (const c of candidates) {
+            expect(toAssessDraft(c, 'gable', null).polygon).toBe(c.polygon);
+            expect(toAssessDraft(c, null, 30).polygon).toBe(c.polygon);
+        }
+    });
+
+    it('never gives an Overture roof an eMapa id, nor an eMapa roof an Overture id', () => {
+        // Each carries a stray id of the other kind, so only the source decides.
+        const o = toRoofCandidate({
+            ...(overture as BuildingAtResponse),
+            emapa_id: 5,
+        });
+        const e = toRoofCandidate({
+            ...(emapa as BuildingAtResponse),
+            building_id: 'ovt-stray',
+        });
+
+        expect(o.emapaId).toBe(5);
+        expect(e.buildingId).toBe('ovt-stray');
+        expect(toAssessDraft(o, 'mono', null)).toMatchObject({
+            building_id: 'ovt-showcase',
+            emapa_building_id: null,
+        });
+        expect(toAssessDraft(e, 'mono', null)).toMatchObject({
+            building_id: null,
+            emapa_building_id: 173393,
         });
     });
 
@@ -317,21 +439,26 @@ describe('toAssessDraft', () => {
     });
 
     it('writes exactly five keys, or four without a roof type', () => {
-        const c = toRoofCandidate(emapa as BuildingAtResponse);
+        const candidates = [
+            toRoofCandidate(emapa as BuildingAtResponse),
+            toRoofCandidate(overture as BuildingAtResponse),
+        ];
 
-        expect(Object.keys(toAssessDraft(c, 'gable', 60)).sort()).toEqual([
-            'aspect_deg',
-            'building_id',
-            'emapa_building_id',
-            'polygon',
-            'roof_type',
-        ]);
-        expect(Object.keys(toAssessDraft(c, null, 60)).sort()).toEqual([
-            'aspect_deg',
-            'building_id',
-            'emapa_building_id',
-            'polygon',
-        ]);
+        for (const c of candidates) {
+            expect(Object.keys(toAssessDraft(c, 'gable', 60)).sort()).toEqual([
+                'aspect_deg',
+                'building_id',
+                'emapa_building_id',
+                'polygon',
+                'roof_type',
+            ]);
+            expect(Object.keys(toAssessDraft(c, null, 60)).sort()).toEqual([
+                'aspect_deg',
+                'building_id',
+                'emapa_building_id',
+                'polygon',
+            ]);
+        }
     });
 
     it('hands a drawn roof over as its outline', () => {
@@ -477,6 +604,53 @@ describe('draftMatches', () => {
             ),
         ).toBe(true);
         expect(draftMatches({}, o)).toBe(false);
+    });
+
+    // Decision D2: the outline rides along, the id still decides.
+    it('matches an Overture roof to a draft that carries its outline too', () => {
+        const o = toRoofCandidate(overture as BuildingAtResponse);
+        const draft = toAssessDraft(o, 'gable', null);
+
+        expect(draft.polygon).toEqual(o.polygon);
+        expect(draftMatches(draft, o)).toBe(true);
+        expect(
+            draftMatches(
+                {
+                    building_id: o.buildingId,
+                    emapa_building_id: null,
+                    polygon: o.polygon,
+                },
+                o,
+            ),
+        ).toBe(true);
+    });
+
+    it('matches the draft of another part of the same Overture building', () => {
+        const building = overture as BuildingAtResponse;
+        const o = toRoofCandidate(building);
+        const otherPart = toRoofCandidate({
+            ...building,
+            geometry: rectangle([19.2775, 42.4324], 12, 8, 30),
+        });
+        const draft = toAssessDraft(otherPart, 'mono', null);
+
+        expect(draft.building_id).toBe(o.buildingId);
+        expect(draft.polygon).not.toEqual(o.polygon);
+        expect(draftMatches(draft, o)).toBe(true);
+        expect(draftMatches(toAssessDraft(o, 'mono', null), otherPart)).toBe(
+            true,
+        );
+    });
+
+    it('does not match an Overture roof by outline when the id differs', () => {
+        const building = overture as BuildingAtResponse;
+        const o = toRoofCandidate(building);
+        const twin = toRoofCandidate({ ...building, building_id: 'ovt-twin' });
+
+        expect(draftMatches(toAssessDraft(twin, 'gable', null), o)).toBe(false);
+        expect(draftMatches({ building_id: null, polygon: o.polygon }, o)).toBe(
+            false,
+        );
     });
 
     it('recognises every draft it wrote itself', () => {

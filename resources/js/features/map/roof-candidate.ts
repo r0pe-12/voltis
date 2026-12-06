@@ -38,7 +38,11 @@ const OVERTURE_ROOF_SHAPES = new Map<string, RoofType>([
     ['skillion', 'mono'],
 ]);
 
-const ROMAN_NUMERAL = /^[IVXLC]+$/;
+// L, C, D and M are left out: in a place name they far likelier spell a word.
+const ROMAN_NUMERAL = /^[IVX]+$/;
+
+// A hyphen ends a word as a space does: "PODGORICA-III".
+const PLACE_NAME_WORD = /[^\s-]+/g;
 
 function measuredArea(polygon: GeoJSON.Polygon): Sourced<number> {
     const area = polygonAreaM2(polygon);
@@ -82,7 +86,7 @@ export function formatPlaceName(name: string): string {
         return name;
     }
 
-    return name.replace(/\S+/g, (word) =>
+    return name.replace(PLACE_NAME_WORD, (word) =>
         ROMAN_NUMERAL.test(word)
             ? word
             : word.charAt(0) + word.slice(1).toLowerCase(),
@@ -156,28 +160,28 @@ export function selectionKey(selection: MapSelection): string {
 }
 
 /**
- * The part of the assessment request the map knows. `userAspectDeg` is only
- * the side the user turned or confirmed (M13): a side computed in the
- * browser never goes in, the server computes its own.
+ * The part of the assessment request the map knows. The outline always goes
+ * along, next to the id of the building it came from: one Overture id can
+ * stand for several parts, and the outline says which one was chosen.
+ * `userAspectDeg` is only the side the user turned or confirmed (M13): a side
+ * computed in the browser never goes in, the server computes its own.
  */
 export function toAssessDraft(
     candidate: RoofCandidate,
     roofType: RoofType | null,
     userAspectDeg: number | null,
 ): Partial<AssessRequest> {
-    // An Overture building is assessed by id; without one only its outline is left.
-    const byId =
-        candidate.source === 'overture' && candidate.buildingId !== null;
     const aspectChosen =
         roofType !== 'flat' &&
         userAspectDeg !== null &&
         Number.isFinite(userAspectDeg);
 
     const draft: Partial<AssessRequest> = {
-        building_id: byId ? candidate.buildingId : null,
+        building_id:
+            candidate.source === 'overture' ? candidate.buildingId : null,
         emapa_building_id:
             candidate.source === 'emapa' ? candidate.emapaId : null,
-        polygon: byId ? null : candidate.polygon,
+        polygon: candidate.polygon,
         aspect_deg: aspectChosen ? userAspectDeg : null,
     };
 
@@ -189,7 +193,12 @@ export function toAssessDraft(
     return draft;
 }
 
-/** Whether the draft was written for this roof (by the map or by the chat). */
+/**
+ * Whether the draft was written for this roof (by the map or by the chat).
+ * A building is matched by its id alone, so the draft of one part of a
+ * multi-part building belongs to its other parts too; the outline decides
+ * only where there is no id.
+ */
 export function draftMatches(
     draft: Partial<AssessRequest>,
     candidate: RoofCandidate,
