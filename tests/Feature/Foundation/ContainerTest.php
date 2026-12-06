@@ -150,7 +150,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         'PvEngineClient' => [PvEngineClient::class], // tok: series
         'SeriesFetcher' => [SeriesFetcher::class], // tok: series
         // Stream geocode-sources
-        'NominatimClient' => [NominatimClient::class], // tok: geocode-sources
         'Geocoder' => [Geocoder::class], // tok: geocode-sources
         // Stream emapa
         // Stream roof-geometry
