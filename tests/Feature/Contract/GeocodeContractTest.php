@@ -30,4 +30,4 @@ it('lists the current parameters in the shape of parameters.json', function (): 
 
     $response->assertOk();
     expectMatchesContract($response, 'parameters.json');
-})->skip('tok: geocode-sources');
+});
