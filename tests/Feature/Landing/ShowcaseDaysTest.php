@@ -3,12 +3,15 @@
 use App\Models\Assessment;
 use App\Models\Roof;
 use Carbon\CarbonImmutable;
+use Database\Seeders\ParametersSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Landing\ShowcaseFixtures;
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-12-04T10:00:00Z'));
+    // the whole response needs the parameters of the roof sides and facts: a missing one is an error
+    $this->seed(ParametersSeeder::class);
 });
 
 it('returns the last seven local days and tomorrow', function (): void {

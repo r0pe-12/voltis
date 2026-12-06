@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Landing;
 
+use App\Models\Assessment;
 use App\Models\Roof;
+use App\Support\Sourced;
 use Carbon\CarbonImmutable;
+use Database\Factories\AssessmentFactory;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -63,6 +66,24 @@ final class ShowcaseFixtures
         }
 
         DB::table('hourly_series')->insert($rows);
+    }
+
+    /**
+     * Stores an assessment of the given roof in the showcase state, with its own yearly
+     * production, CO₂ (null: the assessment has none) and time. `roof_id` goes to
+     * `create()`, not `for()`, so the state never makes a second showcase roof.
+     */
+    public static function assessment(Roof $roof, float $kwhYear, ?float $co2Kg, string $fetchedAt): Assessment
+    {
+        return Assessment::factory()->showcase()->create([
+            'roof_id' => $roof->id,
+            'kwh_year' => $kwhYear,
+            'fetched_at' => $fetchedAt,
+            'economics' => [
+                ...AssessmentFactory::showcaseAttributes()['economics'],
+                'co2_kg_year' => Sourced::of($co2Kg, 'param:emission_factor_ifi', 'kg'),
+            ],
+        ]);
     }
 
     /**
