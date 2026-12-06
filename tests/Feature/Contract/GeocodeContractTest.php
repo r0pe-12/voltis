@@ -21,7 +21,7 @@ it('geocodes an eMapa address in the shape of geocode.json', function (): void {
 
     $response->assertOk();
     expectMatchesContract($response, 'geocode.json');
-})->skip('tok: geocode-sources');
+});
 
 it('lists the current parameters in the shape of parameters.json', function (): void {
     $this->seed(ParametersSeeder::class);
@@ -30,4 +30,4 @@ it('lists the current parameters in the shape of parameters.json', function (): 
 
     $response->assertOk();
     expectMatchesContract($response, 'parameters.json');
-})->skip('tok: geocode-sources');
+});

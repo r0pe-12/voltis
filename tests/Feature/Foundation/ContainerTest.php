@@ -147,8 +147,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         'AssessmentService' => [AssessmentService::class], // tok: pvgis-assess
         // Stream series
         // Stream geocode-sources
-        'NominatimClient' => [NominatimClient::class], // tok: geocode-sources
-        'Geocoder' => [Geocoder::class], // tok: geocode-sources
         // Stream emapa
         // Stream roof-geometry
         // Stream rules
