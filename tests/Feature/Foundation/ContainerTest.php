@@ -154,7 +154,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         // Stream rules
         // Stream economics
         // Stream buildings-import
-        'BuildingRepository' => [BuildingRepository::class], // tok: buildings-import
         // Stream monitoring-api
         'Calibrator' => [Calibrator::class], // tok: monitoring-api
     ];
