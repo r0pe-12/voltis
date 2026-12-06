@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Roof\Support;
 
+use App\Services\Roof\SectorHit;
 use App\Support\Geo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -163,5 +164,24 @@ final class RoofFixtures
             'geom' => Geo::multi(Geo::fromGeoJson($polygon)),
             'fetched_at' => now(),
         ]);
+    }
+
+    /**
+     * Neighbour hit in one sector. The point depends only on the id, like
+     * ST_PointOnSurface of the same building.
+     */
+    public static function sectorHit(int $dir, string $id, float $dist, ?float $h = null, ?int $floors = null, ?int $emapaId = null, ?float $emapaH = null): SectorHit
+    {
+        return new SectorHit(
+            directionDeg: $dir,
+            buildingId: $id,
+            distanceM: $dist,
+            heightM: $h,
+            numFloors: $floors,
+            pointLat: 42.44 + (crc32($id) % 1000) / 1e6,
+            pointLng: 19.26,
+            emapaId: $emapaId,
+            emapaHeightM: $emapaH,
+        );
     }
 }
