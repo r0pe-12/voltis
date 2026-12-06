@@ -154,8 +154,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         'Geocoder' => [Geocoder::class], // tok: geocode-sources
         // Stream emapa
         // Stream roof-geometry
-        'RoofGeometry' => [RoofGeometry::class], // tok: roof-geometry
-        'HorizonBuilder' => [HorizonBuilder::class], // tok: roof-geometry
         // Stream rules
         // Stream economics
         // Stream buildings-import
