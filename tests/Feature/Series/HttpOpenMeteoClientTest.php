@@ -47,7 +47,7 @@ it('accepts a single-location forecast object', function () {
 });
 
 it('does not call open-meteo for an empty cell list', function () {
-    Http::fake();
+    Http::fake(['api.open-meteo.com/v1/forecast*' => Http::response(SeriesFixtures::forecast())]);
 
     expect(app(HttpOpenMeteoClient::class)->forecast([]))->toBe([]);
     Http::assertNothingSent();

@@ -147,7 +147,8 @@ class HttpPvEngineClient implements PvEngineClient
     /**
      * A pv-engine `ts` in UTC, or null when it is not an ISO 8601 date and
      * time with an explicit offset (a time without one would be read in the
-     * application time zone).
+     * application time zone), or when PHP would roll it over into another
+     * date or time (such as hour 24 or February 30).
      */
     private function timestamp(mixed $ts): ?CarbonImmutable
     {
@@ -156,10 +157,12 @@ class HttpPvEngineClient implements PvEngineClient
         }
 
         try {
-            return CarbonImmutable::parse($ts)->utc();
+            $parsed = CarbonImmutable::parse($ts);
         } catch (InvalidFormatException) {
             return null;
         }
+
+        return $parsed->format('Y-m-d\TH:i:s') === substr($ts, 0, 19) ? $parsed->utc() : null;
     }
 
     /**

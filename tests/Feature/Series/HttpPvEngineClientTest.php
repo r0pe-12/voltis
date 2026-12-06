@@ -220,6 +220,8 @@ it('throws SourceUnavailable for a malformed simulate answer', function (string 
     'a result without hours' => ['{"results":[{"roof_id":"7"}]}', 'hours'],
     'a result without roof_id' => ['{"results":[{"hours":[]}]}', 'roof_id'],
     'a timestamp without an offset' => ['{"results":[{"roof_id":"7","hours":[{"ts":"2026-12-04T10:00:00","kwh":1.0}]}]}', 'ts'],
+    'a rolled-over day' => ['{"results":[{"roof_id":"7","hours":[{"ts":"2026-02-30T10:00:00Z","kwh":1.0}]}]}', 'ts'],
+    'hour 24' => ['{"results":[{"roof_id":"7","hours":[{"ts":"2026-12-04T24:00:00Z","kwh":0.4}]}]}', 'ts'],
     'a non-numeric kwh' => ['{"results":[{"roof_id":"7","hours":[{"ts":"2026-12-04T10:00:00Z","kwh":"1.0"}]}]}', 'kwh'],
     'a body that is not json' => ['<html>Bad Gateway</html>', 'results'],
 ]);
