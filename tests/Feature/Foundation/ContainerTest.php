@@ -153,7 +153,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         'NominatimClient' => [NominatimClient::class], // tok: geocode-sources
         'Geocoder' => [Geocoder::class], // tok: geocode-sources
         // Stream emapa
-        'EmapaClient' => [EmapaClient::class], // tok: emapa
         // Stream roof-geometry
         'RoofGeometry' => [RoofGeometry::class], // tok: roof-geometry
         'HorizonBuilder' => [HorizonBuilder::class], // tok: roof-geometry
