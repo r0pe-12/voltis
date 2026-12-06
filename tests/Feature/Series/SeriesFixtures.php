@@ -2,15 +2,17 @@
 
 namespace Tests\Feature\Series;
 
+use App\Models\Roof;
 use Closure;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Recorded source answers and fakes shared by the tests of the series stream.
- * The recordings are read from tests/Fixtures/sources without the application,
- * so they may also be used while datasets are built.
+ * Recorded source answers, fakes and roofs shared by the tests of the series
+ * stream. The recordings and the terrain horizon are read from files without
+ * the application, so they may also be used while datasets are built; the
+ * tests of the stream create roofs only through showcaseRoof() and roof().
  */
 final class SeriesFixtures
 {
@@ -87,6 +89,52 @@ final class SeriesFixtures
 
             return Http::response(['results' => $results]);
         };
+    }
+
+    /**
+     * The terrain horizon of roof 2090/144: `horizon.terrain_36_from_north_cw`
+     * from docs/design/data/real-data.json, 36 elevations from north,
+     * clockwise (the first is 3.8, the ninth 5.3).
+     *
+     * @return list<float>
+     */
+    public static function terrain36(): array
+    {
+        $path = dirname(__DIR__, 3).'/docs/design/data/real-data.json';
+        $data = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+
+        return array_values(array_map(
+            fn (int|float $elevation): float => (float) $elevation,
+            $data['horizon']['terrain_36_from_north_cw'],
+        ));
+    }
+
+    /**
+     * The showcase roof 2090/144 with the terrain horizon stored explicitly.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function showcaseRoof(array $attributes = []): Roof
+    {
+        return Roof::factory()->showcase()->create(['horizon_json' => self::terrain36(), ...$attributes]);
+    }
+
+    /**
+     * An ordinary (not showcase) roof in cell 42.4375_19.2875: tilt 30°,
+     * aspect 0° (south), 3 kWp, with the terrain horizon stored explicitly.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function roof(array $attributes = []): Roof
+    {
+        return Roof::factory()->create([
+            'tilt_deg' => 30,
+            'aspect_deg' => 0,
+            'kwp' => 3.0,
+            'grid_cell' => '42.4375_19.2875',
+            'horizon_json' => self::terrain36(),
+            ...$attributes,
+        ]);
     }
 
     /**
