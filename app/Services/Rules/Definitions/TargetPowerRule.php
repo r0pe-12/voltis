@@ -42,11 +42,11 @@ final class TargetPowerRule implements Rule
 
         $kwh = RuleFormat::number($consumption);
         $perKwp = RuleFormat::number($yield);
-        $t = RuleFormat::number($target, 1);
+        $targetText = RuleFormat::number($target, 1);
 
         return new RuleOutcome(
             true,
-            "{$kwh} kWh ÷ {$perKwp} kWh po kWp ≈ {$t} kWp.",
+            "{$kwh} kWh ÷ {$perKwp} kWh po kWp ≈ {$targetText} kWp.",
             [Fact::TargetKwp->value => $target],
         );
     }

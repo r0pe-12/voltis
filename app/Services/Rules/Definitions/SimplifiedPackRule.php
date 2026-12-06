@@ -42,12 +42,12 @@ final class SimplifiedPackRule implements Rule
 
     public function evaluate(WorkingMemory $memory, RuleThresholds $thresholds): RuleOutcome
     {
-        $s = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
+        $simplifiedText = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
 
         if ($memory->get(Fact::SimplifiedProcedure) === true) {
             return new RuleOutcome(
                 true,
-                "Snaga je do {$s} kW i objekat je u Crnoj Gori.",
+                "Snaga je do {$simplifiedText} kW i objekat je u Crnoj Gori.",
                 [Fact::PackOffered->value => true],
             );
         }
@@ -70,7 +70,7 @@ final class SimplifiedPackRule implements Rule
 
         return new RuleOutcome(
             false,
-            "Ne važi: preko {$s} kW ide redovni postupak kod CEDIS-a, bez paketa.",
+            "Ne važi: preko {$simplifiedText} kW ide redovni postupak kod CEDIS-a, bez paketa.",
             [Fact::PackOffered->value => false],
         );
     }

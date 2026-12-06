@@ -148,6 +148,20 @@ it('R5 stays quiet under the simplified procedure', function (): void {
         ->and($outcome->warnings)->toBe([]);
 });
 
+it('R5 does not apply outside Montenegro', function (): void {
+    $memory = (new WorkingMemory)
+        ->add(Fact::FinalKwp, 20.0)
+        ->add(Fact::SimplifiedProcedure, false)
+        ->add(Fact::InMontenegro, false);
+
+    $outcome = (new NetBillingRule)->evaluate($memory, $this->thresholds);
+
+    expect($outcome->fired)->toBeFalse()
+        ->and($outcome->facts)->toBe([])
+        ->and($outcome->explanation)->toBe('Ne važi: objekat nije u Crnoj Gori.')
+        ->and($outcome->warnings)->toBe([]);
+});
+
 it('R9 accepts a power within the connection', function (): void {
     $rule = new PackConnectionRule;
     $memory = (new WorkingMemory)
@@ -179,34 +193,39 @@ it('R9 refuses the pack above the connection', function (): void {
         ->and($outcome->warnings)->toBe(['Snaga (12 kW) prelazi priključnu snagu (11 kW): paket dokumenata se ne pravi.']);
 });
 
-it('R9 compares with the connection as shown', function (): void {
+it('R9 compares the power with the exact connection', function (): void {
     $rule = new PackConnectionRule;
-    $capped = $rule->evaluate(
+    $within = $rule->evaluate(
         (new WorkingMemory)
-            ->add(Fact::FinalKwp, 17.3)
-            ->add(Fact::ConnectionKw, 17.25),
-        $this->thresholds,
-    );
-    $roundedUp = $rule->evaluate(
-        (new WorkingMemory)
-            ->add(Fact::FinalKwp, 3.7)
+            ->add(Fact::FinalKwp, 3.6)
             ->add(Fact::ConnectionKw, 3.68),
         $this->thresholds,
     );
     $above = $rule->evaluate(
         (new WorkingMemory)
-            ->add(Fact::FinalKwp, 3.8)
+            ->add(Fact::FinalKwp, 3.7)
             ->add(Fact::ConnectionKw, 3.68),
         $this->thresholds,
     );
+    $threePhase = $rule->evaluate(
+        (new WorkingMemory)
+            ->add(Fact::FinalKwp, 17.2)
+            ->add(Fact::ConnectionKw, 17.25),
+        $this->thresholds,
+    );
 
-    expect($capped->fired)->toBeTrue()
-        ->and($capped->facts)->toBe(['pack.connection_ok' => true])
-        ->and($capped->explanation)->toBe('17,3 kW ne prelazi priključnu snagu (17,3 kW).')
-        ->and($capped->warnings)->toBe([])
-        ->and($roundedUp->fired)->toBeTrue()
+    expect($within->fired)->toBeTrue()
+        ->and($within->facts)->toBe(['pack.connection_ok' => true])
+        ->and($within->explanation)->toBe('3,6 kW ne prelazi priključnu snagu (3,68 kW).')
+        ->and($within->warnings)->toBe([])
         ->and($above->fired)->toBeFalse()
-        ->and($above->warnings)->toBe(['Snaga (3,8 kW) prelazi priključnu snagu (3,7 kW): paket dokumenata se ne pravi.']);
+        ->and($above->facts)->toBe(['pack.connection_ok' => false])
+        ->and($above->explanation)->toBe('3,7 kW prelazi priključnu snagu (3,68 kW), pa se paket dokumenata ne pravi.')
+        ->and($above->warnings)->toBe(['Snaga (3,7 kW) prelazi priključnu snagu (3,68 kW): paket dokumenata se ne pravi.'])
+        ->and($threePhase->fired)->toBeTrue()
+        ->and($threePhase->facts)->toBe(['pack.connection_ok' => true])
+        ->and($threePhase->explanation)->toBe('17,2 kW ne prelazi priključnu snagu (17,25 kW).')
+        ->and($threePhase->warnings)->toBe([]);
 });
 
 it('R10 offers the pack for the showcase roof', function (): void {

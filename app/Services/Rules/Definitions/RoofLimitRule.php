@@ -43,11 +43,11 @@ final class RoofLimitRule implements Rule
 
         if ($override !== null) {
             $chosen = (float) $override;
-            $o = RuleFormat::number($chosen, 1);
+            $chosenText = RuleFormat::number($chosen, 1);
 
             return new RuleOutcome(
                 false,
-                "Ne važi: snagu si izabrao sam ({$o} kWp).",
+                "Ne važi: snagu si izabrao sam ({$chosenText} kWp).",
                 [Fact::KwpAfterRoof->value => $chosen],
             );
         }
@@ -61,20 +61,20 @@ final class RoofLimitRule implements Rule
         }
 
         $roof = (float) $roof;
-        $t = RuleFormat::number($target, 1);
-        $m = RuleFormat::number($roof, 1);
+        $targetText = RuleFormat::number($target, 1);
+        $roofText = RuleFormat::number($roof, 1);
 
         if ($target > $roof) {
             return new RuleOutcome(
                 true,
-                "Krov prima najviše {$m} kWp, manje od ciljnih {$t} kWp, pa je snaga {$m} kWp.",
+                "Krov prima najviše {$roofText} kWp, manje od ciljnih {$targetText} kWp, pa je snaga {$roofText} kWp.",
                 [Fact::KwpAfterRoof->value => $roof],
             );
         }
 
         return new RuleOutcome(
             false,
-            "Ne važi: krov prima do {$m} kWp, a ciljna snaga je {$t} kWp.",
+            "Ne važi: krov prima do {$roofText} kWp, a ciljna snaga je {$targetText} kWp.",
             [Fact::KwpAfterRoof->value => $target],
         );
     }

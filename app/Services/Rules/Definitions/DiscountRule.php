@@ -54,13 +54,13 @@ final class DiscountRule implements Rule
             );
         }
 
-        $ra = RuleFormat::percent($thresholds->discountRateA);
-        $rb = RuleFormat::percent($thresholds->discountRateB);
+        $rateAText = RuleFormat::percent($thresholds->discountRateA);
+        $rateBText = RuleFormat::percent($thresholds->discountRateB);
         $unconfirmed = $thresholds->discountRatesNeedSource ? ', nepotvrđeno' : '';
 
         return new RuleOutcome(
             true,
-            "Ušteda se računa po cijeni sa popustom EPCG ({$ra} ili {$rb}{$unconfirmed}).",
+            "Ušteda se računa po cijeni sa popustom EPCG ({$rateAText} ili {$rateBText}{$unconfirmed}).",
             [Fact::DiscountedTariff->value => true],
         );
     }

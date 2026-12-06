@@ -132,6 +132,36 @@ it('caps by the roof and then by the connection', function (): void {
         ->and($rules['R3']->fired)->toBeTrue();
 });
 
+it('caps at the connection rounded down, so R9 still makes the pack possible', function (): void {
+    // maxRoofKwp: null keeps the showcase roof (25,2 kWp) from capping the power.
+    $threePhase = expertSystemRecommendation(['annualConsumptionKwh' => 30000, 'specificYield' => 1250, 'maxRoofKwp' => null, 'connectionKw' => 17.25]);
+    $threePhaseRules = expertSystemRules($threePhase);
+    $house = expertSystemRecommendation(['connectionKw' => 3.68]);
+    $houseRules = expertSystemRules($house);
+    $shownAbove = expertSystemRecommendation(['annualConsumptionKwh' => 4575, 'specificYield' => 1250, 'connectionKw' => 3.68]);
+
+    expect($threePhase->kwp)->toBe(17.2)
+        ->and($threePhaseRules['R3']->fired)->toBeTrue()
+        ->and($threePhaseRules['R3']->explanation)->toBe('24 kW je više od priključne snage (17,25 kW), pa je snaga 17,2 kW.')
+        ->and($threePhaseRules['R9']->fired)->toBeTrue()
+        ->and($threePhaseRules['R9']->explanation)->toBe('17,2 kW ne prelazi priključnu snagu (17,25 kW).')
+        ->and($threePhase->regime)->toBe('net_billing')
+        ->and($threePhaseRules['R10']->fired)->toBeFalse()
+        ->and($threePhase->packEligible)->toBeFalse()
+        ->and($threePhase->warnings)->toBe([])
+        ->and($house->kwp)->toBe(3.6)
+        ->and($houseRules['R3']->fired)->toBeTrue()
+        ->and($houseRules['R3']->explanation)->toBe('3,9 kW je više od priključne snage (3,68 kW), pa je snaga 3,6 kW.')
+        ->and($houseRules['R9']->fired)->toBeTrue()
+        ->and($houseRules['R9']->explanation)->toBe('3,6 kW ne prelazi priključnu snagu (3,68 kW).')
+        ->and($house->regime)->toBe('net_metering')
+        ->and($house->packEligible)->toBeTrue()
+        ->and($house->warnings)->toBe([])
+        ->and($shownAbove->kwp)->toBe(3.6)
+        ->and(expertSystemRules($shownAbove)['R3']->explanation)->toBe('3,7 kW je više od priključne snage (3,68 kW), pa je snaga 3,6 kW.')
+        ->and($shownAbove->packEligible)->toBeTrue();
+});
+
 it('chains R7 into R12 and withholds the pack for an apartment building', function (): void {
     $input = expertSystemInput(['buildingType' => 'apartment_building']);
     $recommendation = app(ExpertSystem::class)->evaluate($input);
@@ -184,6 +214,23 @@ it('recommends nothing when consumption is tiny', function (): void {
 
     foreach (['R4', 'R5', 'R9', 'R10'] as $id) {
         expect($rules[$id]->explanation)->toBe('Ne važi: nema preporučene snage.', $id);
+    }
+});
+
+it('recommends nothing when the connection is below 0,1 kW', function (): void {
+    $recommendation = expertSystemRecommendation(['connectionKw' => 0.04]);
+    $rules = expertSystemRules($recommendation);
+
+    expect($recommendation->kwp)->toBeNull()
+        ->and($recommendation->regime)->toBe('out_of_scope')
+        ->and($recommendation->packEligible)->toBeFalse()
+        ->and($recommendation->warnings)->toBe(['Preporučena snaga je manja od 0,1 kWp, pa Voltis ne preporučuje sistem.'])
+        ->and($rules['R3']->fired)->toBeFalse()
+        ->and($rules['R3']->explanation)->toBe('Ne važi: preporučena snaga je manja od 0,1 kWp.');
+
+    foreach (['R4', 'R5', 'R9', 'R10'] as $id) {
+        expect($rules[$id]->fired)->toBeFalse($id)
+            ->and($rules[$id]->explanation)->toBe('Ne važi: nema preporučene snage.', $id);
     }
 });
 
@@ -240,4 +287,22 @@ it('keeps the chosen power and refuses the pack above the connection', function 
         ->and($rules['R9']->fired)->toBeFalse()
         ->and($recommendation->packEligible)->toBeFalse()
         ->and($recommendation->warnings)->toBe(['Snaga (12 kW) prelazi priključnu snagu (11 kW): paket dokumenata se ne pravi.']);
+});
+
+it('keeps a chosen power above the roof maximum', function (): void {
+    $recommendation = expertSystemRecommendation(['kwpOverride' => 20, 'maxRoofKwp' => 15.3, 'connectionKw' => 25]);
+    $rules = expertSystemRules($recommendation);
+
+    expect($recommendation->kwp)->toBe(20.0)
+        ->and($rules['R2']->fired)->toBeFalse()
+        ->and($rules['R2']->explanation)->toBe('Ne važi: snagu si izabrao sam (20 kWp).')
+        ->and($rules['R3']->fired)->toBeFalse()
+        ->and($rules['R3']->explanation)->toBe('Ne važi: snagu si izabrao sam (20 kWp).')
+        ->and($rules['R5']->fired)->toBeTrue()
+        ->and($recommendation->regime)->toBe('net_billing')
+        ->and($rules['R9']->fired)->toBeTrue()
+        ->and($rules['R9']->explanation)->toBe('20 kW ne prelazi priključnu snagu (25 kW).')
+        ->and($rules['R10']->fired)->toBeFalse()
+        ->and($recommendation->packEligible)->toBeFalse()
+        ->and($recommendation->warnings)->toBe([]);
 });

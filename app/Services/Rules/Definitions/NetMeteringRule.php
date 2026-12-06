@@ -28,9 +28,9 @@ final class NetMeteringRule implements Rule
 
     public function title(RuleThresholds $thresholds): string
     {
-        $s = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
+        $simplifiedText = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
 
-        return "Do {$s} kW: neto mjerenje";
+        return "Do {$simplifiedText} kW: neto mjerenje";
     }
 
     public function basis(): string
@@ -67,11 +67,11 @@ final class NetMeteringRule implements Rule
         $kwp = (float) $kwp;
 
         if ($kwp <= $thresholds->simplifiedMaxKw) {
-            $n = RuleFormat::number($thresholds->cedisDecisionDays);
+            $daysText = RuleFormat::number($thresholds->cedisDecisionDays);
 
             return new RuleOutcome(
                 true,
-                "Pojednostavljeni postupak; CEDIS odlučuje u roku od {$n} dana.",
+                "Pojednostavljeni postupak; CEDIS odlučuje u roku od {$daysText} dana.",
                 [
                     Fact::SimplifiedProcedure->value => true,
                     Fact::Regime->value => 'net_metering',
@@ -79,12 +79,12 @@ final class NetMeteringRule implements Rule
             );
         }
 
-        $k = RuleFormat::number($kwp, self::PRECISION);
-        $s = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
+        $powerText = RuleFormat::number($kwp, self::PRECISION);
+        $simplifiedText = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
 
         return new RuleOutcome(
             false,
-            "Ne važi: {$k} kW je više od {$s} kW.",
+            "Ne važi: {$powerText} kW je više od {$simplifiedText} kW.",
             [Fact::SimplifiedProcedure->value => false],
         );
     }

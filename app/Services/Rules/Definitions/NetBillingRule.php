@@ -28,10 +28,10 @@ final class NetBillingRule implements Rule
 
     public function title(RuleThresholds $thresholds): string
     {
-        $s = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
-        $p = RuleFormat::number($thresholds->prosumerMaxKw, self::PRECISION);
+        $simplifiedText = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
+        $prosumerText = RuleFormat::number($thresholds->prosumerMaxKw, self::PRECISION);
 
-        return "Od {$s} do {$p} kW: neto obračun";
+        return "Od {$simplifiedText} do {$prosumerText} kW: neto obračun";
     }
 
     public function basis(): string
@@ -56,31 +56,31 @@ final class NetBillingRule implements Rule
             return new RuleOutcome(false, 'Ne važi: objekat nije u Crnoj Gori.');
         }
 
-        $k = RuleFormat::number((float) $kwp, self::PRECISION);
+        $powerText = RuleFormat::number((float) $kwp, self::PRECISION);
 
         if ($memory->get(Fact::SimplifiedProcedure) === true) {
-            $s = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
+            $simplifiedText = RuleFormat::number($thresholds->simplifiedMaxKw, self::PRECISION);
 
-            return new RuleOutcome(false, "Ne važi: {$k} kW je do {$s} kW.");
+            return new RuleOutcome(false, "Ne važi: {$powerText} kW je do {$simplifiedText} kW.");
         }
 
         if ((float) $kwp <= $thresholds->prosumerMaxKw) {
-            $d = RuleFormat::percent($thresholds->netBillingDiscount);
+            $discountText = RuleFormat::percent($thresholds->netBillingDiscount);
 
             return new RuleOutcome(
                 true,
-                "Višak struje se obračunava po cijeni umanjenoj za {$d}; ide redovni postupak kod CEDIS-a.",
+                "Višak struje se obračunava po cijeni umanjenoj za {$discountText}; ide redovni postupak kod CEDIS-a.",
                 [Fact::Regime->value => 'net_billing'],
             );
         }
 
-        $p = RuleFormat::number($thresholds->prosumerMaxKw, self::PRECISION);
+        $prosumerText = RuleFormat::number($thresholds->prosumerMaxKw, self::PRECISION);
 
         return new RuleOutcome(
             false,
-            "Ne važi: {$k} kW je preko {$p} kW, van obima Voltisa.",
+            "Ne važi: {$powerText} kW je preko {$prosumerText} kW, van obima Voltisa.",
             [Fact::Regime->value => 'out_of_scope'],
-            ["Sistem od {$k} kW je preko {$p} kW i van obima Voltisa."],
+            ["Sistem od {$powerText} kW je preko {$prosumerText} kW i van obima Voltisa."],
         );
     }
 }

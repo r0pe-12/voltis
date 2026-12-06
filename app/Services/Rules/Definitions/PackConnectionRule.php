@@ -10,10 +10,11 @@ use App\Services\Rules\RuleFormat;
 use App\Services\Rules\RuleThresholds;
 
 /**
- * R9: the document pack is made only for a power within the connection.
- * The power is compared with the connection as shown, rounded to 0.1 kW,
- * because R3 caps the power at that rounded value, which can exceed the
- * raw connection (3.68 → 3.7).
+ * R9: the document pack is made only for a power within the connection
+ * (čl. 62 st. 1). The power is compared with the exact connection, never a
+ * rounded one: R3 caps at the largest 0.1 kW step that is not above the
+ * connection (3.68 → 3.6), so its power always passes, and a chosen power
+ * above the connection never does.
  */
 final class PackConnectionRule implements Rule
 {
@@ -21,6 +22,13 @@ final class PackConnectionRule implements Rule
      * Power is given to 0.1 kWp (SPEC §7).
      */
     private const int PRECISION = 1;
+
+    /**
+     * The connection is shown to 0.01 kW, the precision of a real connection
+     * (phases × A × 0,23 kW), so a 3,68 kW connection never reads as
+     * "Snaga (3,7 kW) prelazi priključnu snagu (3,7 kW)".
+     */
+    private const int CONNECTION_PRECISION = 2;
 
     public function id(): string
     {
@@ -55,23 +63,23 @@ final class PackConnectionRule implements Rule
         }
 
         $kwp = (float) $kwp;
-        $connection = round((float) $memory->get(Fact::ConnectionKw), self::PRECISION);
-        $k = RuleFormat::number($kwp, self::PRECISION);
-        $c = RuleFormat::number($connection, self::PRECISION);
+        $connection = (float) $memory->get(Fact::ConnectionKw);
+        $powerText = RuleFormat::number($kwp, self::PRECISION);
+        $connectionText = RuleFormat::number($connection, self::CONNECTION_PRECISION);
 
         if ($kwp <= $connection) {
             return new RuleOutcome(
                 true,
-                "{$k} kW ne prelazi priključnu snagu ({$c} kW).",
+                "{$powerText} kW ne prelazi priključnu snagu ({$connectionText} kW).",
                 [Fact::ConnectionOk->value => true],
             );
         }
 
         return new RuleOutcome(
             false,
-            "{$k} kW prelazi priključnu snagu ({$c} kW), pa se paket dokumenata ne pravi.",
+            "{$powerText} kW prelazi priključnu snagu ({$connectionText} kW), pa se paket dokumenata ne pravi.",
             [Fact::ConnectionOk->value => false],
-            ["Snaga ({$k} kW) prelazi priključnu snagu ({$c} kW): paket dokumenata se ne pravi."],
+            ["Snaga ({$powerText} kW) prelazi priključnu snagu ({$connectionText} kW): paket dokumenata se ne pravi."],
         );
     }
 }

@@ -40,18 +40,18 @@ final class OrientationRule implements Rule
     public function evaluate(WorkingMemory $memory, RuleThresholds $thresholds): RuleOutcome
     {
         $aspect = (float) $memory->get(Fact::AspectDeg);
-        $g = RuleFormat::number(abs($aspect), 1);
+        $angleText = RuleFormat::number(abs($aspect), 1);
 
         if (abs($aspect) > 90.0) {
-            $l = Aspect::label($aspect);
+            $directionText = Aspect::label($aspect);
 
             return new RuleOutcome(
                 true,
-                "Voda gleda {$g}° od juga, na {$l}: proizvodnja je znatno manja. Uporedi istočnu i zapadnu varijantu.",
-                warnings: ["Krov gleda na {$l} ({$g}° od juga): godišnje proizvodi znatno manje nego krov okrenut jugu."],
+                "Voda gleda {$angleText}° od juga, na {$directionText}: proizvodnja je znatno manja. Uporedi istočnu i zapadnu varijantu.",
+                warnings: ["Krov gleda na {$directionText} ({$angleText}° od juga): godišnje proizvodi znatno manje nego krov okrenut jugu."],
             );
         }
 
-        return new RuleOutcome(false, "Ne važi: voda gleda {$g}° od juga (do 90°).");
+        return new RuleOutcome(false, "Ne važi: voda gleda {$angleText}° od juga (do 90°).");
     }
 }

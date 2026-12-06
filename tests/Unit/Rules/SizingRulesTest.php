@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Rules\Definitions\ConnectionLimitRule;
+use App\Services\Rules\Definitions\PackConnectionRule;
 use App\Services\Rules\Definitions\RoofLimitRule;
 use App\Services\Rules\Definitions\TargetPowerRule;
 use App\Services\Rules\Engine\Fact;
@@ -76,6 +77,20 @@ it('R2 keeps a target that fits the roof', function (): void {
         ->and($outcome->explanation)->toBe('Ne važi: krov prima do 15,3 kWp, a ciljna snaga je 3,9 kWp.');
 });
 
+it('R2 keeps a chosen power above the roof maximum', function (): void {
+    $memory = (new WorkingMemory)
+        ->add(Fact::TargetKwp, 3.905)
+        ->add(Fact::MaxRoofKwp, 15.3)
+        ->add(Fact::KwpOverride, 20.0);
+
+    $outcome = (new RoofLimitRule)->evaluate($memory, $this->thresholds);
+
+    expect($outcome->fired)->toBeFalse()
+        ->and($outcome->facts)->toBe(['kwp.after_roof' => 20.0])
+        ->and($outcome->explanation)->toBe('Ne važi: snagu si izabrao sam (20 kWp).')
+        ->and($outcome->warnings)->toBe([]);
+});
+
 it('R3 keeps the showcase power below the connection', function (): void {
     $memory = (new WorkingMemory)
         ->add(Fact::KwpAfterRoof, 3.905)
@@ -107,6 +122,122 @@ it('R3 caps the power at the connection', function (): void {
         ->and($rule->title($this->thresholds))->toBe('Priključna snaga ograničava')
         ->and($rule->basis())->toBe('Zakon o OIE čl. 62 st. 1')
         ->and($rule->requires())->toBe([Fact::KwpAfterRoof, Fact::ConnectionKw, Fact::KwpOverride]);
+});
+
+it('R3 caps the power at the connection rounded down to 0,1 kW', function (): void {
+    $rule = new ConnectionLimitRule;
+    $house = $rule->evaluate(
+        (new WorkingMemory)
+            ->add(Fact::KwpAfterRoof, 3.9)
+            ->add(Fact::ConnectionKw, 3.68)
+            ->add(Fact::KwpOverride, null),
+        $this->thresholds,
+    );
+    $threePhase = $rule->evaluate(
+        (new WorkingMemory)
+            ->add(Fact::KwpAfterRoof, 20.0)
+            ->add(Fact::ConnectionKw, 17.25)
+            ->add(Fact::KwpOverride, null),
+        $this->thresholds,
+    );
+
+    expect($house->fired)->toBeTrue()
+        ->and($house->facts)->toBe(['kwp.final' => 3.6])
+        ->and($house->explanation)->toBe('3,9 kW je više od priključne snage (3,68 kW), pa je snaga 3,6 kW.')
+        ->and($house->warnings)->toBe([])
+        ->and($threePhase->fired)->toBeTrue()
+        ->and($threePhase->facts)->toBe(['kwp.final' => 17.2])
+        ->and($threePhase->explanation)->toBe('20 kW je više od priključne snage (17,25 kW), pa je snaga 17,2 kW.')
+        ->and($threePhase->warnings)->toBe([]);
+});
+
+it('R3 caps a power that is shown above the connection', function (): void {
+    $memory = (new WorkingMemory)
+        ->add(Fact::KwpAfterRoof, 3.66)
+        ->add(Fact::ConnectionKw, 3.68)
+        ->add(Fact::KwpOverride, null);
+
+    $outcome = (new ConnectionLimitRule)->evaluate($memory, $this->thresholds);
+
+    expect($outcome->fired)->toBeTrue()
+        ->and($outcome->facts)->toBe(['kwp.final' => 3.6])
+        ->and($outcome->explanation)->toBe('3,7 kW je više od priključne snage (3,68 kW), pa je snaga 3,6 kW.')
+        ->and($outcome->warnings)->toBe([]);
+});
+
+it('R3 compares the shown power with the connection', function (): void {
+    $memory = (new WorkingMemory)
+        ->add(Fact::KwpAfterRoof, 10.96)
+        ->add(Fact::ConnectionKw, 11.0)
+        ->add(Fact::KwpOverride, null);
+
+    $outcome = (new ConnectionLimitRule)->evaluate($memory, $this->thresholds);
+
+    expect($outcome->fired)->toBeFalse()
+        ->and($outcome->facts)->toBe(['kwp.final' => 11.0])
+        ->and($outcome->explanation)->toBe('Ne važi: 11 kW je jednako priključnoj snazi (11 kW).')
+        ->and($outcome->warnings)->toBe([]);
+});
+
+it('R3 rounds the connection down to 0,1 kW, never above it, so R9 accepts the cap', function (float $connection, float $cap): void {
+    $memory = (new WorkingMemory)
+        ->add(Fact::KwpAfterRoof, 50.0)
+        ->add(Fact::ConnectionKw, $connection)
+        ->add(Fact::KwpOverride, null);
+
+    $outcome = (new ConnectionLimitRule)->evaluate($memory, $this->thresholds);
+    $pack = (new PackConnectionRule)->evaluate(
+        (new WorkingMemory)
+            ->add(Fact::FinalKwp, $outcome->facts['kwp.final'])
+            ->add(Fact::ConnectionKw, $connection),
+        $this->thresholds,
+    );
+
+    expect($outcome->fired)->toBeTrue()
+        ->and($outcome->facts['kwp.final'])->toBe($cap)
+        ->and($pack->fired)->toBeTrue()
+        ->and($pack->facts)->toBe(['pack.connection_ok' => true]);
+})->with([
+    '3,68 kW' => [3.68, 3.6],
+    '17,25 kW' => [17.25, 17.2],
+    '11,04 kW' => [11.04, 11.0],
+    '6,9 kW' => [6.9, 6.9],
+    '22 kW' => [22.0, 22.0],
+    '0,1 kW' => [0.1, 0.1],
+    'a hair below 0,8 kW (0.7 + 0.1 in floats)' => [0.7 + 0.1, 0.7],
+    'a hair below 3,7 kW' => [3.69999999999, 3.6],
+]);
+
+it('R3 refuses a power when the connection is below 0,1 kW', function (float $connection): void {
+    $memory = (new WorkingMemory)
+        ->add(Fact::KwpAfterRoof, 3.905)
+        ->add(Fact::ConnectionKw, $connection)
+        ->add(Fact::KwpOverride, null);
+
+    $outcome = (new ConnectionLimitRule)->evaluate($memory, $this->thresholds);
+
+    expect($outcome->fired)->toBeFalse()
+        ->and($outcome->facts)->toBe(['kwp.final' => null])
+        ->and($outcome->explanation)->toBe('Ne važi: preporučena snaga je manja od 0,1 kWp.')
+        ->and($outcome->warnings)->toBe(['Preporučena snaga je manja od 0,1 kWp, pa Voltis ne preporučuje sistem.']);
+})->with([
+    '0,04 kW' => [0.04],
+    '0,05 kW, which would round up to 0,1 kW' => [0.05],
+    '0,099 kW, which would round up to 0,1 kW' => [0.099],
+]);
+
+it('R3 caps the power at a connection of exactly 0,1 kW', function (): void {
+    $memory = (new WorkingMemory)
+        ->add(Fact::KwpAfterRoof, 3.905)
+        ->add(Fact::ConnectionKw, 0.1)
+        ->add(Fact::KwpOverride, null);
+
+    $outcome = (new ConnectionLimitRule)->evaluate($memory, $this->thresholds);
+
+    expect($outcome->fired)->toBeTrue()
+        ->and($outcome->facts)->toBe(['kwp.final' => 0.1])
+        ->and($outcome->explanation)->toBe('3,9 kW je više od priključne snage (0,1 kW), pa je snaga 0,1 kW.')
+        ->and($outcome->warnings)->toBe([]);
 });
 
 it('R3 treats equal power as not exceeding the connection', function (): void {
