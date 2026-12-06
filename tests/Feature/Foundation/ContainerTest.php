@@ -155,7 +155,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         // Stream emapa
         'EmapaClient' => [EmapaClient::class], // tok: emapa
         // Stream roof-geometry
-        'HorizonBuilder' => [HorizonBuilder::class], // tok: roof-geometry
         // Stream rules
         'ExpertSystem' => [ExpertSystem::class], // tok: rules
         // Stream economics

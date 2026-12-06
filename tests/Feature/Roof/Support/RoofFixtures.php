@@ -6,6 +6,7 @@ use App\Services\Roof\SectorHit;
 use App\Support\Geo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * Test helpers of the roof-geometry stream: outlines given in metres around
@@ -18,6 +19,11 @@ use Illuminate\Support\Str;
  */
 final class RoofFixtures
 {
+    /**
+     * A horizon has 36 values from north, one every 10° (design spec §4).
+     */
+    private const int HORIZON_DIRECTIONS = 36;
+
     /**
      * docs/design/data/real-data.json, decoded. The path does not go through
      * the application, because Pest evaluates datasets (which use the
@@ -68,6 +74,28 @@ final class RoofFixtures
         $data = self::realData();
 
         return array_map(fn (float|int $value): float => (float) $value, $data['horizon']['terrain_36_from_north_cw']);
+    }
+
+    /**
+     * Buildings horizon with 0.0 in every direction except the given ones,
+     * e.g. `[9 => 19.0]` for 19.0° due east.
+     *
+     * @param  array<int, float>  $values  angles by direction index (0 = north, 9 = east, 18 = south, 27 = west)
+     * @return list<float>
+     */
+    public static function buildingsHorizon(array $values): array
+    {
+        $horizon = array_fill(0, self::HORIZON_DIRECTIONS, 0.0);
+
+        foreach ($values as $index => $value) {
+            if (! array_key_exists($index, $horizon)) {
+                throw new InvalidArgumentException("A horizon has no direction index {$index}.");
+            }
+
+            $horizon[$index] = $value;
+        }
+
+        return $horizon;
     }
 
     /**
