@@ -57,6 +57,34 @@ final class MagicLinkBroker
     }
 
     /**
+     * Spends a sign-in token and returns its user; null for an unknown, used or
+     * expired token and, without touching the database, for a token that is not
+     * 64 letters and digits. One UPDATE … RETURNING statement, so two
+     * simultaneous clicks cannot both sign in. The time comes from PHP, not from
+     * the database, so it follows travelTo() in tests.
+     */
+    public function consume(string $token): ?User
+    {
+        if (preg_match('/\A[A-Za-z0-9]{64}\z/', $token) !== 1) {
+            return null;
+        }
+
+        $now = CarbonImmutable::now();
+
+        /** @var list<object{user_id: int}> $spent */
+        $spent = DB::selectFromWriteConnection(
+            'update magic_link_tokens set used_at = ? where token_hash = ? and used_at is null and expires_at > ? returning user_id',
+            [$now, self::hash($token), $now],
+        );
+
+        if ($spent === []) {
+            return null;
+        }
+
+        return User::query()->find($spent[0]->user_id);
+    }
+
+    /**
      * The absolute auth.consume link. Its origin is APP_URL, never the request's
      * Host header: a forged Host would otherwise mail the victim a valid token
      * on an attacker's domain (host-header poisoning).
