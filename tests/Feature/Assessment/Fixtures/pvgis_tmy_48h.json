@@ -1,0 +1,741 @@
+{
+    "inputs": {
+        "location": {
+            "latitude": 42.43226,
+            "longitude": 19.27724,
+            "elevation": 55,
+            "irradiance_time_offset": 0.1726
+        },
+        "meteo_data": {
+            "radiation_db": "PVGIS-SARAH3",
+            "meteo_db": "ERA5",
+            "year_min": 2005,
+            "year_max": 2023,
+            "use_horizon": true,
+            "horizon_db": "DEM-calculated"
+        }
+    },
+    "outputs": {
+        "months_selected": [
+            {
+                "month": 1,
+                "year": 2013
+            },
+            {
+                "month": 2,
+                "year": 2022
+            },
+            {
+                "month": 3,
+                "year": 2011
+            },
+            {
+                "month": 4,
+                "year": 2017
+            },
+            {
+                "month": 5,
+                "year": 2021
+            },
+            {
+                "month": 6,
+                "year": 2008
+            },
+            {
+                "month": 7,
+                "year": 2008
+            },
+            {
+                "month": 8,
+                "year": 2010
+            },
+            {
+                "month": 9,
+                "year": 2010
+            },
+            {
+                "month": 10,
+                "year": 2006
+            },
+            {
+                "month": 11,
+                "year": 2008
+            },
+            {
+                "month": 12,
+                "year": 2011
+            }
+        ],
+        "tmy_hourly": [
+            {
+                "time(UTC)": "20130101:0000",
+                "T2m": 0.19,
+                "RH": 71.9,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 214.21,
+                "WS10m": 1.79,
+                "WD10m": 35,
+                "SP": 101070
+            },
+            {
+                "time(UTC)": "20130101:0100",
+                "T2m": 0.04,
+                "RH": 72.96,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 215.38,
+                "WS10m": 1.81,
+                "WD10m": 36,
+                "SP": 101050
+            },
+            {
+                "time(UTC)": "20130101:0200",
+                "T2m": -0.11,
+                "RH": 74.03,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 216.55,
+                "WS10m": 1.82,
+                "WD10m": 37,
+                "SP": 101040
+            },
+            {
+                "time(UTC)": "20130101:0300",
+                "T2m": -0.26,
+                "RH": 75.09,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 217.71,
+                "WS10m": 1.83,
+                "WD10m": 38,
+                "SP": 101010
+            },
+            {
+                "time(UTC)": "20130101:0400",
+                "T2m": -0.41,
+                "RH": 76.15,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 218.88,
+                "WS10m": 1.85,
+                "WD10m": 38,
+                "SP": 101000
+            },
+            {
+                "time(UTC)": "20130101:0500",
+                "T2m": -0.56,
+                "RH": 77.22,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 220.05,
+                "WS10m": 1.86,
+                "WD10m": 38,
+                "SP": 100980
+            },
+            {
+                "time(UTC)": "20130101:0600",
+                "T2m": -0.71,
+                "RH": 78.28,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 221.21,
+                "WS10m": 1.88,
+                "WD10m": 37,
+                "SP": 101010
+            },
+            {
+                "time(UTC)": "20130101:0700",
+                "T2m": -0.85,
+                "RH": 79.34,
+                "G(h)": 108,
+                "Gb(n)": 530.55,
+                "Gd(h)": 36,
+                "IR(h)": 222.38,
+                "WS10m": 1.89,
+                "WD10m": 36,
+                "SP": 101060
+            },
+            {
+                "time(UTC)": "20130101:0800",
+                "T2m": 3.33,
+                "RH": 79.1,
+                "G(h)": 249,
+                "Gb(n)": 730.16,
+                "Gd(h)": 56,
+                "IR(h)": 224.85,
+                "WS10m": 1.31,
+                "WD10m": 35,
+                "SP": 101050
+            },
+            {
+                "time(UTC)": "20130101:0900",
+                "T2m": 7.43,
+                "RH": 71.15,
+                "G(h)": 357,
+                "Gb(n)": 806.82,
+                "Gd(h)": 69,
+                "IR(h)": 227.4,
+                "WS10m": 0.83,
+                "WD10m": 35,
+                "SP": 101000
+            },
+            {
+                "time(UTC)": "20130101:1000",
+                "T2m": 9.91,
+                "RH": 52.95,
+                "G(h)": 416,
+                "Gb(n)": 839.7,
+                "Gd(h)": 74,
+                "IR(h)": 231.45,
+                "WS10m": 0.28,
+                "WD10m": 66,
+                "SP": 100980
+            },
+            {
+                "time(UTC)": "20130101:1100",
+                "T2m": 10.7,
+                "RH": 47.45,
+                "G(h)": 416,
+                "Gb(n)": 810.9,
+                "Gd(h)": 82,
+                "IR(h)": 234.15,
+                "WS10m": 0.41,
+                "WD10m": 146,
+                "SP": 100910
+            },
+            {
+                "time(UTC)": "20130101:1200",
+                "T2m": 10.87,
+                "RH": 51.25,
+                "G(h)": 371,
+                "Gb(n)": 812.52,
+                "Gd(h)": 70,
+                "IR(h)": 236.3,
+                "WS10m": 0.62,
+                "WD10m": 161,
+                "SP": 100850
+            },
+            {
+                "time(UTC)": "20130101:1300",
+                "T2m": 10.73,
+                "RH": 55.3,
+                "G(h)": 264,
+                "Gb(n)": 675.31,
+                "Gd(h)": 71,
+                "IR(h)": 236.5,
+                "WS10m": 0.76,
+                "WD10m": 164,
+                "SP": 100850
+            },
+            {
+                "time(UTC)": "20130101:1400",
+                "T2m": 9.74,
+                "RH": 71.6,
+                "G(h)": 132,
+                "Gb(n)": 531.5,
+                "Gd(h)": 45,
+                "IR(h)": 237.45,
+                "WS10m": 0.76,
+                "WD10m": 164,
+                "SP": 100860
+            },
+            {
+                "time(UTC)": "20130101:1500",
+                "T2m": 10.05,
+                "RH": 55.05,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 236.85,
+                "WS10m": 0.69,
+                "WD10m": 148,
+                "SP": 100880
+            },
+            {
+                "time(UTC)": "20130101:1600",
+                "T2m": 9.41,
+                "RH": 59.25,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 232.6,
+                "WS10m": 0.69,
+                "WD10m": 105,
+                "SP": 100930
+            },
+            {
+                "time(UTC)": "20130101:1700",
+                "T2m": 8.77,
+                "RH": 61.45,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 234.35,
+                "WS10m": 0.83,
+                "WD10m": 72,
+                "SP": 101000
+            },
+            {
+                "time(UTC)": "20130101:1800",
+                "T2m": 8.1,
+                "RH": 61.3,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 233.2,
+                "WS10m": 1.03,
+                "WD10m": 55,
+                "SP": 101040
+            },
+            {
+                "time(UTC)": "20130101:1900",
+                "T2m": 7.14,
+                "RH": 63.5,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 230.85,
+                "WS10m": 1.1,
+                "WD10m": 42,
+                "SP": 101050
+            },
+            {
+                "time(UTC)": "20130101:2000",
+                "T2m": 6.44,
+                "RH": 68.3,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 235.15,
+                "WS10m": 1.24,
+                "WD10m": 37,
+                "SP": 101060
+            },
+            {
+                "time(UTC)": "20130101:2100",
+                "T2m": 5.69,
+                "RH": 68.2,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 235.7,
+                "WS10m": 1.31,
+                "WD10m": 36,
+                "SP": 101100
+            },
+            {
+                "time(UTC)": "20130101:2200",
+                "T2m": 4.57,
+                "RH": 70.7,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 233.6,
+                "WS10m": 1.38,
+                "WD10m": 37,
+                "SP": 101130
+            },
+            {
+                "time(UTC)": "20130101:2300",
+                "T2m": 3.66,
+                "RH": 76.15,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 239.6,
+                "WS10m": 1.45,
+                "WD10m": 37,
+                "SP": 101130
+            },
+            {
+                "time(UTC)": "20130102:0000",
+                "T2m": 2.81,
+                "RH": 79,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 243.85,
+                "WS10m": 1.52,
+                "WD10m": 38,
+                "SP": 101110
+            },
+            {
+                "time(UTC)": "20130102:0100",
+                "T2m": 2.67,
+                "RH": 82.15,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 255.15,
+                "WS10m": 1.52,
+                "WD10m": 37,
+                "SP": 101120
+            },
+            {
+                "time(UTC)": "20130102:0200",
+                "T2m": 2.16,
+                "RH": 85.3,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 263.4,
+                "WS10m": 1.52,
+                "WD10m": 36,
+                "SP": 101110
+            },
+            {
+                "time(UTC)": "20130102:0300",
+                "T2m": 1.68,
+                "RH": 85.25,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 251.6,
+                "WS10m": 1.59,
+                "WD10m": 36,
+                "SP": 101150
+            },
+            {
+                "time(UTC)": "20130102:0400",
+                "T2m": 1.54,
+                "RH": 88.6,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 268.6,
+                "WS10m": 1.59,
+                "WD10m": 38,
+                "SP": 101140
+            },
+            {
+                "time(UTC)": "20130102:0500",
+                "T2m": 1.34,
+                "RH": 92.05,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 266.5,
+                "WS10m": 1.66,
+                "WD10m": 39,
+                "SP": 101180
+            },
+            {
+                "time(UTC)": "20130102:0600",
+                "T2m": 1.98,
+                "RH": 92.05,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 301.5,
+                "WS10m": 1.52,
+                "WD10m": 40,
+                "SP": 101190
+            },
+            {
+                "time(UTC)": "20130102:0700",
+                "T2m": 3.08,
+                "RH": 88.7,
+                "G(h)": 38,
+                "Gb(n)": 0,
+                "Gd(h)": 38,
+                "IR(h)": 308.5,
+                "WS10m": 1.38,
+                "WD10m": 38,
+                "SP": 101260
+            },
+            {
+                "time(UTC)": "20130102:0800",
+                "T2m": 4.84,
+                "RH": 88.85,
+                "G(h)": 108,
+                "Gb(n)": 18.89,
+                "Gd(h)": 103,
+                "IR(h)": 312.15,
+                "WS10m": 1.1,
+                "WD10m": 34,
+                "SP": 101270
+            },
+            {
+                "time(UTC)": "20130102:0900",
+                "T2m": 7.21,
+                "RH": 82.65,
+                "G(h)": 214,
+                "Gb(n)": 117.4,
+                "Gd(h)": 172,
+                "IR(h)": 307.3,
+                "WS10m": 0.76,
+                "WD10m": 29,
+                "SP": 101300
+            },
+            {
+                "time(UTC)": "20130102:1000",
+                "T2m": 8.48,
+                "RH": 82.75,
+                "G(h)": 415,
+                "Gb(n)": 844.69,
+                "Gd(h)": 70,
+                "IR(h)": 303.25,
+                "WS10m": 0.48,
+                "WD10m": 42,
+                "SP": 101290
+            },
+            {
+                "time(UTC)": "20130102:1100",
+                "T2m": 9.67,
+                "RH": 71.6,
+                "G(h)": 414,
+                "Gb(n)": 810.38,
+                "Gd(h)": 79,
+                "IR(h)": 290.85,
+                "WS10m": 0.34,
+                "WD10m": 76,
+                "SP": 101270
+            },
+            {
+                "time(UTC)": "20130102:1200",
+                "T2m": 9.98,
+                "RH": 71.6,
+                "G(h)": 371,
+                "Gb(n)": 816.64,
+                "Gd(h)": 67,
+                "IR(h)": 292.8,
+                "WS10m": 0.34,
+                "WD10m": 82,
+                "SP": 101230
+            },
+            {
+                "time(UTC)": "20130102:1300",
+                "T2m": 10.03,
+                "RH": 71.6,
+                "G(h)": 268,
+                "Gb(n)": 712.18,
+                "Gd(h)": 63,
+                "IR(h)": 286.05,
+                "WS10m": 0.34,
+                "WD10m": 52,
+                "SP": 101240
+            },
+            {
+                "time(UTC)": "20130102:1400",
+                "T2m": 10.04,
+                "RH": 71.6,
+                "G(h)": 91,
+                "Gb(n)": 126.57,
+                "Gd(h)": 70,
+                "IR(h)": 296.5,
+                "WS10m": 0.34,
+                "WD10m": 22,
+                "SP": 101270
+            },
+            {
+                "time(UTC)": "20130102:1500",
+                "T2m": 9.86,
+                "RH": 69,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 289.5,
+                "WS10m": 0.55,
+                "WD10m": 7,
+                "SP": 101320
+            },
+            {
+                "time(UTC)": "20130102:1600",
+                "T2m": 9.53,
+                "RH": 71.5,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 299,
+                "WS10m": 0.9,
+                "WD10m": 15,
+                "SP": 101390
+            },
+            {
+                "time(UTC)": "20130102:1700",
+                "T2m": 9.29,
+                "RH": 68.9,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 296.65,
+                "WS10m": 1.1,
+                "WD10m": 20,
+                "SP": 101470
+            },
+            {
+                "time(UTC)": "20130102:1800",
+                "T2m": 9.04,
+                "RH": 71.4,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 295.7,
+                "WS10m": 1.1,
+                "WD10m": 24,
+                "SP": 101520
+            },
+            {
+                "time(UTC)": "20130102:1900",
+                "T2m": 7.25,
+                "RH": 76.7,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 278.85,
+                "WS10m": 1.31,
+                "WD10m": 24,
+                "SP": 101580
+            },
+            {
+                "time(UTC)": "20130102:2000",
+                "T2m": 5.7,
+                "RH": 82.5,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 292.2,
+                "WS10m": 1.45,
+                "WD10m": 23,
+                "SP": 101610
+            },
+            {
+                "time(UTC)": "20130102:2100",
+                "T2m": 4.29,
+                "RH": 85.5,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 269.75,
+                "WS10m": 1.66,
+                "WD10m": 25,
+                "SP": 101680
+            },
+            {
+                "time(UTC)": "20130102:2200",
+                "T2m": 2.92,
+                "RH": 88.65,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 260.5,
+                "WS10m": 1.79,
+                "WD10m": 26,
+                "SP": 101760
+            },
+            {
+                "time(UTC)": "20130102:2300",
+                "T2m": 1.91,
+                "RH": 92.05,
+                "G(h)": 0,
+                "Gb(n)": 0,
+                "Gd(h)": 0,
+                "IR(h)": 262.6,
+                "WS10m": 1.86,
+                "WD10m": 29,
+                "SP": 101800
+            }
+        ]
+    },
+    "meta": {
+        "inputs": {
+            "location": {
+                "description": "Selected location",
+                "variables": {
+                    "latitude": {
+                        "description": "Latitude",
+                        "units": "decimal degree"
+                    },
+                    "longitude": {
+                        "description": "Longitude",
+                        "units": "decimal degree"
+                    },
+                    "elevation": {
+                        "description": "Elevation",
+                        "units": "m"
+                    }
+                }
+            },
+            "meteo_data": {
+                "description": "Sources of meteorological data",
+                "variables": {
+                    "radiation_db": {
+                        "description": "Solar radiation database"
+                    },
+                    "meteo_db": {
+                        "description": "Database used for meteorological variables other than solar radiation"
+                    },
+                    "year_min": {
+                        "description": "First year of the calculations"
+                    },
+                    "year_max": {
+                        "description": "Last year of the calculations"
+                    },
+                    "use_horizon": {
+                        "description": "Include horizon shadows"
+                    },
+                    "horizon_db": {
+                        "description": "Source of horizon data"
+                    }
+                }
+            }
+        },
+        "outputs": {
+            "months_selected": {
+                "type": "time series",
+                "timestamp": "monthly",
+                "description": "months selected for the TMY"
+            },
+            "tmy_hourly": {
+                "type": "time series",
+                "timestamp": "hourly",
+                "variables": {
+                    "T2m": {
+                        "description": "2-m air temperature",
+                        "units": "degree Celsius"
+                    },
+                    "RH": {
+                        "description": "relative humidity",
+                        "units": "%"
+                    },
+                    "G(h)": {
+                        "description": "Global irradiance on the horizontal plane",
+                        "units": "W/m2"
+                    },
+                    "Gb(n)": {
+                        "description": "Beam/direct irradiance on a plane always normal to sun rays",
+                        "units": "W/m2"
+                    },
+                    "Gd(h)": {
+                        "description": "Diffuse irradiance on the horizontal plane",
+                        "units": "W/m2"
+                    },
+                    "IR(h)": {
+                        "description": "Surface infrared (thermal) irradiance on a horizontal plane",
+                        "units": "W/m2"
+                    },
+                    "WS10m": {
+                        "description": "10-m total wind speed",
+                        "units": "m/s"
+                    },
+                    "WD10m": {
+                        "description": "10-m wind direction (0 = N, 90 = E)",
+                        "units": "degree"
+                    },
+                    "SP": {
+                        "description": "Surface (air) pressure",
+                        "units": "Pa"
+                    }
+                }
+            }
+        }
+    }
+}

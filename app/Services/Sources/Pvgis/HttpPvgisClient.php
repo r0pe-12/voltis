@@ -5,13 +5,14 @@ namespace App\Services\Sources\Pvgis;
 use App\Contracts\Data\OptimalAngles;
 use App\Contracts\Data\PvcalcRequest;
 use App\Contracts\Data\PvcalcResult;
+use App\Contracts\Data\WeatherHour;
 use App\Contracts\PvgisClient;
 use App\Exceptions\MissingParameter;
-use App\Exceptions\NotImplemented;
 use App\Exceptions\SourceUnavailable;
 use App\Support\Horizon;
 use App\Support\Parameters;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -24,16 +25,22 @@ use Throwable;
 
 /**
  * Asks PVGIS 5.3 (JRC) from the server for the yield of a roof (PVcalc), the
- * terrain horizon of a point (printhorizon) and its optimal angles.
+ * terrain horizon of a point (printhorizon), its optimal angles and its
+ * typical meteorological year (tmy).
  *
- * Every request waits at most 15 s (5 s to connect) and is retried twice,
+ * Every request waits at most 15 s (the typical meteorological year 60 s;
+ * 5 s to connect) and is retried twice,
  * 500 ms apart, after a lost connection, a 5xx or a 429. Any other failure,
  * and any answer that does not have every number the client reads (finite,
  * yields not negative, a yearly yield of at least 0.1 kWh per kWp after
  * rounding, exactly 12 months), is a SourceUnavailable: PVGIS never turns
  * into zeros. Recognised answers are cached for 30 days as
  * arrays, keyed by the point (6 decimals), the angles (1 decimal), the peak
- * power, the loss and the horizon hash; failures never are. The angles are
+ * power, the loss and the horizon hash; failures never are, and neither is
+ * the typical meteorological year (it is only asked for by voltis:validate).
+ * Every hour of that year must have a time, finite weather values, no
+ * negative irradiance or wind, and the answer must say by how much the
+ * irradiance is offset from the full hour. The angles are
  * sent to PVGIS with the same decimal as the cache key, so a cached answer is
  * always the answer to its key.
  *
@@ -57,6 +64,11 @@ class HttpPvgisClient implements PvgisClient
 
     public const int CONNECT_TIMEOUT_SECONDS = 5;
 
+    /**
+     * The typical meteorological year is 8760 hours, so it may take longer.
+     */
+    public const int TMY_TIMEOUT_SECONDS = 60;
+
     private const string SOURCE = 'pvgis';
 
     private const string VERSION = 'PVGIS 5.3';
@@ -75,6 +87,19 @@ class HttpPvgisClient implements PvgisClient
      * specific yield.
      */
     private const int OPTIMAL_PEAK_POWER_KWP = 1;
+
+    /**
+     * The format of `time(UTC)` in the hours of the typical meteorological year.
+     */
+    private const string TMY_TIME_FORMAT = 'Ymd:Hi';
+
+    private const int SECONDS_PER_HOUR = 3600;
+
+    /**
+     * WeatherHour::$ts is the end of the hour: the moment of the irradiance
+     * plus half an hour.
+     */
+    private const int HALF_HOUR_SECONDS = 1800;
 
     public function __construct(private Parameters $parameters) {}
 
@@ -176,9 +201,25 @@ class HttpPvgisClient implements PvgisClient
         return new OptimalAngles($answer['tilt_deg'], $answer['aspect_deg'], $answer['specific_yield']);
     }
 
+    /**
+     * Every hour gets `ts = time(UTC) + irradiance_time_offset h + 30 min`
+     * (the offset rounded to the second); the answer is not cached.
+     *
+     * @return list<WeatherHour>
+     *
+     * @throws SourceUnavailable when PVGIS does not answer usably
+     * @throws InvalidArgumentException when the point is not finite
+     */
     public function tmy(float $lat, float $lng): array
     {
-        throw new NotImplemented(__METHOD__);
+        self::guardFinite(['lat' => $lat, 'lng' => $lng]);
+
+        return self::readTmy($this->fetch('tmy', [
+            'lat' => self::coordinate($lat),
+            'lon' => self::coordinate($lng),
+            'usehorizon' => '1',
+            'outputformat' => 'json',
+        ], self::TMY_TIMEOUT_SECONDS));
     }
 
     /**
@@ -193,12 +234,12 @@ class HttpPvgisClient implements PvgisClient
      *
      * @throws SourceUnavailable
      */
-    private function fetch(string $endpoint, array $query): Response
+    private function fetch(string $endpoint, array $query, int $timeoutSeconds = self::TIMEOUT_SECONDS): Response
     {
         try {
             $response = Http::baseUrl(self::BASE_URL)
                 ->acceptJson()
-                ->timeout(self::TIMEOUT_SECONDS)
+                ->timeout($timeoutSeconds)
                 ->connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
                 ->retry(
                     self::TRIES,
@@ -329,6 +370,95 @@ class HttpPvgisClient implements PvgisClient
     }
 
     /**
+     * @return list<WeatherHour>
+     *
+     * @throws SourceUnavailable
+     */
+    private static function readTmy(Response $response): array
+    {
+        $answer = self::decode($response);
+        $tsAfterTimeSeconds = self::irradianceOffsetSeconds($response, $answer) + self::HALF_HOUR_SECONDS;
+        $rows = Arr::get($answer, 'outputs.tmy_hourly');
+
+        if (! is_array($rows) || ! array_is_list($rows) || $rows === []) {
+            throw self::unrecognised($response, 'outputs.tmy_hourly has no hours');
+        }
+
+        $hours = [];
+
+        foreach ($rows as $index => $row) {
+            $label = "outputs.tmy_hourly.{$index}";
+
+            if (! is_array($row)) {
+                throw self::unrecognised($response, "{$label} is not an hour");
+            }
+
+            $hours[] = new WeatherHour(
+                ts: self::tmyTime($response, $row, $label)->addSeconds($tsAfterTimeSeconds),
+                ghi: self::notNegative($response, $row, 'G(h)', "{$label}.G(h)"),
+                dni: self::notNegative($response, $row, 'Gb(n)', "{$label}.Gb(n)"),
+                dhi: self::notNegative($response, $row, 'Gd(h)', "{$label}.Gd(h)"),
+                tempC: self::number($response, $row, 'T2m', "{$label}.T2m"),
+                windMs: self::notNegative($response, $row, 'WS10m', "{$label}.WS10m"),
+            );
+        }
+
+        return $hours;
+    }
+
+    /**
+     * `inputs.location.irradiance_time_offset` in whole seconds: how long
+     * after the full hour of `time(UTC)` the irradiance was measured. It is a
+     * part of an hour, so anything beyond one hour is not a usable answer.
+     *
+     * @param  array<array-key, mixed>  $answer
+     *
+     * @throws SourceUnavailable
+     */
+    private static function irradianceOffsetSeconds(Response $response, array $answer): int
+    {
+        $offsetHours = Arr::get($answer, 'inputs.location.irradiance_time_offset');
+
+        if ($offsetHours === null) {
+            throw new SourceUnavailable(self::SOURCE, 'tmy without irradiance_time_offset');
+        }
+
+        if (! is_numeric($offsetHours) || ! is_finite((float) $offsetHours) || abs((float) $offsetHours) > 1) {
+            throw self::unrecognised($response, 'inputs.location.irradiance_time_offset is not a part of an hour');
+        }
+
+        return (int) round((float) $offsetHours * self::SECONDS_PER_HOUR);
+    }
+
+    /**
+     * The full hour of `time(UTC)` in an hour of the typical meteorological
+     * year. A time that is not a real one (13th month, 25th hour) is refused
+     * instead of rolled over.
+     *
+     * @param  array<array-key, mixed>  $row
+     *
+     * @throws SourceUnavailable
+     */
+    private static function tmyTime(Response $response, array $row, string $label): CarbonImmutable
+    {
+        $time = $row['time(UTC)'] ?? null;
+
+        if (is_string($time)) {
+            try {
+                $moment = CarbonImmutable::createFromFormat(self::TMY_TIME_FORMAT, $time, 'UTC');
+            } catch (InvalidFormatException) {
+                $moment = null;
+            }
+
+            if ($moment instanceof CarbonImmutable && $moment->format(self::TMY_TIME_FORMAT) === $time) {
+                return $moment;
+            }
+        }
+
+        throw self::unrecognised($response, "{$label}.time(UTC) is not a time in the format ".self::TMY_TIME_FORMAT);
+    }
+
+    /**
      * @return array<array-key, mixed>
      *
      * @throws SourceUnavailable
@@ -375,13 +505,25 @@ class HttpPvgisClient implements PvgisClient
      */
     private static function energy(Response $response, array $data, string $path, ?string $label = null): float
     {
-        $energy = self::number($response, $data, $path, $label);
+        return self::notNegative($response, $data, $path, $label);
+    }
 
-        if ($energy < 0) {
+    /**
+     * A finite number at the path that is not negative.
+     *
+     * @param  array<array-key, mixed>  $data
+     *
+     * @throws SourceUnavailable
+     */
+    private static function notNegative(Response $response, array $data, string $path, ?string $label = null): float
+    {
+        $value = self::number($response, $data, $path, $label);
+
+        if ($value < 0) {
             throw self::unrecognised($response, ($label ?? $path).' is negative');
         }
 
-        return $energy;
+        return $value;
     }
 
     /**
