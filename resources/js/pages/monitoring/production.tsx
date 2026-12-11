@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { fetchRoof } from '@/features/monitoring/api';
+import { CsvImportCard } from '@/features/monitoring/components/csv-import-card';
 import { SingleDayForm } from '@/features/monitoring/components/single-day-form';
 import { WriteResultMessage } from '@/features/monitoring/components/write-result-message';
 import { initialEntryDay } from '@/features/monitoring/production-input';
@@ -66,6 +67,7 @@ export default function Production({ roof }: ProductionProps) {
                             initialDay={initialDay}
                             onWritten={onWritten}
                         />
+                        <CsvImportCard roofId={id} onWritten={onWritten} />
                     </div>
                 </div>
             </div>
