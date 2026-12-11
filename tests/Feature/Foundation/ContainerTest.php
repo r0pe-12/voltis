@@ -143,7 +143,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
 })->with(function (): array {
     $placeholders = [
         // Stream pvgis-assess
-        'AssessmentService' => [AssessmentService::class], // tok: pvgis-assess
         // Stream series
         // Stream geocode-sources
         // Stream emapa
