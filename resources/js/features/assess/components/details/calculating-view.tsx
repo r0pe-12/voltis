@@ -55,6 +55,30 @@ function Block({ className }: { className: string }) {
     );
 }
 
+/**
+ * The pulsing skeleton of a result: hero, five tiles (two on the phone)
+ * and the chart. It does not pulse with reduced motion.
+ */
+export function ResultSkeleton({ className }: { className?: string }) {
+    return (
+        <div className={cn('flex flex-col gap-5 sm:gap-7', className)}>
+            <Block className="h-37.5 sm:h-45" />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+                {Array.from({ length: TILE_COUNT }, (_, tile) => (
+                    <Block
+                        key={tile}
+                        className={cn(
+                            'h-32.5',
+                            tile >= PHONE_TILES && 'max-sm:hidden',
+                        )}
+                    />
+                ))}
+            </div>
+            <Block className="h-50 sm:h-70" />
+        </div>
+    );
+}
+
 type CalculatingViewProps = {
     subtitle: string;
     steps: StepState[];
@@ -110,21 +134,7 @@ export function CalculatingView({ subtitle, steps }: CalculatingViewProps) {
                     );
                 })}
             </ol>
-            <div className="mt-5 flex flex-col gap-5 sm:mt-7 sm:gap-7">
-                <Block className="h-37.5 sm:h-45" />
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-                    {Array.from({ length: TILE_COUNT }, (_, tile) => (
-                        <Block
-                            key={tile}
-                            className={cn(
-                                'h-32.5',
-                                tile >= PHONE_TILES && 'max-sm:hidden',
-                            )}
-                        />
-                    ))}
-                </div>
-                <Block className="h-50 sm:h-70" />
-            </div>
+            <ResultSkeleton className="mt-5 sm:mt-7" />
             <p className="mt-5 font-mono text-xs text-ink-500 sm:mt-7">
                 {copy.calculating.note}
             </p>

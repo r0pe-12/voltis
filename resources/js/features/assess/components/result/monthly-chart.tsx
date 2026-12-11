@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { useEffect, useState } from 'react';
 import {
     Bar,
     BarChart,
@@ -25,6 +26,8 @@ import { SourceMark } from '../source-mark';
 const GROW_SECONDS = 0.5;
 
 const STAGGER_SECONDS = 0.025;
+
+const MONTHS = 12;
 
 /** The radius of a bar's top corners. */
 const BAR_RADIUS = 4;
@@ -55,8 +58,8 @@ function GrowingBar({
     width,
     height,
     index,
-    reduceMotion,
-}: BarShapeProps & { reduceMotion: boolean }) {
+    grow,
+}: BarShapeProps & { grow: boolean }) {
     if (width <= 0 || height <= 0) {
         return null;
     }
@@ -66,7 +69,7 @@ function GrowingBar({
             d={barPath(x, y, width, height)}
             className="fill-ink-900"
             style={{ transformBox: 'fill-box', originY: 1 }}
-            initial={reduceMotion ? false : { scaleY: 0 }}
+            initial={grow ? { scaleY: 0 } : false}
             animate={{ scaleY: 1 }}
             transition={{
                 duration: GROW_SECONDS,
@@ -120,6 +123,20 @@ function MonthTooltip({ active, payload }: TooltipContentProps) {
  */
 export function MonthlyChart({ result }: { result: AssessResponse }) {
     const reduceMotion = useReducedMotionPreference();
+    const [grown, setGrown] = useState(false);
+
+    /*
+     * Recharts keys a bar by its position, so a resize mounts new bars:
+     * once the bars have grown, a new bar is drawn at its full height.
+     */
+    useEffect(() => {
+        const timer = window.setTimeout(
+            () => setGrown(true),
+            (GROW_SECONDS + STAGGER_SECONDS * MONTHS) * 1000,
+        );
+
+        return () => window.clearTimeout(timer);
+    }, []);
     const { chart } = copy.result;
     const kwhMonth = result.production.kwh_month;
     const bars = monthlyBars(kwhMonth.value);
@@ -182,30 +199,32 @@ export function MonthlyChart({ result }: { result: AssessResponse }) {
                             shape={(props: BarShapeProps) => (
                                 <GrowingBar
                                     {...props}
-                                    reduceMotion={reduceMotion}
+                                    grow={!reduceMotion && !grown}
                                 />
                             )}
                         />
                     </BarChart>
                 </ResponsiveContainer>
             </div>
-            <table className="sr-only">
-                <caption>{`${chart.title}, ${chart.subtitle}`}</caption>
-                <thead>
-                    <tr>
-                        <td />
-                        <th scope="col">{copy.units.kwh}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {bars.map((bar) => (
-                        <tr key={bar.month}>
-                            <th scope="row">{bar.month}</th>
-                            <td>{formatNumber(bar.kwh, 0)}</td>
+            <div className="sr-only">
+                <table>
+                    <caption>{`${chart.title}, ${chart.subtitle}`}</caption>
+                    <thead>
+                        <tr>
+                            <td />
+                            <th scope="col">{copy.units.kwh}</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {bars.map((bar) => (
+                            <tr key={bar.month}>
+                                <th scope="row">{bar.month}</th>
+                                <td>{formatNumber(bar.kwh, 0)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
             {packAction(result) === 'offer' && (
                 <p className="mt-4 text-xs text-ink-600 sm:text-sm">
                     {chart.packNote}
