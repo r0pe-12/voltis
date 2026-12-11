@@ -3,8 +3,10 @@ import overtureBuilding from '@/fixtures/buildings-at.overture.json';
 import geocodeFixture from '@/fixtures/geocode.json';
 import { toCandidates } from '@/features/map/geocode';
 import type { PlaceCandidate } from '@/features/map/geocode';
+import type { ChatPhase } from '../progress';
 import type { BuildingAtResponse, GeocodeResponse } from '@/types/contracts';
 import { initialSnapshot, reduce } from '../machine';
+import { showcaseAssessment } from './showcase';
 import type {
     ChatEntry,
     ChatEvent,
@@ -124,4 +126,50 @@ export function found(): Transition {
             }),
         ],
     );
+}
+
+/**
+ * The first snapshot in `phase` on the way from `found()` through the showcase
+ * answers (gable, confirmed side, house, three-phase 11 kW, no meter number,
+ * 5.000 kWh a year, no discount) to the showcase result.
+ */
+export function toPhase(
+    phase: ChatPhase,
+    answers: { kind?: string; value?: string } = {},
+): ChatSnapshot {
+    const steps: Array<(snapshot: ChatSnapshot) => ChatEvent> = [
+        () => ({ type: 'reply', value: 'roof_yes' }),
+        () => ({ type: 'reply', value: 'type:gable' }),
+        () => ({ type: 'reply', value: 'aspect_ok' }),
+        () => ({ type: 'reply', value: 'building:house' }),
+        () => ({ type: 'reply', value: 'phases:3' }),
+        () => ({ type: 'text', text: '11' }),
+        () => ({ type: 'reply', value: 'meter_skip' }),
+        (s) => ({
+            type: 'parameters',
+            id: pendingId(s),
+            tariffsPending: false,
+        }),
+        () => ({ type: 'reply', value: answers.kind ?? 'kind:kwh_year' }),
+        () => ({ type: 'text', text: answers.value ?? '5000' }),
+        () => ({ type: 'reply', value: 'discount:no' }),
+        (s) => ({
+            type: 'assessed',
+            id: pendingId(s),
+            result: showcaseAssessment(),
+        }),
+    ];
+    let { snapshot } = found();
+
+    for (const step of [null, ...steps]) {
+        if (step !== null) {
+            snapshot = reduce(snapshot, step(snapshot)).snapshot;
+        }
+
+        if (snapshot.phase === phase) {
+            return snapshot;
+        }
+    }
+
+    throw new Error(`The showcase conversation never reaches ${phase}.`);
 }

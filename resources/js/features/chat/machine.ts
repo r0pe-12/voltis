@@ -7,6 +7,8 @@
 
 import type { RoofType } from '@/features/map/aspect';
 import { aspectLabel } from '@/features/map/aspect';
+import type { AssessResponse } from '@/types/contracts';
+import { parseMeterNumber, parseMonths, parsePositive } from './answers';
 import type { PlaceCandidate } from '@/features/map/geocode';
 import { CHAT_COPY, REPLY } from './copy';
 import type { ChatReply } from './copy';
@@ -19,10 +21,12 @@ import {
     sameSelection,
     startAspect,
 } from './roof';
+import { packOffer, resultText, summarizeResult } from './result-summary';
 import { matchReply } from './text-match';
 import type {
     BuildingType,
     ChatContext,
+    ConsumptionKind,
     ChatEffect,
     ChatEntry,
     ChatEvent,
@@ -47,6 +51,19 @@ const ROOF_TYPES: Record<string, RoofType> = {
     'type:mono': 'mono',
     'type:gable': 'gable',
 };
+
+const CONSUMPTION_KINDS: Record<string, ConsumptionKind> = {
+    'kind:bill_monthly_eur': 'bill_monthly_eur',
+    'kind:kwh_year': 'kwh_year',
+    'kind:kwh_monthly': 'kwh_monthly',
+};
+
+/** Replies that leave the page; they stay active for the way back. */
+const VISIT_REPLIES: readonly string[] = [
+    'continue_map',
+    'open_result',
+    'open_pack',
+];
 
 const BUILDING_TYPES: Record<string, BuildingType> = {
     'building:house': 'house',
@@ -252,6 +269,7 @@ function greet(turn: Turn): void {
 /** Asks the question of `phase` (or starts what it waits for). */
 function ask(turn: Turn, phase: ChatPhase, afterYes = false): void {
     const { context } = turn;
+    const previous = turn.phase;
 
     turn.phase = phase;
 
@@ -295,9 +313,103 @@ function ask(turn: Turn, phase: ChatPhase, afterYes = false): void {
             ]);
 
             return;
+        case 'phases':
+            turn.say(CHAT_COPY.phases, [REPLY['phases:1'], REPLY['phases:3']]);
+
+            return;
+        case 'connection_kw':
+            turn.say(CHAT_COPY.connection.ask);
+
+            return;
+        case 'meter_number':
+            turn.say(CHAT_COPY.meter.ask, [REPLY.meter_skip]);
+
+            return;
+        case 'consumption_kind':
+            askConsumptionKind(turn, previous);
+
+            return;
+        case 'consumption_value':
+            turn.say(
+                CHAT_COPY.consumptionValue.ask[
+                    context.consumptionKind ?? 'kwh_year'
+                ],
+            );
+
+            return;
+        case 'discount':
+            turn.say(CHAT_COPY.discount, [
+                REPLY['discount:no'],
+                REPLY['discount:yes'],
+            ]);
+
+            return;
+        case 'assessing':
+            turn.say(CHAT_COPY.assessing);
+            turn.emit({ type: 'assess', id: turn.wait('assess') });
+
+            return;
         default:
             return;
     }
+}
+
+/**
+ * Loads the tariffs once; the bill in € is offered only when they are known.
+ * While they load the conversation stays on the question before.
+ */
+function askConsumptionKind(turn: Turn, previous: ChatPhase): void {
+    const { context } = turn;
+
+    if (context.tariffsPending === null) {
+        turn.phase = previous;
+        turn.emit({
+            type: 'load_parameters',
+            id: turn.wait('parameters'),
+            connectionKw: context.connectionKw ?? 0,
+        });
+
+        return;
+    }
+
+    turn.say(CHAT_COPY.consumptionKind.ask(context.tariffsPending), [
+        ...(context.tariffsPending ? [] : [REPLY['kind:bill_monthly_eur']]),
+        REPLY['kind:kwh_year'],
+        REPLY['kind:kwh_monthly'],
+    ]);
+}
+
+function showResult(turn: Turn, result: AssessResponse): void {
+    turn.context.assessmentId = result.id;
+    turn.say(resultText(result), [], {
+        kind: 'result',
+        data: summarizeResult(result),
+    });
+
+    const offer = packOffer(result);
+
+    if (offer.kind === 'offer') {
+        turn.say(CHAT_COPY.pack.offer, [
+            REPLY.open_pack,
+            REPLY.open_result,
+            REPLY.restart,
+        ]);
+    } else {
+        turn.say(CHAT_COPY.pack.refused(offer.ruleId, offer.explanation), [
+            REPLY.open_result,
+            REPLY.restart,
+        ]);
+    }
+
+    turn.phase = 'pack';
+}
+
+function restart(turn: Turn): void {
+    const fresh = initialSnapshot(turn.context.surface);
+
+    turn.context = fresh.context;
+    turn.entries = [];
+    greet(turn);
 }
 
 function advance(turn: Turn, afterYes = false): void {
@@ -394,6 +506,15 @@ function answer(turn: Turn, value: string): void {
         return;
     }
 
+    if (value in CONSUMPTION_KINDS) {
+        context.consumptionKind = CONSUMPTION_KINDS[value];
+        context.consumptionValue = null;
+        context.consumptionValues = null;
+        advance(turn);
+
+        return;
+    }
+
     switch (value) {
         case 'show_map':
         case 'roof_other':
@@ -433,6 +554,50 @@ function answer(turn: Turn, value: string): void {
             turn.emit({ type: 'visit', to: 'map' });
 
             return;
+        case 'phases:1':
+        case 'phases:3':
+            context.phases = value === 'phases:1' ? 1 : 3;
+            advance(turn);
+
+            return;
+        case 'meter_skip':
+            context.meterNumber = '';
+            advance(turn);
+
+            return;
+        case 'discount:no':
+        case 'discount:yes':
+            context.hasDiscount = value === 'discount:yes';
+            advance(turn);
+
+            return;
+        case 'retry':
+            ask(turn, 'assessing');
+
+            return;
+        case 'edit_consumption':
+            context.consumptionKind = null;
+            context.consumptionValue = null;
+            context.consumptionValues = null;
+            advance(turn);
+
+            return;
+        case 'other_roof':
+            sendToMap(turn);
+
+            return;
+        case 'open_result':
+            turn.emit({ type: 'visit', to: 'result' });
+
+            return;
+        case 'open_pack':
+            turn.emit({ type: 'visit', to: 'pack' });
+
+            return;
+        case 'restart':
+            restart(turn);
+
+            return;
         default:
             return;
     }
@@ -445,7 +610,7 @@ function onReply(snapshot: ChatSnapshot, value: string): Transition {
 
     const turn = new Turn(snapshot);
 
-    if (value !== 'continue_map') {
+    if (!VISIT_REPLIES.includes(value)) {
         turn.choose(value);
     }
 
@@ -459,6 +624,7 @@ function onAddressText(snapshot: ChatSnapshot, text: string): Transition {
     const turn = new Turn(snapshot);
 
     if (reply !== null) {
+        turn.choose(reply.value);
         turn.userSays(text);
         answer(turn, reply.value);
 
@@ -494,21 +660,83 @@ function onText(snapshot: ChatSnapshot, raw: string): Transition {
     }
 
     const replies = activeReplies(snapshot);
+    const reply = matchReply(text, replies, 'loose');
     const turn = new Turn(snapshot);
 
-    turn.userSays(text);
+    if (reply !== null) {
+        if (!VISIT_REPLIES.includes(reply.value)) {
+            turn.choose(reply.value);
+        }
 
-    const reply = matchReply(text, replies, 'loose');
-
-    if (reply === null) {
-        turn.say(CHAT_COPY.notUnderstood, replies);
+        turn.userSays(text);
+        answer(turn, reply.value);
 
         return turn.done();
     }
 
-    answer(turn, reply.value);
+    turn.userSays(text);
+
+    if (!readTypedAnswer(turn, text)) {
+        turn.say(CHAT_COPY.notUnderstood, replies);
+    }
 
     return turn.done();
+}
+
+/** A number or a meter number typed for the question; false when none is asked. */
+function readTypedAnswer(turn: Turn, text: string): boolean {
+    const { context } = turn;
+
+    switch (turn.phase) {
+        case 'connection_kw': {
+            const kw = parsePositive(text);
+
+            if (kw === null) {
+                turn.say(CHAT_COPY.connection.invalid);
+            } else {
+                context.connectionKw = kw;
+                advance(turn);
+            }
+
+            return true;
+        }
+        case 'meter_number': {
+            const meter = parseMeterNumber(text);
+
+            if (meter === null) {
+                turn.say(CHAT_COPY.meter.invalid, [REPLY.meter_skip]);
+            } else {
+                context.meterNumber = meter;
+                advance(turn);
+            }
+
+            return true;
+        }
+        case 'consumption_value': {
+            const kind = context.consumptionKind ?? 'kwh_year';
+
+            if (kind === 'kwh_monthly') {
+                context.consumptionValues = parseMonths(text);
+            } else {
+                context.consumptionValue = parsePositive(text);
+            }
+
+            const read =
+                kind === 'kwh_monthly'
+                    ? context.consumptionValues !== null
+                    : context.consumptionValue !== null;
+
+            if (read) {
+                advance(turn);
+            } else {
+                turn.say(CHAT_COPY.consumptionValue.invalid[kind]);
+            }
+
+            return true;
+        }
+        default:
+            return false;
+    }
 }
 
 function onOpen(
@@ -618,9 +846,56 @@ export function reduce(snapshot: ChatSnapshot, event: ChatEvent): Transition {
         case 'open':
             return onOpen(snapshot, event);
         case 'reset': {
-            const turn = new Turn(initialSnapshot(snapshot.context.surface));
+            const turn = new Turn(snapshot);
 
-            greet(turn);
+            restart(turn);
+
+            return turn.done();
+        }
+        case 'parameters': {
+            if (!isAnswerTo(snapshot, event.id)) {
+                return unchanged(snapshot);
+            }
+
+            const turn = new Turn(snapshot);
+
+            turn.context.pending = null;
+            turn.context.tariffsPending = event.tariffsPending;
+            advance(turn);
+
+            return turn.done();
+        }
+        case 'assessed': {
+            if (!isAnswerTo(snapshot, event.id)) {
+                return unchanged(snapshot);
+            }
+
+            const turn = new Turn(snapshot);
+
+            turn.context.pending = null;
+            showResult(turn, event.result);
+
+            return turn.done();
+        }
+        case 'assess_failed': {
+            if (!isAnswerTo(snapshot, event.id)) {
+                return unchanged(snapshot);
+            }
+
+            const turn = new Turn(snapshot);
+
+            turn.context.pending = null;
+
+            if (event.kind === 'invalid') {
+                turn.say(event.message, [
+                    REPLY.edit_consumption,
+                    REPLY.other_roof,
+                ]);
+            } else {
+                turn.say(CHAT_COPY.failure[event.kind], [REPLY.retry]);
+            }
+
+            turn.phase = 'assess_failed';
 
             return turn.done();
         }
