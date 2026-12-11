@@ -36,9 +36,9 @@ class ProductionCsv
 
             $isFirst = $delimiter === null;
             $delimiter ??= str_contains($input, ';') ? ';' : ',';
-            $cells = array_map(trim(...), str_getcsv($input, $delimiter, '"', ''));
+            $cells = array_map(fn (?string $cell): string => trim((string) $cell), str_getcsv($input, $delimiter, '"', ''));
 
-            if ($isFirst && ! preg_match('/\d/', $cells[0] ?? '')) {
+            if ($isFirst && ! preg_match('/\d/', $cells[0])) {
                 continue;
             }
 

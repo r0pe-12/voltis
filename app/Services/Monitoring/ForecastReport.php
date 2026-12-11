@@ -62,7 +62,7 @@ class ForecastReport
 
         return [
             'day' => $day->format('Y-m-d'),
-            'total_kwh' => Sourced::of($total, 'open-meteo-forecast', 'kWh'),
+            'total_kwh' => ['value' => $total, 'unit' => 'kWh', 'src' => 'open-meteo-forecast'],
             'best_hours' => $best === null ? null : [
                 'start' => $best['start']->toIso8601ZuluString(),
                 'end' => $best['end']->toIso8601ZuluString(),

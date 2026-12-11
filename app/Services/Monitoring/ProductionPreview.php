@@ -23,13 +23,14 @@ final readonly class ProductionPreview
      */
     public function summary(): array
     {
-        $summary = [ImportRow::NEW => 0, ImportRow::REPLACE => 0, ImportRow::UNCHANGED => 0, ImportRow::ERROR => 0];
+        $counts = array_count_values(array_map(fn (ImportRow $row): string => $row->status, $this->rows));
 
-        foreach ($this->rows as $row) {
-            $summary[$row->status]++;
-        }
-
-        return $summary;
+        return [
+            'new' => $counts[ImportRow::NEW] ?? 0,
+            'replace' => $counts[ImportRow::REPLACE] ?? 0,
+            'unchanged' => $counts[ImportRow::UNCHANGED] ?? 0,
+            'error' => $counts[ImportRow::ERROR] ?? 0,
+        ];
     }
 
     /**
