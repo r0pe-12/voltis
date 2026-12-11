@@ -72,3 +72,25 @@ export function sunAt(p: number): {
         ),
     };
 }
+
+/** The stylised day on the time bar of chapter 2: 06:00 to 18:00. */
+const DAY_START_MIN = 6 * 60;
+
+const DAY_LENGTH_MIN = 12 * 60;
+
+const LABEL_STEP_MIN = 5;
+
+const twoDigits = (value: number): string => String(value).padStart(2, '0');
+
+/**
+ * The time on the bar of chapter 2 at its local progress `t`:
+ * `06:00 + t × 12 h`, rounded down to 5 minutes, as `HH:MM`.
+ */
+export function timeOfDayLabel(t: number): string {
+    const steps = Math.floor(
+        (clamp01(t) * DAY_LENGTH_MIN) / LABEL_STEP_MIN + 1e-9,
+    );
+    const minutes = DAY_START_MIN + steps * LABEL_STEP_MIN;
+
+    return `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
+}

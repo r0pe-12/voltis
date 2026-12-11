@@ -65,6 +65,19 @@ export function houseChapterAt(p: number): { index: number; t: number } {
 }
 
 /**
+ * A per-chapter value of the house scene (one for each of chapters 1–6) at
+ * progress `p`, blended into the next chapter's over the same last 20 % of
+ * a range as the sky, so a light never jumps at a boundary.
+ */
+export function chapterBlend(p: number, values: readonly number[]): number {
+    const { index, t } = houseChapterAt(p);
+    const next = Math.min(values.length - 1, index + 1);
+    const w = easeInOut(clamp01((t - BLEND_FROM) / (1 - BLEND_FROM)));
+
+    return values[index] + (values[next] - values[index]) * w;
+}
+
+/**
  * The sky at progress `p`. In chapter 1 the dawn glow grows from 45 % to
  * full strength.
  */

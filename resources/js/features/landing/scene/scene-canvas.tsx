@@ -15,11 +15,12 @@ import {
     Vector3,
 } from 'three';
 import { houseCameraAt, mouseYawPitch, viewOffset } from '../lib/camera';
-import { houseChapterAt, skyAt } from '../lib/sky';
+import { chapterBlend, skyAt } from '../lib/sky';
 import { useStory } from '../story/story-context';
 import { House } from './house';
 import { SurfaceMaps } from './materials';
 import { Surroundings } from './surroundings';
+import { SunDisc } from './sun-disc';
 import { SunLight } from './sun-light';
 
 /**
@@ -41,8 +42,11 @@ export type SceneCanvasProps = {
 
 const DEG = Math.PI / 180;
 
-/** Image-based light from the light panels, per chapter (night is dim). */
-const ENVIRONMENT = [0.7, 0.45, 0.45, 0.45, 0.45, 0.6];
+/**
+ * Image-based light from the light panels, per chapter (night is dim; the
+ * dusk of chapters 2 and 3 too, after kadar 2 and 3).
+ */
+const ENVIRONMENT = [0.7, 0.3, 0.3, 0.45, 0.45, 0.6];
 
 /** Fog from 50 m to 170 m in the colour of the bottom of the sky. */
 const FOG_NEAR = 50;
@@ -213,7 +217,7 @@ function Atmosphere() {
     useFrame(() => {
         const p = progress.get();
         (scene.fog as Fog | null)?.color.set(skyAt(p).bottom);
-        scene.environmentIntensity = ENVIRONMENT[houseChapterAt(p).index];
+        scene.environmentIntensity = chapterBlend(p, ENVIRONMENT);
     });
 
     return <fog attach="fog" args={['#1B2740', FOG_NEAR, FOG_FAR]} />;
@@ -298,6 +302,7 @@ function Scene({
             )}
             <Atmosphere />
             <CameraRig follow={follow} />
+            <SunDisc />
             <SunLight shadowMapSize={phone ? 1024 : 2048} />
             <House />
             <Surroundings />

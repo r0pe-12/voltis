@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { sunAt, sunDirection } from './sun-path';
+import { sunAt, sunDirection, timeOfDayLabel } from './sun-path';
 
 describe('sun path', () => {
     it('points at the sun from its azimuth and elevation', () => {
@@ -25,5 +25,12 @@ describe('sun path', () => {
             intensity: 3.2,
             color: '#FFF4E0',
         });
+    });
+
+    it('labels the time bar of chapter 2', () => {
+        expect(timeOfDayLabel(0)).toBe('06:00');
+        expect(timeOfDayLabel(1)).toBe('18:00');
+        expect(timeOfDayLabel(0.3125)).toBe('09:45');
+        expect(timeOfDayLabel(0.5)).toBe('12:00');
     });
 });

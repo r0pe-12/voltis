@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { DirectionalLight, HemisphereLight } from 'three';
-import { houseChapterAt } from '../lib/sky';
+import { chapterBlend, houseChapterAt } from '../lib/sky';
 import { sunAt, sunDirection } from '../lib/sun-path';
 import { useStory } from '../story/story-context';
 
@@ -15,9 +15,16 @@ const SUN_DISTANCE = 60;
 
 /**
  * Hemisphere light per chapter: a cool sky over a dark ground. Dimmer by day
- * than in the prototype, after the frames (MOTION §2.0: dusk, not noon).
+ * than in the prototype, after the frames (MOTION §2.0: dusk, not noon);
+ * kadar 2 and 3 are dusky, so chapters 2 and 3 are the dimmest.
  */
-const HEMISPHERE = [1.15, 0.9, 0.8, 0.7, 0.8, 1.0];
+const HEMISPHERE = [1.15, 0.4, 0.45, 0.7, 0.8, 1.0];
+
+/**
+ * The sun of `sunAt` is the prototype's; the frames of chapters 2 and 3 light
+ * the house from a lower, dimmer sun, so its strength is scaled per chapter.
+ */
+const SUN_SCALE = [1, 0.42, 0.55, 1, 1, 1];
 
 const GROUND_NIGHT = '#1B2740';
 
@@ -43,12 +50,13 @@ export function SunLight({ shadowMapSize }: { shadowMapSize: number }) {
                 y * SUN_DISTANCE,
                 z * SUN_DISTANCE,
             );
-            sun.current.intensity = state.intensity;
+            sun.current.intensity =
+                state.intensity * chapterBlend(p, SUN_SCALE);
             sun.current.color.set(state.color);
         }
 
         if (sky.current !== null) {
-            sky.current.intensity = HEMISPHERE[index];
+            sky.current.intensity = chapterBlend(p, HEMISPHERE);
             sky.current.groundColor.set(
                 index === 5 ? GROUND_GREEN : GROUND_NIGHT,
             );

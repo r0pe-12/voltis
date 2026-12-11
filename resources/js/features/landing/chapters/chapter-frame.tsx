@@ -167,3 +167,54 @@ export function AssistantButton({ className }: { className?: string }) {
         </button>
     );
 }
+
+/**
+ * A placeholder for a number that is still loading, inline in a sentence or
+ * in place of a source pill. It pulses unless the visitor asked for less
+ * motion (MOTION §4).
+ */
+export function InlineSkeleton({ className }: { className?: string }) {
+    return (
+        <span
+            data-slot="skeleton"
+            aria-hidden="true"
+            className={cn(
+                'inline-block h-4 w-8 animate-pulse rounded-sm bg-white/15 align-middle motion-reduce:animate-none',
+                className,
+            )}
+        />
+    );
+}
+
+/**
+ * What a chapter shows when the showcase did not arrive: a message and a
+ * retry, never a number.
+ */
+export function ShowcaseError({
+    retry,
+    className,
+}: {
+    retry: () => void;
+    className?: string;
+}) {
+    return (
+        <div
+            role="status"
+            className={cn('flex flex-wrap items-center gap-x-3', className)}
+        >
+            <p className="text-sm text-ink-200">
+                Podaci trenutno nijesu dostupni.
+            </p>
+            <button
+                type="button"
+                onClick={retry}
+                className={cn(
+                    'inline-flex h-11 items-center rounded-md px-1 text-sm font-semibold text-sun-400 underline-offset-4 hover:underline',
+                    focusRingClass('dark'),
+                )}
+            >
+                Pokušaj ponovo
+            </button>
+        </div>
+    );
+}
