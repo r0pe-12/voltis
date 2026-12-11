@@ -1,0 +1,140 @@
+import { MessageCircle } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { focusRingClass } from '@/components/app-header';
+import { ChatPanel } from '@/components/chat-panel';
+import { cn } from '@/lib/utils';
+import { useChatStore } from '@/stores/chat';
+
+const PANEL_ID = 'voltis-asistent';
+
+/** The `--ease-out` token; motion takes the curve as numbers. */
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+
+/** MOTION §2.10: the panel opens in 200 ms and closes in 150 ms. */
+const OPEN_SECONDS = 0.2;
+
+const CLOSE_SECONDS = 0.15;
+
+const subscribeToNothing = () => () => {};
+
+/**
+ * False on the server and while the page hydrates, true afterwards. The chat
+ * store reads `sessionStorage` as soon as it loads, so a panel left open in
+ * this tab must wait for hydration to match the server's markup.
+ */
+function useHydrated(): boolean {
+    return useSyncExternalStore(
+        subscribeToNothing,
+        () => true,
+        () => false,
+    );
+}
+
+/**
+ * The floating „Pitaj Voltis" button of the landing (a pill from `lg` up, a
+ * circle on a phone) and the panel it opens over the scene. The panel grows
+ * from the button's corner; Esc or the button closes it. It is not modal:
+ * the story scrolls on under it. What is inside is `<ChatPanel>`.
+ * `className` places the launcher: in a corner of the pinned frame, or
+ * fixed to the viewport in the static story.
+ */
+export function ChatLauncher({ className }: { className?: string }) {
+    const storedOpen = useChatStore((state) => state.open);
+    const open = useHydrated() && storedOpen;
+    const reducedMotion = useReducedMotion() === true;
+    const panelRef = useRef<HTMLDivElement>(null);
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    const wasOpen = useRef(storedOpen);
+
+    // The focus follows the store, so a panel restored open after hydration
+    // does not count as opened by the visitor.
+    useEffect(() => {
+        const opened = storedOpen && !wasOpen.current;
+        const closed = !storedOpen && wasOpen.current;
+
+        wasOpen.current = storedOpen;
+
+        // A panel restored open from the session keeps the focus where it is.
+        if (opened) {
+            panelRef.current?.focus({ preventScroll: true });
+        }
+
+        if (
+            closed &&
+            (document.activeElement === document.body ||
+                panelRef.current?.contains(document.activeElement) === true)
+        ) {
+            buttonRef.current?.focus({ preventScroll: true });
+        }
+
+        if (!storedOpen) {
+            return;
+        }
+
+        const closeOnEscape = (event: KeyboardEvent) => {
+            // A popover inside the panel takes its own Esc first.
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+                useChatStore.getState().setOpen(false);
+            }
+        };
+
+        document.addEventListener('keydown', closeOnEscape);
+
+        return () => document.removeEventListener('keydown', closeOnEscape);
+    }, [storedOpen]);
+
+    const hidden = reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 };
+
+    return (
+        <div className={cn('z-30', className)}>
+            <AnimatePresence>
+                {open && (
+                    <motion.div
+                        ref={panelRef}
+                        id={PANEL_ID}
+                        role="dialog"
+                        aria-label="Voltis asistent"
+                        tabIndex={-1}
+                        initial={hidden}
+                        animate={{
+                            opacity: 1,
+                            scale: 1,
+                            transition: {
+                                duration: OPEN_SECONDS,
+                                ease: EASE_OUT,
+                            },
+                        }}
+                        exit={{
+                            ...hidden,
+                            transition: {
+                                duration: CLOSE_SECONDS,
+                                ease: EASE_OUT,
+                            },
+                        }}
+                        className="absolute right-0 bottom-[calc(100%+12px)] h-[min(560px,calc(100svh-10.5rem))] w-[min(420px,calc(100vw-2.5rem))] origin-bottom-right overflow-hidden rounded-xl bg-card text-card-foreground shadow-lg outline-none"
+                    >
+                        <ChatPanel variant="hero" />
+                    </motion.div>
+                )}
+            </AnimatePresence>
+            <button
+                ref={buttonRef}
+                type="button"
+                aria-label="Pitaj Voltis"
+                aria-expanded={open}
+                aria-controls={PANEL_ID}
+                onClick={() => useChatStore.getState().setOpen(!open)}
+                className={cn(
+                    'flex size-14 cursor-pointer items-center justify-center gap-3 rounded-full bg-white text-[15px] font-semibold text-ink-950 shadow-lg transition-colors duration-(--duration-fast) hover:bg-ink-50 lg:w-auto lg:justify-start lg:pr-6 lg:pl-2',
+                    focusRingClass('dark'),
+                )}
+            >
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink-950 text-sun-500">
+                    <MessageCircle aria-hidden="true" className="size-5" />
+                </span>
+                <span className="max-lg:hidden">Pitaj Voltis</span>
+            </button>
+        </div>
+    );
+}
