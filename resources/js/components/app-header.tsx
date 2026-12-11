@@ -99,7 +99,8 @@ function startsWithSegment(path: string, prefix: string): boolean {
  * The application sections of the header and the footer, with the one the
  * current page belongs to marked active. „Dokumentacija" needs an assessment:
  * the one of the current page (`/procjena/{id}`, `/dokumentacija/{id}`), else
- * the last result in this tab, else the map where every assessment starts.
+ * the last result in this tab, else „Izvori", which names the CEDIS procedure
+ * and the laws the papers come from.
  */
 export function useNavItems(): NavItem[] {
     const page = usePage();
@@ -131,7 +132,10 @@ export function useNavItems(): NavItem[] {
         {
             key: 'pack',
             label: 'Dokumentacija',
-            href: assessmentId === null ? map.url() : pack.url(assessmentId),
+            href:
+                assessmentId === null
+                    ? sources.url()
+                    : pack.url(assessmentId),
             active: startsWithSegment(path, '/dokumentacija'),
         },
         {
