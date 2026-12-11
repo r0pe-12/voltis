@@ -20,7 +20,7 @@ it('answers with the eMapa building in the shape of buildings-at.emapa.json', fu
 
     $response->assertOk();
     expectMatchesContract($response, 'buildings-at.emapa.json');
-})->skip('tok: buildings-import');
+});
 
 it('answers with the Overture building in the shape of buildings-at.overture.json', function (): void {
     $this->mock(EmapaClient::class, function (MockInterface $mock): void {
@@ -40,4 +40,4 @@ it('answers with the Overture building in the shape of buildings-at.overture.jso
 
     $response->assertOk();
     expectMatchesContract($response, 'buildings-at.overture.json');
-})->skip('tok: buildings-import');
+});

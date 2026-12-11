@@ -21,6 +21,13 @@ class FetchHourlySeries implements ShouldQueue
     public int $tries = 1;
 
     /**
+     * The number of seconds the job may run, long enough for the source and
+     * pv-engine retries. It stays below the queue's retry_after (480), so a
+     * slow run is never handed to a second worker.
+     */
+    public int $timeout = 420;
+
+    /**
      * Execute the job.
      */
     public function handle(SeriesFetcher $fetcher): void
