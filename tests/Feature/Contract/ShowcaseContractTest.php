@@ -53,4 +53,4 @@ it('serves the showcase roof in the shape of showcase.json', function (): void {
 
     $response->assertOk();
     expectMatchesContract($response, 'showcase.json');
-})->skip('tok: landing');
+});

@@ -11,16 +11,16 @@ Spisak svega što nije naš rad, a ulazi u dizajn ili u scenu na sajtu. Prati `M
 
 ## 1. CC0 resursi u sceni (teksture, HDRI, modeli)
 
-Stanje 4.12.2026: **još nijedan nije izabran ni preuzet.** Tabela se popunjava tokom implementacije scene; red bez URL-a i licence ne smije u kod.
+Stanje 11.12.2026: teksture scene kuće su izabrane i preuzete (ambientCG, paket 1K-JPG). U repozitorijum ulaze samo karte hrapavosti i normala kao WebP (`cwebp -q 80`, šljunak `-q 60`; 1024 px za desktop i 512 px za telefon); boju daje materijal, da paleta ostane ona iz kadrova (MOTION §2.0). Zbog budžeta 3D resursa (≤ 1,5 MB po učitavanju) su 11.12.2026 dvije najveće desktop karte ponovo sažete iz postojećeg WebP-a: `plaster-normal-1024.webp` sa `-q 60` (277 → 167 KB) i `gravel-normal-1024.webp` sa `-q 50` (303 → 250 KB). Jedno učitavanje sada povuče: desktop 1.410.095 B (teksture 1024 px 811.158 B + teren i podaci za pogl. 7 598.937 B), telefon 821.393 B (teksture 512 px 222.456 B + isti teren i podaci); `settlements.json` server šalje gzip-om (8,8 KB umjesto 40 KB). Red bez URL-a i licence ne smije u kod.
 
 | Namjena (MOTION §2.0) | Naziv resursa | Izvor (URL) | Licenca | Fajl u repozitorijumu | Koristi se u |
 |---|---|---|---|---|---|
-| Crijep krova (boja, hrapavost, normal) | — | — | CC0 | — | scena kuće, pogl. 1–6 |
-| Malterisani zid | — | — | CC0 | — | scena kuće |
-| Drvo (trem, ograda, vrata) | — | — | CC0 | — | scena kuće |
-| Tlo: zemlja / trava / šljunak staze | — | — | CC0 | — | scena kuće |
-| HDRI za osvjetljenje (svitanje, sumrak, dan), 1k | — | — | CC0 | — | mapa okruženja, ne pozadina |
-| Niskopoligonalno drveće i sitni predmeti (ako se ne modeluju ručno) | — | — | CC0 | — | okolina |
+| Crijep krova (hrapavost, normal) | Roofing Tiles 006 | https://ambientcg.com/view?id=RoofingTiles006 | CC0 | `public/landing/textures/roof-{normal,roughness}-{1024,512}.webp` | scena kuće: krov, pogl. 1–6 |
+| Malterisani zid (hrapavost, normal) | Plaster 001 | https://ambientcg.com/view?id=Plaster001 | CC0 | `public/landing/textures/plaster-{normal,roughness}-{1024,512}.webp` | scena kuće: zidovi |
+| Drvo: vrata, trem (normal) | Wood 049 | https://ambientcg.com/view?id=Wood049 | CC0 | `public/landing/textures/wood-normal-{1024,512}.webp` | scena kuće: vrata i trem |
+| Tlo: šljunak (normal) | Gravel 022 | https://ambientcg.com/view?id=Gravel022 | CC0 | `public/landing/textures/gravel-normal-{1024,512}.webp` | scena kuće: tlo |
+| HDRI za osvjetljenje (svitanje, sumrak, dan), 1k | nije potreban: drei `<Environment>` sa `<Lightformer>`-ima (plan toka landing, „Odluke ovog plana") | — | — | — | mapa okruženja, ne pozadina |
+| Niskopoligonalno drveće i sitni predmeti (ako se ne modeluju ručno) | nije potrebno: modelovano u kodu od osnovnih oblika | — | — | — | okolina |
 
 Ograničenja iz `MOTION.md` §7: teksture do 1024 × 1024 (KTX2), HDRI 1k, ukupno 3D resursa ≤ 1,5 MB.
 
@@ -43,6 +43,14 @@ Ograničenja iz `MOTION.md` §7: teksture do 1024 × 1024 (KTX2), HDRI 1k, ukupn
 | Podloga mape i zgrade u prototipu | OpenFreeMap / OpenMapTiles, OpenStreetMap | ekrani mape | kao u SPEC §18 |
 | Parcela i objekat | eMapa | Detalji krova, Procjena, Moj krov | © eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore |
 | Proizvodnja i zračenje | PVGIS 5.3, Open-Meteo | Procjena, Moj krov, Landing 3 i 5 | PVGIS © European Union (EU JRC); Weather data by Open-Meteo.com (CC BY 4.0) |
+
+Fajlovi u `public/landing/` (landing, poglavlje 7; pravi ih jednom `node resources/js/features/landing/scripts/build-montenegro.ts`, pregledač ne zove AWS). Atribucija je DOM tekst u donjem lijevom uglu scene i u podnožju.
+
+| Fajl | Izvor | Šta je | Atribucija |
+|---|---|---|---|
+| `public/landing/terrain/montenegro-z9.png` | AWS Terrain Tiles, terrarium z = 9, pločice x 281–285, y 186–190 (`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/9/{x}/{y}.png`) | 25 pločica spojenih u jednu visinsku sliku; plavi kanal (dijelovi metra) je 0. Spojena slika 1.280 × 1.280 px ima 2,0 MB, pa skripta piše 640 × 640 px (prosjek svakog bloka 2 × 2, 0,54 MB) | Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus) |
+| `public/landing/data/montenegro-border.geojson` | kopija `docs/design/data/montenegro-border.geojson` (OSM relacija 53296) | granica Crne Gore, 355 tačaka | © OpenStreetMap contributors (ODbL) |
+| `public/landing/data/settlements.json` | iz `docs/design/data/settlements.geojson` (OSM `place = city, town, village`) | 1.013 naselja kao `[dužina, širina, stanovnika, ime grada, vrsta]`, 5 decimala | © OpenStreetMap contributors (ODbL) |
 
 ## 4. Fontovi i biblioteke u prototipima
 
