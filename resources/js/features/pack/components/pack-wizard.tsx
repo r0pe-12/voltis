@@ -1,21 +1,26 @@
 import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useChatStore } from '@/stores/chat';
 import type { PackResponse } from '@/types/contracts';
 import { FORMS_CHECKED_ON, copy, footerText } from '../copy';
-import { loadDraft } from '../lib/draft-storage';
+import { clearDraft, loadDraft, saveDraft } from '../lib/draft-storage';
 import type { PackFormState } from '../lib/form';
 import { todayIso } from '../lib/format';
 import { chatMeterNumber, prefillForm } from '../lib/prefill';
 import { emptyProgress } from '../lib/steps';
+import type { PersonalErrors } from '../lib/validate';
+import { validatePersonal } from '../lib/validate';
 import { ConditionsStep } from './conditions-step';
 import type { WizardStep } from './pack-stepper';
 import { PackStepper } from './pack-stepper';
+import { PERSONAL_ERROR_FIELDS, PersonalStep } from './personal-step';
 import { PrefilledCard } from './prefilled-card';
 import { PrivacyNotice } from './privacy-notice';
 import { StepsCard } from './steps-card';
+import type { FormUpdate } from './technical-step';
+import { TechnicalStep } from './technical-step';
 
 const NEXT_CLASS =
     'min-h-11 bg-sun-500 px-5 font-semibold text-ink-950 hover:bg-sun-400';
@@ -34,7 +39,7 @@ export function PackWizard({
     const reduceMotion = useReducedMotion() ?? false;
     const [step, setStep] = useState<WizardStep>(1);
     const [direction, setDirection] = useState<1 | -1>(1);
-    const [form] = useState<PackFormState>(
+    const [form, setForm] = useState<PackFormState>(
         () =>
             loadDraft(assessmentId) ??
             prefillForm(
@@ -43,11 +48,49 @@ export function PackWizard({
                 chatMeterNumber(useChatStore.getState().context),
             ),
     );
-    void form;
+    const [errors, setErrors] = useState<PersonalErrors>({});
+    const [focusRequest, setFocusRequest] = useState(0);
+
+    useEffect(() => {
+        if (form.saveDraft) {
+            saveDraft(assessmentId, form);
+        } else {
+            clearDraft(assessmentId);
+        }
+    }, [assessmentId, form]);
+
+    useEffect(() => {
+        if (focusRequest === 0) {
+            return;
+        }
+
+        const first = (
+            Object.keys(PERSONAL_ERROR_FIELDS) as (keyof PersonalErrors)[]
+        ).find((key) => errors[key] !== undefined);
+
+        if (first !== undefined) {
+            document.getElementById(PERSONAL_ERROR_FIELDS[first])?.focus();
+        }
+    }, [focusRequest, errors]);
+
+    const updateForm: FormUpdate = (update) => setForm(update);
 
     const goTo = (target: WizardStep): void => {
         setDirection(target > step ? 1 : -1);
         setStep(target);
+    };
+
+    const makePdfs = (): void => {
+        const found = validatePersonal(form);
+        setErrors(found);
+
+        if (Object.keys(found).length > 0) {
+            setFocusRequest((value) => value + 1);
+
+            return;
+        }
+
+        goTo(4);
     };
 
     return (
@@ -73,9 +116,24 @@ export function PackWizard({
                                 simplifiedMaxKw={simplifiedMaxKw}
                             />
                         )}
+                        {step === 2 && (
+                            <TechnicalStep
+                                form={form}
+                                onChange={updateForm}
+                                pack={pack}
+                            />
+                        )}
+                        {step === 3 && (
+                            <PersonalStep
+                                form={form}
+                                onChange={updateForm}
+                                errors={errors}
+                                pack={pack}
+                            />
+                        )}
                     </motion.div>
                     <div className="flex justify-end gap-3">
-                        {step > 1 && (
+                        {step > 1 && step < 4 && (
                             <Button
                                 type="button"
                                 variant="outline"
@@ -92,6 +150,16 @@ export function PackWizard({
                                 onClick={() => goTo((step + 1) as WizardStep)}
                             >
                                 {copy.buttons.next}
+                                <ArrowRight aria-hidden />
+                            </Button>
+                        )}
+                        {step === 3 && (
+                            <Button
+                                type="button"
+                                className={NEXT_CLASS}
+                                onClick={makePdfs}
+                            >
+                                {copy.buttons.makePdfs}
                                 <ArrowRight aria-hidden />
                             </Button>
                         )}
