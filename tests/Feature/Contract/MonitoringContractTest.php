@@ -24,7 +24,7 @@ it('forecasts today and tomorrow in the shape of forecast.json', function (): vo
 
     $response->assertOk();
     expectMatchesContract($response, 'forecast.json');
-})->skip('tok: monitoring-api');
+});
 
 /**
  * daily.json is the answer for 19.11.–5.12.: 19.11. has no series yet and 4.12. is today.
@@ -34,7 +34,7 @@ it('compares the days in the shape of daily.json', function (): void {
 
     $response->assertOk();
     expectMatchesContract($response, 'daily.json');
-})->skip('tok: monitoring-api');
+});
 
 it('previews the production csv in the shape of production-preview.json', function (): void {
     $response = $this->postJson(
@@ -44,4 +44,4 @@ it('previews the production csv in the shape of production-preview.json', functi
 
     $response->assertOk();
     expectMatchesContract($response, 'production-preview.json');
-})->skip('tok: monitoring-api');
+});
