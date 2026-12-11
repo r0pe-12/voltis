@@ -24,7 +24,7 @@ it('saves a roof from an assessment in the shape of roof.json', function (): voi
 
     $response->assertCreated();
     expectMatchesContract($response, 'roof.json');
-})->skip('tok: auth-roofs');
+});
 
 it('shows my roof with its assessment in the shape of roof.json', function (): void {
     Queue::fake();
@@ -37,7 +37,7 @@ it('shows my roof with its assessment in the shape of roof.json', function (): v
 
     $response->assertOk();
     expectMatchesContract($response, 'roof.json');
-})->skip('tok: auth-roofs');
+});
 
 it('deletes my roof with 204 and no body', function (): void {
     Queue::fake();
@@ -47,7 +47,7 @@ it('deletes my roof with 204 and no body', function (): void {
     $response = $this->actingAs($user)->deleteJson(route('api.roofs.destroy', ['roof' => $roof->id]));
 
     $response->assertNoContent();
-})->skip('tok: auth-roofs');
+});
 
 it('lists my roofs in the shape of roofs.json', function (): void {
     Queue::fake();
@@ -60,7 +60,7 @@ it('lists my roofs in the shape of roofs.json', function (): void {
 
     $response->assertOk();
     expectMatchesContract($response, 'roofs.json');
-})->skip('tok: auth-roofs');
+});
 
 it('deletes my account with 204 and no body', function (): void {
     Queue::fake();
@@ -70,4 +70,4 @@ it('deletes my account with 204 and no body', function (): void {
     $response = $this->actingAs($user)->deleteJson(route('api.account.destroy'));
 
     $response->assertNoContent();
-})->skip('tok: auth-roofs');
+});

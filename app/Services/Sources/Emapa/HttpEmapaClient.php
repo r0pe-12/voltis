@@ -5,20 +5,133 @@ namespace App\Services\Sources\Emapa;
 use App\Contracts\Data\EmapaBuilding;
 use App\Contracts\Data\EmapaParcel;
 use App\Contracts\EmapaClient;
-use App\Exceptions\NotImplemented;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
- * Placeholder of phase A; the emapa stream implements it.
+ * Asks eMapa for the building or parcel under a clicked point
+ * (GET /api/parcele/at), one request per second across all processes.
+ *
+ * Every answer that is not a 200 GeoJSON FeatureCollection (Cloudflare 403,
+ * an HTML page, a broken connection, a busy rate lock) gives null and an
+ * emapa_unavailable warning, so the click falls back to Overture. There are
+ * no retries and nothing tries to get around Cloudflare: only a fixed
+ * Chrome User-Agent is sent, as the eMapa permission allows. Answers,
+ * including empty ones, are cached for 7 days; failures never are.
  */
 class HttpEmapaClient implements EmapaClient
 {
+    public const int CACHE_TTL_DAYS = 7;
+
+    /**
+     * Taken for 1 s before every request and never released, so it expires
+     * on its own and all processes together send at most 1 request/s.
+     */
+    public const string RATE_LOCK = 'emapa:rate-limit';
+
+    public const int LOCK_WAIT_SECONDS = 5;
+
+    public const int TIMEOUT_SECONDS = 5;
+
+    public const int CONNECT_TIMEOUT_SECONDS = 3;
+
+    public const string USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+
+    private const string BUILDING_LAYER = 'objekti';
+
+    private const string PARCEL_LAYER = 'parcele';
+
+    public function __construct(private EmapaFeatureMapper $mapper) {}
+
     public function buildingAt(float $lat, float $lng): ?EmapaBuilding
     {
-        throw new NotImplemented(__METHOD__);
+        $collection = $this->fetch(self::BUILDING_LAYER, $lat, $lng);
+
+        return $collection === null ? null : $this->mapper->building($collection);
     }
 
     public function parcelAt(float $lat, float $lng): ?EmapaParcel
     {
-        throw new NotImplemented(__METHOD__);
+        $collection = $this->fetch(self::PARCEL_LAYER, $lat, $lng);
+
+        return $collection === null ? null : $this->mapper->parcel($collection);
+    }
+
+    /**
+     * The cache key of an answer: the layer and the point rounded to 6 decimals.
+     */
+    public static function cacheKey(string $layer, float $lat, float $lng): string
+    {
+        return "emapa:{$layer}:".sprintf('%.6f', $lng).':'.sprintf('%.6f', $lat);
+    }
+
+    /**
+     * @return array<string, mixed>|null the decoded FeatureCollection; null when eMapa is unavailable
+     */
+    private function fetch(string $layer, float $lat, float $lng): ?array
+    {
+        $key = self::cacheKey($layer, $lat, $lng);
+        $cached = Cache::get($key);
+
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        try {
+            Cache::lock(self::RATE_LOCK, 1)->block(self::LOCK_WAIT_SECONDS);
+        } catch (LockTimeoutException) {
+            return $this->unavailable($layer, $lat, $lng, null, 'rate_lock_timeout');
+        }
+
+        try {
+            $response = Http::withHeaders(['User-Agent' => self::USER_AGENT])
+                ->acceptJson()
+                ->timeout(self::TIMEOUT_SECONDS)
+                ->connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
+                ->get(rtrim((string) config('voltis.emapa_base_url'), '/').'/api/parcele/at', [
+                    'layer' => $layer,
+                    'lng' => sprintf('%.6f', $lng),
+                    'lat' => sprintf('%.6f', $lat),
+                ]);
+        } catch (ConnectionException) {
+            return $this->unavailable($layer, $lat, $lng, null, 'connection');
+        } catch (RequestException $e) {
+            // A 4xx/5xx whose body then failed to arrive (timeout, reset).
+            return $this->unavailable($layer, $lat, $lng, $e->response->status(), 'http_status');
+        }
+
+        if ($response->status() !== 200) {
+            return $this->unavailable($layer, $lat, $lng, $response->status(), 'http_status');
+        }
+
+        $body = $response->json();
+
+        if (! is_array($body) || ($body['type'] ?? null) !== 'FeatureCollection' || ! is_array($body['features'] ?? null)) {
+            return $this->unavailable($layer, $lat, $lng, $response->status(), 'invalid_body');
+        }
+
+        Cache::put($key, $body, now()->addDays(self::CACHE_TTL_DAYS));
+
+        return $body;
+    }
+
+    /**
+     * @param  'http_status'|'connection'|'invalid_body'|'rate_lock_timeout'  $reason
+     */
+    private function unavailable(string $layer, float $lat, float $lng, ?int $status, string $reason): null
+    {
+        Log::warning('emapa_unavailable', [
+            'layer' => $layer,
+            'lat' => $lat,
+            'lng' => $lng,
+            'status' => $status,
+            'reason' => $reason,
+        ]);
+
+        return null;
     }
 }

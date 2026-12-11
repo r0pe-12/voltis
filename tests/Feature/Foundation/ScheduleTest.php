@@ -42,6 +42,16 @@ it('queues each job for a single attempt', function (string $job): void {
     'weekly assessment refresh' => [RefreshAssessments::class],
 ]);
 
+it('gives the hourly series run a timeout below the queue retry_after', function (string $connection): void {
+    $timeout = (new FetchHourlySeries)->timeout;
+
+    expect($timeout)->toBe(420)
+        ->and(config("queue.connections.{$connection}.retry_after"))->toBe(480)->toBeGreaterThan($timeout);
+})->with([
+    'redis' => ['redis'],
+    'database' => ['database'],
+]);
+
 it('calibrates every saved roof', function (): void {
     $roofs = Roof::factory()->count(2)->create();
     $calibratedRoofIds = [];
