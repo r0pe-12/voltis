@@ -168,7 +168,7 @@ final class RoofFromAssessment
             'phases' => ['required', 'integer', Rule::in([1, 3])],
             'connection_kw' => ['required', 'numeric', 'gt:0'],
             'has_discount' => ['required', 'boolean'],
-            'building_id' => ['nullable', 'string', 'prohibits:polygon'],
+            'building_id' => ['nullable', 'string'],
             'emapa_building_id' => ['nullable', 'integer'],
             'horizon' => ['required', 'list', 'size:36'],
             'horizon.*' => ['required', 'numeric'],
@@ -252,7 +252,8 @@ final class RoofFromAssessment
 
     /**
      * The SQL of the outline geometry, its bindings and a description for the
-     * log. The drawn outline comes first, also beside an eMapa building: it is
+     * log. The drawn outline comes first, also beside an Overture or eMapa
+     * building (the map and chat send the Overture outline as the polygon): it is
      * the outline the user saw or drew.
      *
      * @param  array<string, mixed>  $inputs

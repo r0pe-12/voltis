@@ -214,6 +214,19 @@ it('keeps the drawn outline of an eMapa building', function (): void {
         ->and($roof->emapa_building_id)->toBe(173393);
 });
 
+it('keeps the drawn outline of an overture building', function (): void {
+    $user = User::factory()->create();
+    RoofsFixtures::insertBuilding('08b1e5a3d4c2ffff0200', RoofsFixtures::squareAwayFromTheRoof());
+    $assessment = RoofsFixtures::assessment(['inputs.building_id' => '08b1e5a3d4c2ffff0200']);
+
+    $response = $this->actingAs($user)->postJson('/api/roofs', ['assessment_id' => $assessment->id]);
+
+    $response->assertCreated();
+    $roof = $user->roofs()->sole();
+    expect($roof->area_m2)->toEqualWithDelta(159.93, 159.93 * 0.02)
+        ->and($roof->building_id)->toBe('08b1e5a3d4c2ffff0200');
+});
+
 it('links the eMapa building under the roof', function (): void {
     $user = User::factory()->create();
     RoofsFixtures::insertEmapaBuilding(173393, RoofsFixtures::outline());
@@ -263,7 +276,6 @@ it('refuses an assessment that cannot become a roof', function (array $changes):
         [19.2772, 42.4322], [19.2773, 42.4322], [19.2774, 42.4322], [19.2772, 42.4322],
     ]]]]],
     'numeric overture building id' => [['inputs.polygon' => null, 'inputs.building_id' => 5]],
-    'polygon beside an Overture building' => [['inputs.building_id' => '08b1e5a3d4c2ffff0200']],
     'missing connection power' => [['inputs.connection_kw' => null]],
     'two and a half phases' => [['inputs.phases' => 2]],
     'horizon with a missing value' => [fn (): array => ['horizon.combined' => [...array_slice(RoofsFixtures::terrain(), 0, 35), null]]],
