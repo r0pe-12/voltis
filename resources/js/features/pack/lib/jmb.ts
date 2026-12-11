@@ -6,7 +6,7 @@ export function isValidJmb(value: string): boolean {
         return false;
     }
 
-    const digits = [...value].map(Number);
+    const digits = value.split('').map(Number);
     const sum = WEIGHTS.reduce(
         (total, weight, index) =>
             total + weight * (digits[index] + digits[index + 6]),
