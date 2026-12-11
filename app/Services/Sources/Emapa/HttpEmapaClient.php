@@ -21,7 +21,9 @@ use Illuminate\Support\Facades\Log;
  * emapa_unavailable warning, so the click falls back to Overture. There are
  * no retries and nothing tries to get around Cloudflare: only a fixed
  * Chrome User-Agent is sent, as the eMapa permission allows. Answers,
- * including empty ones, are cached for 7 days; failures never are.
+ * including empty ones, are cached for 7 days. A refusal (403, 429) or a
+ * timeout pauses eMapa for 10 minutes, so pages do not wait on it again;
+ * other failures are never cached.
  */
 class HttpEmapaClient implements EmapaClient
 {
@@ -34,6 +36,18 @@ class HttpEmapaClient implements EmapaClient
     public const string RATE_LOCK = 'emapa:rate-limit';
 
     public const int LOCK_WAIT_SECONDS = 5;
+
+    /**
+     * Set after a refusal or a timeout; while it lives no request is sent.
+     */
+    public const string PAUSE_KEY = 'emapa:paused';
+
+    public const int PAUSE_MINUTES = 10;
+
+    /**
+     * @var list<int>
+     */
+    private const array PAUSING_STATUSES = [403, 429];
 
     public const int TIMEOUT_SECONDS = 5;
 
@@ -81,6 +95,10 @@ class HttpEmapaClient implements EmapaClient
             return $cached;
         }
 
+        if (Cache::has(self::PAUSE_KEY)) {
+            return null;
+        }
+
         try {
             Cache::lock(self::RATE_LOCK, 1)->block(self::LOCK_WAIT_SECONDS);
         } catch (LockTimeoutException) {
@@ -124,6 +142,10 @@ class HttpEmapaClient implements EmapaClient
      */
     private function unavailable(string $layer, float $lat, float $lng, ?int $status, string $reason): null
     {
+        if ($reason === 'connection' || in_array($status, self::PAUSING_STATUSES, true)) {
+            Cache::put(self::PAUSE_KEY, true, now()->addMinutes(self::PAUSE_MINUTES));
+        }
+
         Log::warning('emapa_unavailable', [
             'layer' => $layer,
             'lat' => $lat,

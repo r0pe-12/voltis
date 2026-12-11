@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\Data\EmapaParcel;
+use App\Support\Geo;
 use Carbon\CarbonImmutable;
 use Database\Factories\ParcelFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -39,5 +41,20 @@ class Parcel extends Model
         return [
             'fetched_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * Stores (or refreshes) the parcel eMapa gave.
+     */
+    public static function remember(EmapaParcel $parcel): void
+    {
+        self::query()->upsert([[
+            'id' => $parcel->id,
+            'parcel_no' => $parcel->parcelNo,
+            'cadastral_municipality' => $parcel->cadastralMunicipality,
+            'municipality' => $parcel->municipality,
+            'geom' => Geo::multi(Geo::fromGeoJson($parcel->geometry)),
+            'fetched_at' => now(),
+        ]], ['id'], ['parcel_no', 'cadastral_municipality', 'municipality', 'geom', 'fetched_at']);
     }
 }

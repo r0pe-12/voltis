@@ -111,14 +111,7 @@ class PostgisBuildingRepository implements BuildingRepository
         $parcel = $this->emapa->parcelAt($lat, $lng);
 
         if ($parcel !== null) {
-            Parcel::query()->upsert([[
-                'id' => $parcel->id,
-                'parcel_no' => $parcel->parcelNo,
-                'cadastral_municipality' => $parcel->cadastralMunicipality,
-                'municipality' => $parcel->municipality,
-                'geom' => Geo::multi(Geo::fromGeoJson($parcel->geometry)),
-                'fetched_at' => now(),
-            ]], ['id'], ['parcel_no', 'cadastral_municipality', 'municipality', 'geom', 'fetched_at']);
+            Parcel::remember($parcel);
         }
 
         return new BuildingAt(

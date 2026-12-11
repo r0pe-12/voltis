@@ -115,14 +115,34 @@ it('treats JSON that is not a FeatureCollection with features as unavailable', f
     'features not a list' => ['{"type":"FeatureCollection","features":"none"}'],
 ]);
 
-it('does not cache a failure, so the next click asks again', function (): void {
-    Http::fakeSequence('emapa.me/*')->push('', 403)->push($this->objekti, 200);
+it('does not cache a server error, so the next click asks again', function (): void {
+    Http::fakeSequence('emapa.me/*')->push('', 500)->push($this->objekti, 200);
 
     expect($this->client->buildingAt(42.43223, 19.27727))->toBeNull()
         ->and($this->client->buildingAt(42.43223, 19.27727))->toBeInstanceOf(EmapaBuilding::class);
 
     Http::assertSentCount(2);
 });
+
+it('pauses eMapa for 10 minutes after a refusal or a timeout, then asks again', function (Closure $failure): void {
+    Http::fakeSequence('emapa.me/*')->pushResponse($failure())->push($this->objekti, 200);
+
+    expect($this->client->buildingAt(42.43223, 19.27727))->toBeNull()
+        ->and($this->client->parcelAt(42.0, 19.0))->toBeNull();
+
+    Http::assertSentCount(1);
+
+    $this->travel(HttpEmapaClient::PAUSE_MINUTES)->minutes();
+    $this->travel(1)->second();
+
+    expect($this->client->buildingAt(42.43223, 19.27727))->toBeInstanceOf(EmapaBuilding::class);
+
+    Http::assertSentCount(2);
+})->with([
+    '403 Cloudflare' => [fn () => Http::response('<!DOCTYPE html><title>Just a moment...</title>', 403)],
+    '429' => [fn () => Http::response('', 429)],
+    'timeout' => [fn () => Http::failedConnection()],
+]);
 
 it('caches an answer for 7 days per point rounded to 6 decimals', function (): void {
     Http::fake(['emapa.me/*' => Http::response($this->objekti, 200, ['Content-Type' => 'application/json'])]);
