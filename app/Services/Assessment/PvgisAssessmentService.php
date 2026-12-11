@@ -16,12 +16,12 @@ use App\Contracts\ExpertSystem;
 use App\Contracts\PvgisClient;
 use App\Contracts\SavingsCalculator;
 use App\Exceptions\MissingParameter;
-use App\Exceptions\NotImplemented;
 use App\Exceptions\SourceUnavailable;
 use App\Models\Assessment;
 use App\Support\Parameters;
 use App\Support\Sourced;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
@@ -73,6 +73,11 @@ class PvgisAssessmentService implements AssessmentService
     private const string UNIT_CO2 = 'kg';
 
     private const int JSON_FLAGS = JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION;
+
+    /**
+     * A PVGIS result older than this is refreshed (SPEC §11).
+     */
+    private const int STALE_AFTER_DAYS = 30;
 
     public function __construct(
         private readonly RoofAssessor $roofs,
@@ -143,9 +148,43 @@ class PvgisAssessmentService implements AssessmentService
         return $this->store($in, $roof, $pv, $recommendation, $kwp, $kwhYear, $kwhMonth, $variants, $economics);
     }
 
+    /**
+     * Assesses again the newest assessment of every saved roof whose PVGIS
+     * result is older than 30 days (SPEC §11); the new assessment belongs
+     * to the same roof. A roof that cannot be assessed now is logged and
+     * skipped.
+     *
+     * @return int how many were refreshed
+     */
     public function refreshStale(): int
     {
-        throw new NotImplemented(__METHOD__);
+        $newestOfEachRoof = Assessment::query()
+            ->selectRaw('DISTINCT ON (roof_id) id')
+            ->whereNotNull('roof_id')
+            ->orderBy('roof_id')
+            ->orderByDesc('created_at');
+
+        $stale = Assessment::query()
+            ->whereIn('id', $newestOfEachRoof)
+            ->where('fetched_at', '<', now()->subDays(self::STALE_AFTER_DAYS))
+            ->get();
+
+        $refreshed = 0;
+
+        foreach ($stale as $old) {
+            try {
+                $fresh = $this->assess(AssessInputData::fromArray($old->inputs));
+            } catch (AssessmentUnavailable|ValidationException|ModelNotFoundException $e) {
+                Log::warning('assessment_refresh_failed', ['assessment' => $old->id, 'reason' => $e->getMessage()]);
+
+                continue;
+            }
+
+            $fresh->forceFill(['roof_id' => $old->roof_id])->save();
+            $refreshed++;
+        }
+
+        return $refreshed;
     }
 
     /**
