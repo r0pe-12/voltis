@@ -1,25 +1,18 @@
 /**
- * Builds the data of chapter 7 once (docs/design/MOTION.md §2.4): fetches the
- * 25 AWS terrarium tiles (z 9, x 281–285, y 186–190) into a fresh temporary
- * folder, stitches them into one 1280 × 1280 PNG height map (heights in
- * 4 m steps, each line with its best PNG filter) and copies the
- * OpenStreetMap border and settlements from docs/design/data/ into
- * public/landing/. The browser never calls AWS.
+ * Builds the OpenStreetMap data of chapter 7 once (docs/design/MOTION.md
+ * §2.4): copies the border and the slimmed settlements from
+ * docs/design/data/ into public/landing/data/.
  *
  *     node resources/js/features/landing/scripts/build-montenegro.ts
  *
- * One file without relative imports, run by Node 24 directly; the pure
- * functions are exported for the tests. PNG reading and writing is just
- * what the tiles need (8-bit RGB/RGBA, no interlace), on `node:zlib`.
+ * The relief and the height map come from scripts/build_montenegro_relief.py
+ * (Copernicus GLO-30 and ESA WorldCover). The terrarium PNG helpers below
+ * (`decodePng`, `stitchTiles`, …) made the earlier z 9 height map; they are
+ * kept with their tests, but `main` no longer calls them.
+ *
+ * One file without relative imports, run by Node 24 directly.
  */
-import {
-    copyFileSync,
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
@@ -367,60 +360,13 @@ export function slimSettlements(
     });
 }
 
-const TILE_URL = (x: number, y: number) =>
-    `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/9/${x}/${y}.png`;
-
-const X0 = 281;
-
-const Y0 = 186;
-
-const TILES = 5;
-
-/** The height map may take at most this much (plan, Task 11 Step 4). */
-const MAX_PNG_BYTES = 1.2 * 1024 * 1024;
-
-/** Heights are kept to this many metres (see `quantizeHeights`). */
-const HEIGHT_STEP_M = 4;
-
 async function main() {
     const root = resolve(
         dirname(fileURLToPath(import.meta.url)),
         '../../../../..',
     );
-    const downloads = mkdtempSync(join(tmpdir(), 'voltis-terrain-'));
-    const tiles: { x: number; y: number; img: PngImage }[] = [];
-
-    for (let x = 0; x < TILES; x++) {
-        for (let y = 0; y < TILES; y++) {
-            const response = await fetch(TILE_URL(X0 + x, Y0 + y));
-
-            if (!response.ok) {
-                throw new Error(`Tile ${X0 + x}/${Y0 + y}: ${response.status}`);
-            }
-
-            const bytes = new Uint8Array(await response.arrayBuffer());
-            writeFileSync(join(downloads, `${X0 + x}-${Y0 + y}.png`), bytes);
-            tiles.push({ x, y, img: decodePng(bytes) });
-        }
-    }
-
-    const terrain = join(root, 'public/landing/terrain');
     const data = join(root, 'public/landing/data');
-    mkdirSync(terrain, { recursive: true });
     mkdirSync(data, { recursive: true });
-
-    const stitched = quantizeHeights(
-        stitchTiles(tiles, TILES, TILES),
-        HEIGHT_STEP_M,
-    );
-    let png = encodePng(stitched);
-
-    if (png.length > MAX_PNG_BYTES) {
-        // Too large for the 3D budget: 640 × 640, each pixel a 2 × 2 mean.
-        png = encodePng(halveHeights(stitched));
-    }
-
-    writeFileSync(join(terrain, 'montenegro-z9.png'), png);
     copyFileSync(
         join(root, 'docs/design/data/montenegro-border.geojson'),
         join(data, 'montenegro-border.geojson'),
@@ -436,9 +382,7 @@ async function main() {
         JSON.stringify(slimSettlements(settlements)),
     );
 
-    console.log(
-        `Tiles in ${downloads}; montenegro-z9.png ${decodePng(png).width} px, ${png.length} bytes, ${settlements.features.length} settlements.`,
-    );
+    console.log(`${settlements.features.length} settlements.`);
 }
 
 if (

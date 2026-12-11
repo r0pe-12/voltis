@@ -1,8 +1,15 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import type { RefObject } from 'react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import type { PerspectiveCamera } from 'three';
-import { ACESFilmicToneMapping, Vector2 } from 'three';
+import { NoToneMapping, Vector2 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -32,13 +39,13 @@ import { groundPoint, loadTerrain, TerrainMesh } from './terrain-mesh';
 const BACKGROUND = '#060B15';
 
 /**
- * The grid: 640 × 640 on a desktop and in the stills, as in the prototype
- * the kadar comes from (one vertex every second pixel of the 1,280 px
- * map); a phone shows the country smaller and takes 448 (MOTION §2.4).
+ * The grid: 1,024 × 1,024 on a desktop and in the stills (a vertex every
+ * second pixel of the 2,048 px height map, about 280 m), 512 on a phone
+ * (MOTION §2.4). The detail between the vertices is in the baked relief.
  */
-const SEGMENTS = 640;
+const SEGMENTS = 1024;
 
-const PHONE_SEGMENTS = 448;
+const PHONE_SEGMENTS = 512;
 
 const isPhone = (width: number, height: number): boolean => width < height;
 
@@ -174,8 +181,9 @@ function Country({
     labels: RefObject<(HTMLSpanElement | null)[]>;
 }) {
     const { progress } = useStory();
-    const gl = useThree((state) => state.gl);
     const invalidate = useThree((state) => state.invalidate);
+    const [reliefReady, setReliefReady] = useState(false);
+    const onReliefReady = useCallback(() => setReliefReady(true), []);
     const podgorica = useMemo(
         () => groundPoint(data, ...PODGORICA_LNG_LAT).position,
         [data],
@@ -184,12 +192,6 @@ function Country({
         () => () => montenegroFlight(progress.get()),
         [progress],
     );
-
-    // The sun and the relief stand still: the shadow map is drawn once.
-    useLayoutEffect(() => {
-        gl.shadowMap.needsUpdate = true;
-        invalidate();
-    }, [gl, data, invalidate]);
 
     useEffect(() => {
         let last = flight();
@@ -204,33 +206,12 @@ function Country({
         });
     }, [progress, flight, invalidate]);
 
-    const shadowSize = phone ? 2048 : 4096;
-
     return (
         <>
             <color attach="background" args={[BACKGROUND]} />
             <fog attach="fog" args={[BACKGROUND, 118, 215]} />
-            <hemisphereLight args={['#6C8FD6', '#0A1220', 0.85]} />
-            <directionalLight
-                position={[-84, 30, 44]}
-                color="#FFB868"
-                intensity={4.6}
-                castShadow
-                shadow-mapSize={[shadowSize, shadowSize]}
-                shadow-bias={-0.0004}
-                shadow-normalBias={0.25}
-                shadow-radius={3}
-                shadow-camera-left={-70}
-                shadow-camera-right={70}
-                shadow-camera-top={70}
-                shadow-camera-bottom={-70}
-                shadow-camera-near={1}
-                shadow-camera-far={260}
-            />
-            <TerrainMesh
-                data={data}
-                segments={phone && !still ? PHONE_SEGMENTS : SEGMENTS}
-            />
+            {/* The sun, the sky and the shadows are in the baked relief. */}
+            <TerrainMesh data={data} onReady={onReliefReady} />
             <BorderLine data={data} />
             <SettlementLights
                 data={data}
@@ -240,7 +221,7 @@ function Country({
             />
             <FlightCamera podgorica={podgorica} flight={flight} />
             {!phone && <Bloom />}
-            {still && <StillReady />}
+            {still && reliefReady && <StillReady />}
         </>
     );
 }
@@ -269,14 +250,18 @@ export default function MontenegroCanvas({
 
     useEffect(() => {
         const abort = new AbortController();
-        loadTerrain(abort.signal).then(setData, (error: unknown) => {
+        loadTerrain(
+            abort.signal,
+            phone,
+            phone && !still ? PHONE_SEGMENTS : SEGMENTS,
+        ).then(setData, (error: unknown) => {
             if (!abort.signal.aborted) {
                 console.error('Montenegro terrain did not load.', error);
             }
         });
 
         return () => abort.abort();
-    }, []);
+    }, [phone, still]);
 
     return (
         <div className="absolute inset-0" style={{ background: BACKGROUND }}>
@@ -284,15 +269,11 @@ export default function MontenegroCanvas({
                 aria-hidden="true"
                 frameloop="demand"
                 dpr={phone ? [1, 1.5] : [1, 2]}
-                shadows="percentage"
                 gl={{ antialias: true, preserveDrawingBuffer: still }}
                 camera={{ fov: phone ? 44 : 30, near: 0.5, far: 600 }}
                 onCreated={({ gl }) => {
-                    gl.toneMapping = ACESFilmicToneMapping;
-                    // A phone has no glow pass (MOTION §7): a little more
-                    // exposure keeps the relief as bright as in kadar-7-390.
-                    gl.toneMappingExposure = phone ? 1.32 : 1.2;
-                    gl.shadowMap.autoUpdate = false;
+                    // The relief is baked in its final colours.
+                    gl.toneMapping = NoToneMapping;
                 }}
                 style={{ position: 'absolute', inset: 0 }}
             >

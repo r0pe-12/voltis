@@ -3,12 +3,16 @@ import { chapterProgress } from './chapters';
 import { easeInOut } from './easing';
 
 /**
- * Montenegro from the air (chapter 7, docs/design/MOTION.md §2.4 and
- * prototypes/montenegro.html?look=film): the maths of the terrain, the
- * colours, the lights of the settlements and the camera. No `three` here.
+ * Montenegro from the air (chapter 7, docs/design/MOTION.md §2.4): the
+ * maths of the terrain, the lights of the settlements and the camera. No `three` here.
  */
 
-/** The height map: terrarium tiles z 9, x 281–285, y 186–190, 1280 px. */
+/**
+ * The frame of the relief: the square of the terrarium tiles z 9,
+ * x 281–285, y 186–190 (Web Mercator), measured in pixels of that zoom
+ * (1,280). The height map and the baked relief cover exactly this square at
+ * a finer grid (scripts/build_montenegro_relief.py).
+ */
 export const TERRAIN = {
     zoom: 9,
     x0: 281,
@@ -60,16 +64,6 @@ export function terrainWorld(px: number, py: number): [number, number] {
 
 /** Where the camera starts: low over Podgorica (MOTION §2.4). */
 export const PODGORICA_LNG_LAT: readonly [number, number] = [19.2636, 42.4411];
-
-/**
- * Lake Skadar: the flat part of the height data under 9 m inside this box
- * of longitude and latitude (west, north, east, south).
- */
-export const LAKE_BOX: readonly [number, number, number, number] = [
-    19.03, 42.37, 19.62, 42.0,
-];
-
-export const LAKE_BELOW_M = 9;
 
 type Place = 'city' | 'town' | 'village';
 
@@ -185,74 +179,5 @@ const START_HEIGHT = 18;
 
 const START_BACK = 26;
 
-/** Colours of `look=film` (MOTION §2.4). */
-const FILM = {
-    sea: '#0C2150',
-    lake: '#0A1B3D',
-    insideLow: '#4A5A85',
-    insideHigh: '#F3EEE6',
-    outsideLow: '#081228',
-    outsideHigh: '#132346',
-};
-
-/** The colour ramps go from sea level to this height. */
-const RAMP_TOP_M = 2300;
-
 /** Ground at or under this height is sea. */
 export const SEA_LEVEL_M = 0.5;
-
-const toLinear = (c: number): number =>
-    c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-
-const toSrgb = (c: number): number =>
-    c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
-
-/**
- * Two colours mixed in linear light, as `THREE.Color.lerp` mixes them in
- * the prototype; `#RRGGBB`, upper case.
- */
-function mixLinear(from: string, to: string, e: number): string {
-    const channels = (hex: string) => {
-        const value = Number.parseInt(hex.slice(1), 16);
-
-        return [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((v) =>
-            toLinear(v / 255),
-        );
-    };
-    const a = channels(from);
-    const b = channels(to);
-
-    return (
-        '#' +
-        a
-            .map((v, i) =>
-                Math.round(toSrgb(lerp(v, b[i], e)) * 255)
-                    .toString(16)
-                    .padStart(2, '0'),
-            )
-            .join('')
-            .toUpperCase()
-    );
-}
-
-/**
- * Colour of the terrain at a height: the sea, Lake Skadar, the land of
- * Montenegro from blue-grey to warm white, and the land around it dark.
- */
-export function filmColor(
-    heightM: number,
-    insideBorder: boolean,
-    isLake: boolean,
-): string {
-    if (heightM <= SEA_LEVEL_M) {
-        return FILM.sea;
-    }
-
-    const e = Math.min(1, heightM / RAMP_TOP_M);
-
-    if (!insideBorder) {
-        return mixLinear(FILM.outsideLow, FILM.outsideHigh, e);
-    }
-
-    return isLake ? FILM.lake : mixLinear(FILM.insideLow, FILM.insideHigh, e);
-}

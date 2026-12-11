@@ -64,6 +64,18 @@ const ATTRIBUTIONS: { key: string; lang?: 'en'; content: ReactNode }[] = [
             'Terrain: Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; Mapzen / AWS Terrain Tiles',
     },
     {
+        key: 'copernicus-dem',
+        lang: 'en',
+        content:
+            'Relief: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.',
+    },
+    {
+        key: 'esa-worldcover',
+        lang: 'en',
+        content:
+            '© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0)',
+    },
+    {
         key: 'open-meteo',
         lang: 'en',
         content: (

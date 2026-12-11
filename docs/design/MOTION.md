@@ -121,27 +121,19 @@ Prelaz teksta između poglavlja: izlazni blok `opacity 1 → 0`, `y 0 → −12`
 
 ### 2.4 Crna Gora (poglavlje 7)
 
-Prototip: `prototypes/montenegro.html?progress=0…1&look=film` (bez `look=film` je raniji, ravni izgled). Ciljni izgled: `kadrovi/kadar-7-crna-gora-1440.jpg` i `-390.jpg`. Sve su stvarni podaci:
+Prototip: `prototypes/montenegro.html?progress=0…1&look=film` (bez `look=film` je raniji, ravni izgled). Ciljni izgled: `kadrovi/kadar-7-crna-gora-1440.jpg` i `-390.jpg`. Na sajtu (11.12.2026) teren prototipa (pločice z 9, ~225 m) zamijenjen je pravim reljefom od 30 m sa bojom tla iz podataka; raspored, kamera, granica i naselja ostaju kao u prototipu. Sve su stvarni podaci:
 
 | Sloj | Izvor | Kako |
 |---|---|---|
-| Teren | AWS Terrain Tiles (terrarium, z = 9, pločice x 281–285, y 186–190; za Evropu EU-DEM) | `PlaneGeometry` 300 × 300 segmenata, širina 100 jedinica; visina = metri / 2.870 × 3 (trostruko naglašeno); ravno sjenčenje |
-| Boja | po visini | u Crnoj Gori `#3A4A6B → #C5CFDD` (0–2.300 m); van granice `#141E33 → #26334D`; more (≤ 0 m) `#0E1A30` |
+| Teren | Copernicus DEM GLO-30 (30 m) i njegova maska vode, ESA WorldCover 2021 (10 m) → `scripts/build_montenegro_relief.py` | mreža 1.024 × 1.024 (telefon 512) iz visinske slike 2.048 px (telefon 1.024), širina 100 jedinica, okvir pločica z 9 x 281–285, y 186–190; visina = metri / 2.870 × 3 (trostruko naglašeno); bilinearno između piksela |
+| Boja i svjetlo | ispečeni reljef 8.192 px (~35 m/px; telefon 4.096) | boja tla po klasi WorldCovera (šuma, kamen, polja, naselja, snijeg); sunce `#FFC27A` iz smjera (−84, ·, 44), visina 21°, Lambert + bačene sjenke iz punog 30 m modela (2,2× naglašeno); nebo `#6C8FD6` sa zaklonom dolina; more, jezera i rijeke iz maske vode GLO-30; van granice tamno plavo; materijal bez svjetla (`MeshBasicMaterial`), bez tonskog mapiranja |
 | Granica | `data/montenegro-border.geojson` (OSM, 355 tačaka) | cijev r = 0,1 u boji `sun-400`, 0,22 iznad terena; crta se samo kopneni dio (obalu daje teren) |
 | Naselja | `data/settlements.geojson` (OSM `place = city, town, village`; 1.013 tačaka) | `Points` sa aditivnim sjajem; veličina `min(9, 0,9 + √stanovnika / 48)`, bez podatka 0,7 (selo) ili 1,2 |
 | Nazivi | 7 gradova (`place = city`) | DOM etikete, `opacity = (e − 0,6) / 0,4` |
 
-Filmski izgled (`look=film`) mijenja samo svjetlo, boje i obradu slike, ne geometriju:
+Obrada slike: sjaj `UnrealBloomPass(0,5, 0,7, 0,9)` na desktopu; vinjeta i zrno su DOM sloj preko platna. Svjetlo, sjenke i boja su u ispečenom reljefu, pa scena nema svjetala ni mape sjenki; ivice van granice gube visinu od 34 do 49 jedinica od središta (reljef se tu pretapa u noć `#060B15`), magla `Fog(#060B15, 118, 215)`.
 
-| Stavka | Vrijednost |
-|---|---|
-| Sunce | usmjereno, `#FFB868`, jačina 4,6, položaj (−84, 30, 44): nisko, sa strane mora; baca sjenke reljefa (mapa 4096, telefon 2048; `bias −0,0004`, `normalBias 0,25`, meke sjenke) |
-| Nebo | hemisferno `#6C8FD6` / `#0A1220`, jačina 0,85 |
-| Boje | Crna Gora `#4A5A85 → #F3EEE6` (0–2.300 m); van granice `#081228 → #132346`; more `#0C2150`; Skadarsko jezero `#0A1B3D` (ravna površina DEM-a ispod 9 m u okviru jezera) |
-| Ivice | teren van granice gubi providnost i visinu od 34 do 49 jedinica od središta; ispod je ravan u boji `#060B15`; magla `Fog(#060B15, 118, 215)` |
-| Granica | cijev u boji `#FFAE1F`, bez tonskog mapiranja, pa je hvata sjaj |
-| Obrada | `ACESFilmicToneMapping`, ekspozicija 1,2; `UnrealBloomPass(0,5, 0,7, 0,9)` (u R3F: `Bloom` iz `@react-three/postprocessing`); vinjeta i zrno su DOM sloj preko platna (`#film` u prototipu) |
-| Mreža | 640 × 640 segmenata (desktop i snimci, tjeme na svaki drugi piksel visinske slike od 1.280 px), telefon 448 × 448; ravno sjenčenje kao u prototipu, bez normal mape — svaka ploha hvata nisko sunce ili pada u sjenku kao u kadru |
+Učitavanje (bez trzanja pri prelazu 6 → 7): radnik (`montenegro/terrain-worker.ts`) dekodira visine i reljef, puni masku granice i pravi mrežu; reljef ide na GPU u trakama od 256 redova, jedna traka po sličici (`texSubImage2D` u unaprijed zauzet `texStorage2D`), mipmape na kraju; mreža se crta tek kad je reljef cijeli gore.
 
 - Raspored (desktop): zemlja je u desnom dijelu kadra — `camera.setViewOffset(w, h, −0,17 w, −0,02 h, w, h)` — a naslov, opis i dugmad su lijevo, kao u poglavljima 1–6. Na telefonu nema pomjeraja: naslov gore, zemlja u sredini, dugmad ispod.
 - **Tačnost geografije:** kadar se poredi sa maskom kopna unutar OSM granice (`montenegro.html?mask=1`, ista kamera) alatom `scripts/provjera-konture.html`. Stanje 4.12.2026: desktop 100,0 % piksela linije granice leži na ivici maske (do 10 px na širini 2.880), telefon 97,5 % (do 4 px na širini 1.170); svijetlog kopna van maske nema (0,00 % i 0,13 %). Svaka nova verzija kadra (i eventualna obrada kroz `Generate`) mora proći istu provjeru prije upotrebe.
@@ -149,9 +141,9 @@ Filmski izgled (`look=film`) mijenja samo svjetlo, boje i obradu slike, ne geome
 - Kamera (`fov 30`, telefon 44): od pogleda nad Podgoricom `(x_P, 18, z_P + 26)` (dovoljno visoko da se reljef čita) do `(4, 82, 74)` (telefon `(−3,7, 118, 84)`, cilj `(−5,7, 0, 2)`: gradovi stoje gdje i u `kadar-7-…-390` / `landing-7-crna-gora-390`, do ±4 px), cilj od Podgorice ka `(2, 0, 6)`; `e = easeInOut(t)`; let traje `t` 0,2–1. Telefon nema sjaj (§7), pa mu je ekspozicija 1,32 umjesto 1,2.
 - Prelaz iz scene kuće (vezan za skrol, bez reza): u `t` 0–0,3 poglavlja 7 kamera kuće se diže unazad i naviše (do `(30, 32, 38)`, cilj `(0, 0, 0)` na `t = 0,3`), magla se zatvara, a nebo, magla i platno kuće se pretapaju u noć `#060B15` (pozadina Crne Gore). Platno Crne Gore ulazi preko toga `opacity` 0 → 1 za `t` 0,2–0,38 (`--ease-in-out`); od `t = 0,38` scena kuće se ne crta.
 - Zastor iza teksta (desktop) je jači nego u poglavljima 1–6 na lijevoj ivici (`ink-950` 90 % → 60 % na 27 % → 0 na 44 %), jer naslov ulazi dok je reljef još pod njim.
-- Na sajtu se visinska mapa pravi u build-u (`scripts/build-montenegro.ts`): puna 1.280 × 1.280 px, visine u koracima od 4 m (0,004 jedinice, ispod onoga što reljef pokazuje), svaki red PNG-a sa najboljim filterom → 1,19 MB (granica 1,2 MB; tekstura je van JS budžeta lijenog 3D-a). Pregledač ne povlači 25 pločica.
+- Na sajtu se reljef i visinska mapa prave jednom skriptom `scripts/build_montenegro_relief.py` (ASSETS §3); pregledač ne zove AWS.
 - Nazivi gradova: IBM Plex Sans 600, 12 px, bijeli sa tamnim oreolom; na telefonu se naziv gasi u pojasu 66–69 % visine ekrana, da se ne vidi kroz tekst i dugmad ispod zemlje (kao u `landing-7-crna-gora-390`).
-- Atribucija je DOM tekst u donjem lijevom uglu scene (sloj `Atribucija scene`), ne dio slike: „© OpenStreetMap contributors · Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus)".
+- Atribucija je DOM tekst u donjem lijevom uglu scene (sloj `Atribucija scene`), ne dio slike: „© OpenStreetMap contributors · Reljef: Copernicus WorldDEM-30 © DLR e.V. 2010–2014, © Airbus Defence and Space GmbH 2014–2018, COPERNICUS (EU, ESA) · Tlo: © ESA WorldCover 2021, Copernicus Sentinel (CC BY 4.0)"; pune obavezne rečenice obje licence su u podnožju i na `/izvori`.
 - Dugme „Otvori mapu" vodi na `/mapa`; prelaz stranice je običan.
 
 ### 2.5 Poglavlje 3 — „Na koju stranu gleda tvoj krov?"
@@ -322,9 +314,9 @@ Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna s
 | 3D dio (`three`, R3F, korišćeni dio drei) | lijeno, ≤ 250 KB gzip, poslije prvog prikaza (`requestIdleCallback` ili prvi skrol) |
 | Sličice u sekundi | 60 na desktopu, najmanje 30 na telefonu srednje klase |
 | Pozivi crtanja | ≤ 60 |
-| Trouglovi | ≤ 80.000 u sceni kuće; reljef Crne Gore 640 × 640 (≈ 819.000; telefon 448 × 448 ≈ 401.000) je posebno platno, crta se samo na promjenu skrola i učitava se tek pred poglavlje 7 |
+| Trouglovi | ≤ 80.000 u sceni kuće; reljef Crne Gore 1.024 × 1.024 (≈ 2,1 mil.; telefon 512 × 512 ≈ 524.000) je posebno platno bez svjetala, crta se samo na promjenu skrola i učitava se tek pred poglavlje 7 (radnik + reljef u trakama, §2.4) |
 | Svjetla | 1 usmjereno sa sjenkom + 1 hemisferno + mapa okruženja (HDRI 1k, samo za osvjetljenje, ne kao pozadina) |
-| Teksture | do 1024 × 1024, KTX2 (Basis); telefon 512 × 512; ukupno 3D resursa (modeli, teksture, HDRI) ≤ 1,5 MB, lijeno |
+| Teksture | do 1024 × 1024, KTX2 (Basis); telefon 512 × 512; ukupno 3D resursa (modeli, teksture, HDRI) ≤ 1,5 MB, lijeno. Izuzetak (11.12.2026, budžet privremeno ukinut za pogl. 7): reljef 8.192 px WebP 5,0 MB + visine 3,6 MB (telefon 1,6 + 1,0 MB); optimizacija kasnije |
 | Obrada slike | sjaj i vinjeta na desktopu; na telefonu samo vinjeta (DOM); bez dubinske oštrine na telefonu |
 | CLS | 0 (platno ima fiksnu veličinu, fontovi sa `font-display: swap` i rezervnim metrikama) |
 | Renderovanje | `frameloop="demand"`; pauza kad je kartica skrivena ili platno van ekrana |

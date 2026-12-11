@@ -98,8 +98,10 @@ export function Montenegro({ id }: { id: ChapterId }) {
             </div>
 
             <p className="absolute bottom-[18px] left-5 max-w-[290px] text-[10px] leading-[14px] text-ink-400 sm:left-8 lg:bottom-5 lg:left-24 lg:max-w-none lg:text-[11px]">
-                © OpenStreetMap contributors · Teren: Mapzen / AWS Terrain
-                Tiles, EU-DEM (Copernicus)
+                © OpenStreetMap contributors · Reljef: Copernicus WorldDEM-30 ©
+                DLR e.V. 2010–2014, © Airbus Defence and Space GmbH 2014–2018,
+                COPERNICUS (EU, ESA) · Tlo: © ESA WorldCover 2021, Copernicus
+                Sentinel (CC BY 4.0)
             </p>
         </>
     );
