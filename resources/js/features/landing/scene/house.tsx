@@ -1,6 +1,4 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import type { MotionValue } from 'motion/react';
-import { motionValue } from 'motion/react';
 import { useEffect, useMemo, useRef } from 'react';
 import type {
     BufferGeometry,
@@ -10,19 +8,22 @@ import type {
 } from 'three';
 import {
     BoxGeometry,
+    Color,
     CylinderGeometry,
     ExtrudeGeometry,
     Object3D,
     Shape,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { create } from 'zustand';
 import type { Vec3 } from '../lib/camera';
 import { activeChapter } from '../lib/chapters';
+import { isHorizontalDrag, useRoofSide } from '../lib/roof-side';
 import { useStory } from '../story/story-context';
 import { Halo } from './halo';
 import { sceneMaterials, WINDOW_LIGHT, windowGlowAt } from './materials';
+import { pedestalOpacityAt } from './pedestal';
 import { seeded } from './random';
+import { SideArrow } from './side-arrow';
 
 /**
  * The house (MOTION §2.1): a box 8 × 3 × 6 at the origin, a gable roof at 30°
@@ -46,18 +47,82 @@ const SLOPE = HALF_SPAN / Math.cos(TILT);
 /** Top of the walls. */
 const EAVES = 3;
 
+/** The tracked roof plane outside chapter 3, and its colour there. */
+const TRACKED_ROOF = new Color('#33415F');
+
+const TRACKED_ROOF_SIDE = new Color('#F5A300');
+
 /**
- * Rotation of the house about Y, in degrees. Chapter 3 (roof side) hands its
- * own spring-driven MotionValue over with `setRotation`; the house follows
- * it while chapter 3 is on screen and faces south everywhere else.
+ * Turning the house by dragging over the canvas (MOTION §2.5, §5): only in
+ * chapter 3 and only once the drag is mostly across (`isHorizontalDrag`).
+ * The canvas has `touch-action: pan-y`, so a vertical swipe on a phone
+ * still scrolls the page; scrolling never turns the house.
  */
-export const useHouseRotation = create<{
-    rotation: MotionValue<number>;
-    setRotation: (rotation: MotionValue<number>) => void;
-}>()((set) => ({
-    rotation: motionValue(0),
-    setRotation: (rotation) => set({ rotation }),
-}));
+function useHouseDrag() {
+    const { progress } = useStory();
+    const canvas = useThree((state) => state.gl.domElement);
+
+    useEffect(() => {
+        let start: { id: number; x: number; y: number } | null = null;
+        let dragging = false;
+
+        const down = (event: PointerEvent) => {
+            if (!event.isPrimary || activeChapter(progress.get()) !== 3) {
+                return;
+            }
+
+            start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            dragging = false;
+        };
+
+        const move = (event: PointerEvent) => {
+            if (start === null || event.pointerId !== start.id) {
+                return;
+            }
+
+            const dx = event.clientX - start.x;
+
+            if (!dragging) {
+                if (!isHorizontalDrag(dx, event.clientY - start.y)) {
+                    return;
+                }
+
+                dragging = true;
+                canvas.setPointerCapture(event.pointerId);
+                useRoofSide.getState().beginDrag();
+            }
+
+            // Dragging right carries the near side of the house to the
+            // right: a counter-clockwise turn, a lower compass turn.
+            useRoofSide.getState().drag(-dx);
+        };
+
+        const end = (event: PointerEvent) => {
+            if (start === null || event.pointerId !== start.id) {
+                return;
+            }
+
+            start = null;
+
+            if (dragging) {
+                dragging = false;
+                useRoofSide.getState().endDrag();
+            }
+        };
+
+        canvas.addEventListener('pointerdown', down);
+        canvas.addEventListener('pointermove', move);
+        canvas.addEventListener('pointerup', end);
+        canvas.addEventListener('pointercancel', end);
+
+        return () => {
+            canvas.removeEventListener('pointerdown', down);
+            canvas.removeEventListener('pointermove', move);
+            canvas.removeEventListener('pointerup', end);
+            canvas.removeEventListener('pointercancel', end);
+        };
+    }, [canvas, progress]);
+}
 
 function box(w: number, h: number, d: number, at: Vec3): BufferGeometry {
     return new BoxGeometry(w, h, d).translate(...at);
@@ -189,7 +254,7 @@ const PATH_STONES = 66;
 
 export function House() {
     const { progress } = useStory();
-    const rotation = useHouseRotation((state) => state.rotation);
+    const rotation = useRoofSide((state) => state.rotation);
     const invalidate = useThree((state) => state.invalidate);
     const group = useRef<Group>(null);
     const stones = useRef<InstancedMesh>(null);
@@ -198,6 +263,7 @@ export function House() {
     const m = sceneMaterials;
 
     usePathStones(stones, PATH_STONES);
+    useHouseDrag();
 
     useEffect(
         () => rotation.on('change', () => invalidate()),
@@ -216,9 +282,19 @@ export function House() {
         });
 
         if (group.current !== null) {
+            // `rotation` turns the roof on the compass (its bearing is
+            // 180° + rotation: east −90°, MOTION §2.5); three.js turns
+            // counter-clockwise seen from above, so the group takes the
+            // negative and the east stays at +X (MOTION §2.1).
             group.current.rotation.y =
-                activeChapter(p) === 3 ? rotation.get() * DEG : 0;
+                activeChapter(p) === 3 ? -rotation.get() * DEG : 0;
         }
+
+        m.trackedRoof.color.lerpColors(
+            TRACKED_ROOF,
+            TRACKED_ROOF_SIDE,
+            pedestalOpacityAt(p),
+        );
     });
 
     return (
@@ -265,6 +341,7 @@ export function House() {
                 args={[g.stone, m.stone, PATH_STONES]}
                 receiveShadow
             />
+            <SideArrow />
             {[...WINDOWS.map((w) => w.halo), CHIMNEY_TOP].map((at, i) => (
                 <Halo
                     key={i}

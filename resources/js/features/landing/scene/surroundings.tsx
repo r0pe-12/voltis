@@ -25,13 +25,14 @@ import { houseChapterAt, skyAt } from '../lib/sky';
 import { useStory } from '../story/story-context';
 import { HOUSE } from './house';
 import { sceneMaterials } from './materials';
+import { Pedestal } from './pedestal';
 import { seeded } from './random';
 
 /**
  * Everything around the house (MOTION §2.1): the round plot (r 22), the land
  * beyond it, three smaller neighbours, eight low-poly trees, rocks, the
- * mountains in the fog and faint stars. Repeated shapes are instanced to
- * keep the draw calls low (MOTION §7).
+ * mountains in the fog, faint stars and the turntable of chapter 3.
+ * Repeated shapes are instanced to keep the draw calls low (MOTION §7).
  */
 
 type Placement = {
@@ -315,6 +316,7 @@ export function Surroundings() {
 
     return (
         <group name="surroundings">
+            <Pedestal />
             <mesh
                 geometry={g.ground}
                 material={m.ground}
