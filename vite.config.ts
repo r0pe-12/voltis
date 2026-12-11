@@ -4,7 +4,49 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { fontsource } from 'laravel-vite-plugin/fonts';
+import type { Plugin } from 'vite';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+
+const WOFF_FACE = /@font-face \{[^}]*format\("woff"\)[^}]*\}\s*/g;
+
+/**
+ * The fonts plugin writes each unicode range twice, a woff2 face and then a
+ * woff face. With two faces of the same range the browser takes the last
+ * one, so every visitor downloaded the larger woff. Every supported browser
+ * reads woff2: drop the woff faces and their files from the build (the
+ * fonts CSS is inlined into the page from the manifest).
+ */
+function woff2Only(): Plugin {
+    return {
+        name: 'voltis:woff2-only',
+        apply: 'build',
+        enforce: 'post',
+        generateBundle(_, bundle) {
+            for (const [name, chunk] of Object.entries(bundle)) {
+                if (chunk.type !== 'asset') {
+                    continue;
+                }
+
+                if (name.endsWith('.woff')) {
+                    delete bundle[name];
+                } else if (/fonts-[^/]*\.css$/.test(name)) {
+                    chunk.source = String(chunk.source).replace(WOFF_FACE, '');
+                } else if (name === 'fonts-manifest.json') {
+                    const manifest = JSON.parse(String(chunk.source)) as {
+                        style: { familyStyles: Record<string, string> };
+                    };
+                    const styles = manifest.style.familyStyles;
+
+                    for (const alias of Object.keys(styles)) {
+                        styles[alias] = styles[alias].replace(WOFF_FACE, '');
+                    }
+
+                    chunk.source = JSON.stringify(manifest, null, 2);
+                }
+            }
+        },
+    };
+}
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
@@ -35,6 +77,7 @@ export default defineConfig({
                 }),
             ],
         }),
+        woff2Only(),
         inertia(),
         react({ compiler: true }),
         tailwindcss(),
