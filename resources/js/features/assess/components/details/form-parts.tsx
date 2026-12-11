@@ -270,7 +270,7 @@ export function ChoiceCard({
         <label
             htmlFor={id}
             className={cn(
-                'relative flex h-31 cursor-pointer flex-col justify-between rounded-lg border p-3 transition-colors duration-(--duration-fast) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring motion-reduce:transition-none sm:h-34',
+                'relative flex h-31 cursor-pointer flex-col justify-between rounded-lg border px-2 py-3 transition-colors duration-(--duration-fast) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring motion-reduce:transition-none sm:h-34 sm:px-3',
                 checked
                     ? 'border-ink-950 bg-sun-100 ring-1 ring-ink-950 ring-inset'
                     : 'border-border bg-card hover:border-ink-300',
@@ -290,44 +290,46 @@ export function ChoiceCard({
             <span aria-hidden className="flex h-12 items-center pt-2">
                 {picture}
             </span>
-            <span className="flex min-w-0 flex-col gap-0.5 pr-6">
-                {short === undefined ? (
-                    <span className="truncate text-base font-semibold text-ink-950">
-                        {label}
-                    </span>
-                ) : (
-                    <>
-                        <span className="truncate text-sm font-semibold text-ink-950 max-sm:sr-only sm:text-base">
+            <span className="flex items-end justify-between gap-1">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                    {short === undefined ? (
+                        <span className="truncate text-sm font-semibold text-ink-950 sm:text-base">
                             {label}
                         </span>
-                        <span
-                            aria-hidden
-                            className="truncate text-sm font-semibold text-ink-950 sm:hidden"
-                        >
-                            {short}
-                        </span>
-                    </>
-                )}
-                <span
-                    className={cn(
-                        'truncate text-xs max-sm:hidden',
-                        checked ? 'text-sun-700' : 'text-ink-500',
+                    ) : (
+                        <>
+                            <span className="truncate text-sm font-semibold text-ink-950 max-sm:sr-only sm:text-base">
+                                {label}
+                            </span>
+                            <span
+                                aria-hidden
+                                className="truncate text-sm font-semibold text-ink-950 sm:hidden"
+                            >
+                                {short}
+                            </span>
+                        </>
                     )}
-                >
-                    {hint}
+                    <span
+                        className={cn(
+                            'truncate text-xs max-sm:hidden',
+                            checked ? 'text-sun-700' : 'text-ink-500',
+                        )}
+                    >
+                        {hint}
+                    </span>
                 </span>
+                {checked && (
+                    <motion.span
+                        aria-hidden
+                        initial={reduceMotion ? false : { scale: 0.6 }}
+                        animate={{ scale: 1 }}
+                        transition={{ duration: FAST_SECONDS, ease: EASE_OUT }}
+                        className="mb-px flex size-5 shrink-0 items-center justify-center rounded-full bg-ink-950 text-white"
+                    >
+                        <Check className="size-3" strokeWidth={3} />
+                    </motion.span>
+                )}
             </span>
-            {checked && (
-                <motion.span
-                    aria-hidden
-                    initial={reduceMotion ? false : { scale: 0.6 }}
-                    animate={{ scale: 1 }}
-                    transition={{ duration: FAST_SECONDS, ease: EASE_OUT }}
-                    className="absolute right-3 bottom-3 flex size-5 items-center justify-center rounded-full bg-ink-950 text-white"
-                >
-                    <Check className="size-3" strokeWidth={3} />
-                </motion.span>
-            )}
         </label>
     );
 }

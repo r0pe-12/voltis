@@ -222,6 +222,9 @@ export const copy = {
             'Pravila i isplativost',
         ],
         note: 'Obično traje manje od 5 s.',
+        /** The subtitle of a roof on a parcel while it is calculated. */
+        parcel: (parcelNo: string, municipality: string): string =>
+            `Parcela ${parcelNo}, ${municipality}`,
     },
     /** `text` is null where the message of the server is shown instead. */
     failure: {

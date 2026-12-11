@@ -75,7 +75,7 @@ export function AssessStepper({ current }: { current: 2 | 3 }) {
                             {step === 1 ? (
                                 <Link
                                     href={map.url()}
-                                    className="flex min-h-11 min-w-11 items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:pr-1"
+                                    className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:-mx-2 sm:pr-1"
                                 >
                                     {content}
                                 </Link>
