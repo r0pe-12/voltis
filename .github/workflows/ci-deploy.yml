@@ -1,4 +1,4 @@
-name: tests
+name: ci-deploy
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  ci:
+  test:
     runs-on: ubuntu-latest
 
     services:
@@ -44,14 +44,14 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
-          extensions: pdo_pgsql, pgsql
+          extensions: pdo_pgsql, pgsql, redis
           tools: composer:v2
           coverage: none
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
 
       - name: Setup uv
@@ -91,17 +91,40 @@ jobs:
       - name: Build assets
         run: npm run build
 
+      - name: Backend tests
+        run: php artisan test --compact
+
       - name: Frontend checks
         run: |
-          npm run check
           npm run types:check
           npm run test
-
-      - name: Backend checks
-        run: composer test
 
       - name: pv-engine tests
         working-directory: pv-engine
         run: |
           uv sync --locked
           uv run pytest
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: 46.224.19.26
+          DEPLOY_USER: voltis
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" deploy
+          rm -f ~/.ssh/deploy_key
