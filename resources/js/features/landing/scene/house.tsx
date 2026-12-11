@@ -17,6 +17,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '../lib/camera';
 import { activeChapter } from '../lib/chapters';
+import { greenAt } from '../lib/green-agenda';
 import { isHorizontalDrag, useRoofSide } from '../lib/roof-side';
 import { useStory } from '../story/story-context';
 import { EnergyFlow } from './energy-flow';
@@ -54,6 +55,14 @@ const EAVES = 3;
 const TRACKED_ROOF = new Color('#33415F');
 
 const TRACKED_ROOF_SIDE = new Color('#F5A300');
+
+/**
+ * The warm porch of kadar 6: door, porch and window frames turn from dark
+ * wood to a warm ochre as the scene turns green.
+ */
+const WOOD = sceneMaterials.wood.color.clone();
+
+const WOOD_WARM = new Color('#D9932E');
 
 /**
  * Turning the house by dragging over the canvas (MOTION §2.5, §5): only in
@@ -293,6 +302,7 @@ export function House() {
                 activeChapter(p) === 3 ? -rotation.get() * DEG : 0;
         }
 
+        m.wood.color.lerpColors(WOOD, WOOD_WARM, greenAt(p));
         m.trackedRoof.color.lerpColors(
             TRACKED_ROOF,
             TRACKED_ROOF_SIDE,

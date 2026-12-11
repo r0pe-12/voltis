@@ -10,6 +10,7 @@ import {
     BoxGeometry,
     BufferAttribute,
     CanvasTexture,
+    Color,
     CircleGeometry,
     ConeGeometry,
     CylinderGeometry,
@@ -21,6 +22,7 @@ import {
     SRGBColorSpace,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { greenAt } from '../lib/green-agenda';
 import { houseChapterAt, skyAt } from '../lib/sky';
 import { useStory } from '../story/story-context';
 import { HOUSE } from './house';
@@ -41,33 +43,37 @@ type Placement = {
     scale: [number, number, number] | number;
 };
 
+function place(
+    instances: InstancedMesh,
+    placements: readonly Placement[],
+    grow = 1,
+) {
+    const dummy = new Object3D();
+    placements.forEach(({ at, rotationY = 0, scale }, i) => {
+        dummy.position.set(...at);
+        dummy.rotation.set(0, rotationY, 0);
+
+        if (typeof scale === 'number') {
+            dummy.scale.setScalar(scale * grow);
+        } else {
+            dummy.scale.set(...scale).multiplyScalar(grow);
+        }
+
+        dummy.updateMatrix();
+        instances.setMatrixAt(i, dummy.matrix);
+    });
+    instances.instanceMatrix.needsUpdate = true;
+    instances.computeBoundingSphere();
+}
+
 function usePlacements(
     mesh: React.RefObject<InstancedMesh | null>,
     placements: readonly Placement[],
 ) {
     useLayoutEffect(() => {
-        const instances = mesh.current;
-
-        if (instances === null) {
-            return;
+        if (mesh.current !== null) {
+            place(mesh.current, placements);
         }
-
-        const dummy = new Object3D();
-        placements.forEach(({ at, rotationY = 0, scale }, i) => {
-            dummy.position.set(...at);
-            dummy.rotation.set(0, rotationY, 0);
-
-            if (typeof scale === 'number') {
-                dummy.scale.setScalar(scale);
-            } else {
-                dummy.scale.set(...scale);
-            }
-
-            dummy.updateMatrix();
-            instances.setMatrixAt(i, dummy.matrix);
-        });
-        instances.instanceMatrix.needsUpdate = true;
-        instances.computeBoundingSphere();
     }, [mesh, placements]);
 }
 
@@ -241,6 +247,21 @@ function dawnTexture(): CanvasTexture {
     return texture;
 }
 
+/**
+ * Chapter 6 turns the plot and the trees green (MOTION §2.1, kadar 6) and
+ * the trees grow from 0.9 to 1 of their full size: before it they stand at
+ * the size of the other chapters, so the growth is on top of that.
+ */
+const GROUND_GREEN = new Color('#3B5A45');
+
+const FOLIAGE_GREEN = new Color('#4A6B4C');
+
+const GROUND_BASE = sceneMaterials.ground.color.clone();
+
+const FOLIAGE_BASE = sceneMaterials.foliage.color.clone();
+
+const TREE_GROWTH = 1 / 0.9;
+
 /** Where the dawn band stands: far behind the house, seen from chapter 1. */
 const DAWN_AT: [number, number, number] = [-125, 9, -142];
 
@@ -270,6 +291,7 @@ export function Surroundings() {
     const rocks = useRef<InstancedMesh>(null);
     const stars = useRef<PointsMaterial>(null);
     const dawn = useRef<MeshBasicMaterial>(null);
+    const green = useRef(0);
 
     const g = useMemo(() => {
         const { body, roof } = neighborGeometry();
@@ -300,6 +322,20 @@ export function Surroundings() {
 
     useFrame(() => {
         const p = progress.get();
+        const w = greenAt(p);
+
+        if (w !== green.current) {
+            green.current = w;
+            m.ground.color.lerpColors(GROUND_BASE, GROUND_GREEN, w);
+            m.foliage.color.lerpColors(FOLIAGE_BASE, FOLIAGE_GREEN, w);
+            const grow = 1 + (TREE_GROWTH - 1) * w;
+
+            for (const trees of [crowns.current, trunks.current]) {
+                if (trees !== null) {
+                    place(trees, TREES, grow);
+                }
+            }
+        }
 
         if (stars.current !== null) {
             const opacity = starOpacityAt(p);

@@ -1,7 +1,9 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { DirectionalLight, HemisphereLight } from 'three';
-import { chapterBlend, houseChapterAt } from '../lib/sky';
+import { Color } from 'three';
+import { greenAt } from '../lib/green-agenda';
+import { chapterBlend } from '../lib/sky';
 import { sunAt, sunDirection } from '../lib/sun-path';
 import { useStory } from '../story/story-context';
 
@@ -28,7 +30,10 @@ const SUN_SCALE = [1, 0.42, 0.55, 1, 1, 1];
 
 const GROUND_NIGHT = '#1B2740';
 
-const GROUND_GREEN = '#2F5A45';
+const NIGHT = new Color(GROUND_NIGHT);
+
+/** Chapter 6: the hemisphere's ground turns green with the plot. */
+const GREEN = new Color('#2F5A45');
 
 export function SunLight({ shadowMapSize }: { shadowMapSize: number }) {
     const { progress } = useStory();
@@ -38,7 +43,6 @@ export function SunLight({ shadowMapSize }: { shadowMapSize: number }) {
     useFrame(() => {
         const p = progress.get();
         const state = sunAt(p);
-        const { index } = houseChapterAt(p);
 
         if (sun.current !== null) {
             const [x, y, z] = sunDirection(
@@ -57,9 +61,7 @@ export function SunLight({ shadowMapSize }: { shadowMapSize: number }) {
 
         if (sky.current !== null) {
             sky.current.intensity = chapterBlend(p, HEMISPHERE);
-            sky.current.groundColor.set(
-                index === 5 ? GROUND_GREEN : GROUND_NIGHT,
-            );
+            sky.current.groundColor.lerpColors(NIGHT, GREEN, greenAt(p));
         }
     });
 
