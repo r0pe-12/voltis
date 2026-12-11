@@ -141,15 +141,16 @@ Filmski izgled (`look=film`) mijenja samo svjetlo, boje i obradu slike, ne geome
 | Ivice | teren van granice gubi providnost i visinu od 34 do 49 jedinica od središta; ispod je ravan u boji `#060B15`; magla `Fog(#060B15, 118, 215)` |
 | Granica | cijev u boji `#FFAE1F`, bez tonskog mapiranja, pa je hvata sjaj |
 | Obrada | `ACESFilmicToneMapping`, ekspozicija 1,2; `UnrealBloomPass(0,5, 0,7, 0,9)` (u R3F: `Bloom` iz `@react-three/postprocessing`); vinjeta i zrno su DOM sloj preko platna (`#film` u prototipu) |
-| Mreža | 640 × 640 segmenata za snimke; na sajtu 256 × 256 uz normal mapu iz iste visinske slike |
+| Mreža | 640 × 640 segmenata (desktop i snimci, tjeme na svaki drugi piksel visinske slike od 1.280 px), telefon 448 × 448; ravno sjenčenje kao u prototipu, bez normal mape — svaka ploha hvata nisko sunce ili pada u sjenku kao u kadru |
 
 - Raspored (desktop): zemlja je u desnom dijelu kadra — `camera.setViewOffset(w, h, −0,17 w, −0,02 h, w, h)` — a naslov, opis i dugmad su lijevo, kao u poglavljima 1–6. Na telefonu nema pomjeraja: naslov gore, zemlja u sredini, dugmad ispod.
 - **Tačnost geografije:** kadar se poredi sa maskom kopna unutar OSM granice (`montenegro.html?mask=1`, ista kamera) alatom `scripts/provjera-konture.html`. Stanje 4.12.2026: desktop 100,0 % piksela linije granice leži na ivici maske (do 10 px na širini 2.880), telefon 97,5 % (do 4 px na širini 1.170); svijetlog kopna van maske nema (0,00 % i 0,13 %). Svaka nova verzija kadra (i eventualna obrada kroz `Generate`) mora proći istu provjeru prije upotrebe.
 - Obrada kroz pen.dev `Generate` (zamjena pozadine nad `prototypes/shots/montenegro-film/izvor-solo-*.png`) je zatražena, ali čeka limit generisanja na nalogu; zahtjevi stoje u okviru `Landing 7 · izvor i provjera konture`. Ciljni izgled do tada (i ako obrada ne prođe provjeru) je render `look=film`.
-- Kamera (`fov 30`, telefon 44): od pogleda nad Podgoricom `(x_P, 18, z_P + 26)` (dovoljno visoko da se reljef čita) do `(4, 82, 74)` (telefon `(−1, 118, 84)`, cilj `(−3, 0, 6)`, da obala ostane u kadru kao u `kadar-7-…-390`), cilj od Podgorice ka `(2, 0, 6)`; `e = easeInOut(t)`; let traje `t` 0,2–1.
+- Kamera (`fov 30`, telefon 44): od pogleda nad Podgoricom `(x_P, 18, z_P + 26)` (dovoljno visoko da se reljef čita) do `(4, 82, 74)` (telefon `(−3,7, 118, 84)`, cilj `(−5,7, 0, 2)`: gradovi stoje gdje i u `kadar-7-…-390` / `landing-7-crna-gora-390`, do ±4 px), cilj od Podgorice ka `(2, 0, 6)`; `e = easeInOut(t)`; let traje `t` 0,2–1. Telefon nema sjaj (§7), pa mu je ekspozicija 1,32 umjesto 1,2.
 - Prelaz iz scene kuće (vezan za skrol, bez reza): u `t` 0–0,3 poglavlja 7 kamera kuće se diže unazad i naviše (do `(30, 32, 38)`, cilj `(0, 0, 0)` na `t = 0,3`), magla se zatvara, a nebo, magla i platno kuće se pretapaju u noć `#060B15` (pozadina Crne Gore). Platno Crne Gore ulazi preko toga `opacity` 0 → 1 za `t` 0,2–0,38 (`--ease-in-out`); od `t = 0,38` scena kuće se ne crta.
 - Zastor iza teksta (desktop) je jači nego u poglavljima 1–6 na lijevoj ivici (`ink-950` 90 % → 60 % na 27 % → 0 na 44 %), jer naslov ulazi dok je reljef još pod njim.
-- Na sajtu se visinska mapa (jedna PNG slika ~1.280 px) pravi u build-u; pregledač ne povlači 25 pločica.
+- Na sajtu se visinska mapa pravi u build-u (`scripts/build-montenegro.ts`): puna 1.280 × 1.280 px, visine u koracima od 4 m (0,004 jedinice, ispod onoga što reljef pokazuje), svaki red PNG-a sa najboljim filterom → 1,19 MB (granica 1,2 MB; tekstura je van JS budžeta lijenog 3D-a). Pregledač ne povlači 25 pločica.
+- Nazivi gradova: IBM Plex Sans 600, 12 px, bijeli sa tamnim oreolom; na telefonu se naziv gasi u pojasu 66–69 % visine ekrana, da se ne vidi kroz tekst i dugmad ispod zemlje (kao u `landing-7-crna-gora-390`).
 - Atribucija je DOM tekst u donjem lijevom uglu scene (sloj `Atribucija scene`), ne dio slike: „© OpenStreetMap contributors · Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus)".
 - Dugme „Otvori mapu" vodi na `/mapa`; prelaz stranice je običan.
 
@@ -321,7 +322,7 @@ Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna s
 | 3D dio (`three`, R3F, korišćeni dio drei) | lijeno, ≤ 250 KB gzip, poslije prvog prikaza (`requestIdleCallback` ili prvi skrol) |
 | Sličice u sekundi | 60 na desktopu, najmanje 30 na telefonu srednje klase |
 | Pozivi crtanja | ≤ 60 |
-| Trouglovi | ≤ 80.000 u sceni kuće; reljef Crne Gore 256 × 256 (≈ 131.000) je posebno platno i učitava se tek pred poglavlje 7 |
+| Trouglovi | ≤ 80.000 u sceni kuće; reljef Crne Gore 640 × 640 (≈ 819.000; telefon 448 × 448 ≈ 401.000) je posebno platno, crta se samo na promjenu skrola i učitava se tek pred poglavlje 7 |
 | Svjetla | 1 usmjereno sa sjenkom + 1 hemisferno + mapa okruženja (HDRI 1k, samo za osvjetljenje, ne kao pozadina) |
 | Teksture | do 1024 × 1024, KTX2 (Basis); telefon 512 × 512; ukupno 3D resursa (modeli, teksture, HDRI) ≤ 1,5 MB, lijeno |
 | Obrada slike | sjaj i vinjeta na desktopu; na telefonu samo vinjeta (DOM); bez dubinske oštrine na telefonu |

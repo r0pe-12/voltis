@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Vec3 } from './camera';
 import {
+    cityLabelBandOpacity,
     cityLabelOpacity,
     heightUnits,
     montenegroCamera,
@@ -29,6 +30,13 @@ describe('terrain', () => {
         expect(cityLabelOpacity(1)).toBe(1);
     });
 
+    it('hides city names above the text on a phone only', () => {
+        expect(cityLabelBandOpacity(800, 1440, 900)).toBe(1);
+        expect(cityLabelBandOpacity(500, 390, 844)).toBe(1);
+        expect(cityLabelBandOpacity(0.675 * 844, 390, 844)).toBeCloseTo(0.5);
+        expect(cityLabelBandOpacity(600, 390, 844)).toBe(0);
+    });
+
     it('fades Montenegro in over the house with the scroll', () => {
         const at = (t: number) => 0.88 + 0.12 * t;
 
@@ -46,7 +54,8 @@ describe('terrain', () => {
             -1.5, 18, 29.2,
         ]);
         expect(montenegroCamera(1, false, p).position).toEqual([4, 82, 74]);
-        expect(montenegroCamera(1, true, p).position).toEqual([-1, 118, 84]);
+        expect(montenegroCamera(1, true, p).position).toEqual([-3.7, 118, 84]);
+        expect(montenegroCamera(1, true, p).target).toEqual([-5.7, 0, 2]);
         expect(montenegroCamera(1, true, p).fov).toBe(44);
         expect(montenegroCamera(1, false, p).fov).toBe(30);
     });

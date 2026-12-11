@@ -9,7 +9,11 @@ import {
 } from 'three';
 import type { Vec3 } from '../lib/camera';
 import { easeInOut } from '../lib/easing';
-import { cityLabelOpacity, settlementSize } from '../lib/terrain';
+import {
+    cityLabelBandOpacity,
+    cityLabelOpacity,
+    settlementSize,
+} from '../lib/terrain';
 import type { TerrainData } from './terrain-mesh';
 import { groundPoint } from './terrain-mesh';
 
@@ -81,7 +85,7 @@ export function CityLabels({
                         labels.current[i] = element;
                     }}
                     style={{ opacity: 0, visibility: 'hidden' }}
-                    className="absolute top-0 left-0 font-sans text-xs leading-none font-medium tracking-[0.02em] whitespace-nowrap text-white [text-shadow:0_1px_6px_#0A1220,0_0_2px_#0A1220]"
+                    className="absolute top-0 left-0 font-sans text-xs leading-none font-semibold tracking-[0.02em] whitespace-nowrap text-white [text-shadow:0_1px_6px_#0A1220,0_0_2px_#0A1220,0_0_1px_#0A1220]"
                 >
                     {name}
                 </span>
@@ -157,15 +161,20 @@ export function SettlementLights({
                 return;
             }
 
-            label.style.opacity = String(opacity);
-            label.style.visibility = opacity > 0 ? 'visible' : 'hidden';
+            if (opacity <= 0) {
+                label.style.opacity = '0';
+                label.style.visibility = 'hidden';
 
-            if (opacity > 0) {
-                projected.set(...at).project(camera);
-                const x = ((projected.x + 1) / 2) * width;
-                const y = ((1 - projected.y) / 2) * height;
-                label.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -150%)`;
+                return;
             }
+
+            projected.set(...at).project(camera);
+            const x = ((projected.x + 1) / 2) * width;
+            const y = ((1 - projected.y) / 2) * height;
+            const shown = opacity * cityLabelBandOpacity(y, width, height);
+            label.style.opacity = String(shown);
+            label.style.visibility = shown > 0 ? 'visible' : 'hidden';
+            label.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -150%)`;
         });
     });
 

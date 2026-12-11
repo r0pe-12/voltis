@@ -32,7 +32,7 @@ export default function StillFrame({
     );
 
     useLayoutEffect(() => {
-        const turn = SIDES.find((s) => s.id === side);
+        const turn = SIDES.find((s) => s.id === (side ?? 'south'));
 
         if (turn !== undefined) {
             // The scroll turns the house in chapter 3; the visitor's turn

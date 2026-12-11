@@ -1,7 +1,8 @@
 /**
  * Builds the data of chapter 7 once (docs/design/MOTION.md §2.4): fetches the
  * 25 AWS terrarium tiles (z 9, x 281–285, y 186–190) into a fresh temporary
- * folder, stitches them into one 1280 × 1280 PNG height map and copies the
+ * folder, stitches them into one 1280 × 1280 PNG height map (heights in
+ * 4 m steps, each line with its best PNG filter) and copies the
  * OpenStreetMap border and settlements from docs/design/data/ into
  * public/landing/. The browser never calls AWS.
  *
@@ -157,7 +158,27 @@ function chunk(type: string, body: Uint8Array): Uint8Array {
     return out;
 }
 
-/** An 8-bit RGB PNG, every line with filter 0. */
+/** The five PNG filters' predictions from the left, upper and upper-left byte. */
+function predict(filter: number, a: number, b: number, c: number): number {
+    switch (filter) {
+        case 1:
+            return a;
+        case 2:
+            return b;
+        case 3:
+            return (a + b) >> 1;
+        case 4:
+            return paeth(a, b, c);
+        default:
+            return 0;
+    }
+}
+
+/**
+ * An 8-bit RGB PNG. Every line takes the filter whose bytes come out
+ * smallest (the usual sum of absolute differences), which a height map
+ * needs to stay small: neighbouring heights are close.
+ */
 export function encodePng(img: {
     width: number;
     height: number;
@@ -166,12 +187,38 @@ export function encodePng(img: {
 }): Uint8Array {
     const stride = img.width * 3;
     const raw = new Uint8Array((stride + 1) * img.height);
+    const none = new Uint8Array(stride);
+    const line = new Uint8Array(stride);
+    const best = new Uint8Array(stride);
 
     for (let y = 0; y < img.height; y++) {
-        raw.set(
-            img.data.subarray(y * stride, (y + 1) * stride),
-            y * (stride + 1) + 1,
-        );
+        const current = img.data.subarray(y * stride, (y + 1) * stride);
+        const above =
+            y === 0 ? none : img.data.subarray((y - 1) * stride, y * stride);
+        let bestFilter = 0;
+        let bestCost = Infinity;
+
+        for (let filter = 0; filter < 5; filter++) {
+            let cost = 0;
+
+            for (let i = 0; i < stride; i++) {
+                const a = i >= 3 ? current[i - 3] : 0;
+                const c = i >= 3 ? above[i - 3] : 0;
+                const value =
+                    (current[i] - predict(filter, a, above[i], c)) & 255;
+                line[i] = value;
+                cost += value < 128 ? value : 256 - value;
+            }
+
+            if (cost < bestCost) {
+                bestCost = cost;
+                bestFilter = filter;
+                best.set(line);
+            }
+        }
+
+        raw[y * (stride + 1)] = bestFilter;
+        raw.set(best, y * (stride + 1) + 1);
     }
 
     const header = new Uint8Array(13);
@@ -183,7 +230,7 @@ export function encodePng(img: {
     return Buffer.concat([
         SIGNATURE,
         chunk('IHDR', header),
-        chunk('IDAT', deflateSync(raw, { level: 9 })),
+        chunk('IDAT', deflateSync(raw, { level: 9, memLevel: 9 })),
         chunk('IEND', new Uint8Array(0)),
     ]);
 }
@@ -255,6 +302,34 @@ export function halveHeights(img: {
     return { width, height, channels: 3, data };
 }
 
+/**
+ * Heights rounded to `step` metres (terrarium red and green, blue 0), land
+ * kept above the sea. A step of 4 m is a thousandth of a scene unit, far
+ * under what the relief shows, and lets the full 1,280 px map fit the
+ * budget.
+ */
+export function quantizeHeights(
+    img: { width: number; height: number; channels: 3; data: Uint8Array },
+    step: number,
+): { width: number; height: number; channels: 3; data: Uint8Array } {
+    const data = new Uint8Array(img.data.length);
+
+    for (let i = 0; i < img.data.length; i += 3) {
+        const metres = img.data[i] * 256 + img.data[i + 1] - 32768;
+        let rounded = Math.round(metres / step) * step;
+
+        if (metres > 0 && rounded <= 0) {
+            rounded = step;
+        }
+
+        const value = rounded + 32768;
+        data[i] = value >> 8;
+        data[i + 1] = value & 255;
+    }
+
+    return { width: img.width, height: img.height, channels: 3, data };
+}
+
 type Place = 'city' | 'town' | 'village';
 
 export type SlimSettlement = [
@@ -304,6 +379,9 @@ const TILES = 5;
 /** The height map may take at most this much (plan, Task 11 Step 4). */
 const MAX_PNG_BYTES = 1.2 * 1024 * 1024;
 
+/** Heights are kept to this many metres (see `quantizeHeights`). */
+const HEIGHT_STEP_M = 4;
+
 async function main() {
     const root = resolve(
         dirname(fileURLToPath(import.meta.url)),
@@ -331,7 +409,10 @@ async function main() {
     mkdirSync(terrain, { recursive: true });
     mkdirSync(data, { recursive: true });
 
-    const stitched = stitchTiles(tiles, TILES, TILES);
+    const stitched = quantizeHeights(
+        stitchTiles(tiles, TILES, TILES),
+        HEIGHT_STEP_M,
+    );
     let png = encodePng(stitched);
 
     if (png.length > MAX_PNG_BYTES) {

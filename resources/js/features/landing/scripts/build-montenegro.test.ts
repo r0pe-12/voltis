@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vite-plus/test';
 import type { PngImage } from './build-montenegro';
 import {
     decodePng,
     encodePng,
+    quantizeHeights,
     slimSettlements,
     stitchTiles,
     unfilterLine,
@@ -23,6 +25,61 @@ describe('PNG', () => {
         };
 
         expect(decodePng(encodePng(img))).toEqual(img);
+    });
+
+    it('reads back a smooth height map it filters line by line', () => {
+        const width = 16;
+        const height = 12;
+        const data = new Uint8Array(width * height * 3);
+
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const value = 32768 + 40 * x + 13 * y * y;
+                data.set([value >> 8, value & 255, 0], (y * width + x) * 3);
+            }
+        }
+
+        const img = { width, height, channels: 3 as const, data };
+        const png = encodePng(img);
+
+        expect(decodePng(png)).toEqual(img);
+
+        const filters = new Set<number>();
+        const raw = inflateSync(png.subarray(41, png.length - 16));
+
+        for (let y = 0; y < height; y++) {
+            filters.add(raw[y * (width * 3 + 1)]);
+        }
+
+        expect(filters.has(0) && filters.size === 1).toBe(false);
+    });
+
+    it('rounds heights to the step and keeps land above the sea', () => {
+        const pixel = (metres: number) => {
+            const value = metres + 32768;
+
+            return [value >> 8, value & 255, 0];
+        };
+        const img = {
+            width: 4,
+            height: 1,
+            channels: 3 as const,
+            data: Uint8Array.from([
+                ...pixel(1001),
+                ...pixel(1003),
+                ...pixel(1),
+                ...pixel(-31),
+            ]),
+        };
+        const metres = (out: Uint8Array) =>
+            Array.from(
+                { length: 4 },
+                (_, i) => out[i * 3] * 256 + out[i * 3 + 1] - 32768,
+            );
+
+        expect(metres(quantizeHeights(img, 4).data)).toEqual([
+            1000, 1004, 4, -32,
+        ]);
     });
 
     it('undoes the sub and Paeth filters', () => {

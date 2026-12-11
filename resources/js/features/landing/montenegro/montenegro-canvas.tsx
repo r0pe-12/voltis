@@ -31,10 +31,14 @@ import { groundPoint, loadTerrain, TerrainMesh } from './terrain-mesh';
 
 const BACKGROUND = '#060B15';
 
-/** The grid on the site; the stills take a finer one (MOTION §2.4). */
-const SEGMENTS = 256;
+/**
+ * The grid: 640 × 640 on a desktop and in the stills, as in the prototype
+ * the kadar comes from (one vertex every second pixel of the 1,280 px
+ * map); a phone shows the country smaller and takes 448 (MOTION §2.4).
+ */
+const SEGMENTS = 640;
 
-const STILL_SEGMENTS = 640;
+const PHONE_SEGMENTS = 448;
 
 const isPhone = (width: number, height: number): boolean => width < height;
 
@@ -225,7 +229,7 @@ function Country({
             />
             <TerrainMesh
                 data={data}
-                segments={still ? STILL_SEGMENTS : SEGMENTS}
+                segments={phone && !still ? PHONE_SEGMENTS : SEGMENTS}
             />
             <BorderLine data={data} />
             <SettlementLights
@@ -285,7 +289,9 @@ export default function MontenegroCanvas({
                 camera={{ fov: phone ? 44 : 30, near: 0.5, far: 600 }}
                 onCreated={({ gl }) => {
                     gl.toneMapping = ACESFilmicToneMapping;
-                    gl.toneMappingExposure = 1.2;
+                    // A phone has no glow pass (MOTION §7): a little more
+                    // exposure keeps the relief as bright as in kadar-7-390.
+                    gl.toneMappingExposure = phone ? 1.32 : 1.2;
                     gl.shadowMap.autoUpdate = false;
                 }}
                 style={{ position: 'absolute', inset: 0 }}
