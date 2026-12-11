@@ -17,9 +17,15 @@ export type TextOptions = {
 
 export type FieldOptions = { unit?: string; indent?: number; bullet?: boolean };
 
-export type InlineField = { label: string; value: string; width: number };
+export type InlineField = {
+    label: string;
+    value: string;
+    width: number;
+    unit?: string;
+};
 
-export type ChoiceOption = { label: string; checked: boolean };
+/** `blank` adds a line for writing by hand after the label. */
+export type ChoiceOption = { label: string; checked: boolean; blank?: boolean };
 
 export type TableOptions = {
     boldFirstColumn?: boolean;
@@ -162,6 +168,7 @@ export class FlowWriter {
                     width: width - 8,
                     label: field.label,
                     value: field.value,
+                    unit: field.unit,
                 };
                 x += width;
 
@@ -231,10 +238,23 @@ export class FlowWriter {
             (o.boldFirstRow === true && row === 0)
                 ? 'bold'
                 : 'regular';
+        /** A row with fewer cells than columns: its last cell spans the rest. */
+        const rowWidths = (row: number): number[] => {
+            const count = Math.max(rows[row].length, 1);
+
+            if (count >= widths.length) {
+                return widths;
+            }
+
+            return [
+                ...widths.slice(0, count - 1),
+                widths.slice(count - 1).reduce((a, b) => a + b, 0),
+            ];
+        };
         const cellLines = (row: number, column: number): string[] =>
             fitText(
                 rows[row][column] ?? '',
-                widths[column] - 2 * CELL_PADDING,
+                rowWidths(row)[column] - 2 * CELL_PADDING,
                 size,
                 weightOf(row, column),
                 this.o.measure,
@@ -250,7 +270,7 @@ export class FlowWriter {
             const groupRows = Array.from({ length: span }, (_, i) => row + i);
             const heights = groupRows.map((r) =>
                 Math.max(
-                    ...widths.map((_, column) =>
+                    ...rowWidths(r).map((_, column) =>
                         merged && column === 0
                             ? heightOf(1)
                             : heightOf(cellLines(r, column).length),
@@ -288,7 +308,7 @@ export class FlowWriter {
             groupRows.forEach((r, index) => {
                 let x = CONTENT_LEFT;
 
-                widths.forEach((width, column) => {
+                rowWidths(r).forEach((width, column) => {
                     if (!(merged && column === 0)) {
                         this.drawCell(
                             x,
@@ -413,9 +433,12 @@ export class FlowWriter {
         const unit = segment.unit ?? '';
 
         if (segment.value.trim() !== '') {
-            const text = [segment.label, segment.value, unit]
+            const text = [segment.label, segment.value]
                 .filter((part) => part !== '')
-                .join(' ');
+                .join(' ')
+                .concat(
+                    unit === '' ? '' : /^[,.;:]/.test(unit) ? unit : ` ${unit}`,
+                );
 
             return {
                 lines: fitText(text, segment.width, size, 'regular', measure),
@@ -467,13 +490,15 @@ export class FlowWriter {
             checked: option.checked,
         });
 
-        fitText(
+        const lines = fitText(
             option.label,
             maxWidth - MARK_SIZE - MARK_GAP,
             size,
             'regular',
             this.o.measure,
-        ).forEach((line, index) => {
+        );
+
+        lines.forEach((line, index) => {
             this.pushText(
                 x + MARK_SIZE + MARK_GAP,
                 baseline - index * lineHeight(size),
@@ -482,6 +507,26 @@ export class FlowWriter {
                 'regular',
             );
         });
+
+        if (option.blank === true) {
+            const lastBaseline =
+                baseline - (lines.length - 1) * lineHeight(size);
+            const from =
+                x +
+                MARK_SIZE +
+                MARK_GAP +
+                this.o.measure(lines[lines.length - 1], size, 'regular') +
+                4;
+
+            if (from + MIN_BLANK <= x + maxWidth) {
+                this.pushLine(
+                    from,
+                    lastBaseline - 1,
+                    x + maxWidth,
+                    lastBaseline - 1,
+                );
+            }
+        }
     }
 
     private drawCell(
