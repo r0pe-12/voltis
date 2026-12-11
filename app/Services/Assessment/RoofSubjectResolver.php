@@ -4,6 +4,7 @@ namespace App\Services\Assessment;
 
 use App\Contracts\Data\AssessInput;
 use App\Exceptions\MissingParameter;
+use App\Http\Requests\Assessment\AssessRequest;
 use App\Models\Building;
 use App\Models\BuildingEmapa;
 use App\Support\Geo;
@@ -41,22 +42,10 @@ use Illuminate\Validation\ValidationException;
 class RoofSubjectResolver
 {
     /**
-     * The most rings of a sent Polygon. AssessRequest takes it as the `max`
-     * of `polygon.coordinates`, so both share one limit.
-     */
-    public const int MAX_OUTLINE_RINGS = 50;
-
-    /**
-     * The most points of one ring of a sent Polygon. AssessRequest takes it
-     * as the `max` of `polygon.coordinates.*`.
-     */
-    public const int MAX_RING_POINTS = 1000;
-
-    /**
      * The most points a Polygon that passes AssessRequest can carry; the
      * bound for any sent outline, MultiPolygon included.
      */
-    public const int MAX_OUTLINE_POINTS = self::MAX_OUTLINE_RINGS * self::MAX_RING_POINTS;
+    public const int MAX_OUTLINE_POINTS = AssessRequest::MAX_OUTLINE_RINGS * AssessRequest::MAX_RING_POINTS;
 
     public function __construct(private readonly Parameters $parameters) {}
 
