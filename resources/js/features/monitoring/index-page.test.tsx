@@ -57,6 +57,10 @@ it('shows the empty state without roofs', async () => {
             .getByRole('link', { name: /Procijeni krov na mapi/ })
             .getAttribute('href'),
     ).toBe('/mapa');
+    screen.getByRole('button', { name: 'Obriši nalog' });
+    expect(
+        screen.queryByRole('button', { name: 'Obriši ovaj krov' }),
+    ).toBeNull();
 });
 
 it('opens the assistant on the map', async () => {
@@ -92,6 +96,7 @@ it('goes straight to the only roof', async () => {
             { replace: true },
         ),
     );
+    expect(screen.queryByRole('button', { name: 'Obriši nalog' })).toBeNull();
 });
 
 it('stays to show a login warning', async () => {
@@ -123,4 +128,8 @@ it('lists several roofs', async () => {
         ['voltis', 'voltis'],
     ]); // ravan krov: bez strane
     expect(inertiaModuleMock.router.visit).not.toHaveBeenCalled();
+    screen.getByRole('button', { name: 'Obriši nalog' });
+    expect(
+        screen.queryByRole('button', { name: 'Obriši ovaj krov' }),
+    ).toBeNull();
 });

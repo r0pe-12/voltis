@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { CalibrationCard } from '@/features/monitoring/components/calibration-card';
 import { DailyChartCard } from '@/features/monitoring/components/daily-chart-card';
+import { DeleteSection } from '@/features/monitoring/components/delete-section';
 import { FreshnessChips } from '@/features/monitoring/components/freshness-chips';
 import { HourlyForecastCard } from '@/features/monitoring/components/hourly-forecast-card';
 import { ResourceBoundary } from '@/features/monitoring/components/resource-boundary';
@@ -181,6 +182,14 @@ export default function Show({ roof }: ShowProps) {
                                     )}
                                 </ResourceBoundary>
                             </div>
+                            {roofState.data !== null && (
+                                <DeleteSection
+                                    roof={{
+                                        id,
+                                        label: roofState.data.label,
+                                    }}
+                                />
+                            )}
                         </>
                     )}
                 </div>

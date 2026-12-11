@@ -2,6 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fetchRoofs } from '@/features/monitoring/api';
+import { DeleteSection } from '@/features/monitoring/components/delete-section';
 import { EmptyState } from '@/features/monitoring/components/empty-state';
 import { ResourceBoundary } from '@/features/monitoring/components/resource-boundary';
 import { RoofCard } from '@/features/monitoring/components/roof-card';
@@ -56,7 +57,12 @@ export default function Index() {
                             }
 
                             if (data.roofs.length === 0) {
-                                return <EmptyState />;
+                                return (
+                                    <>
+                                        <EmptyState />
+                                        <DeleteSection />
+                                    </>
+                                );
                             }
 
                             return (
@@ -79,6 +85,7 @@ export default function Index() {
                                             />
                                         ))}
                                     </div>
+                                    <DeleteSection />
                                 </div>
                             );
                         }}

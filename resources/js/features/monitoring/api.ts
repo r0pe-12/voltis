@@ -1,5 +1,13 @@
-import { apiGet, apiPost } from '@/lib/api';
-import { daily, forecast, index, production, show } from '@/routes/api/roofs';
+import { apiDelete, apiGet, apiPost } from '@/lib/api';
+import { destroy as destroyAccount } from '@/routes/api/account';
+import {
+    daily,
+    destroy as destroyRoof,
+    forecast,
+    index,
+    production,
+    show,
+} from '@/routes/api/roofs';
 import type {
     DailyResponse,
     ForecastResponse,
@@ -34,4 +42,12 @@ export function postProduction(
     body: ProductionRequest,
 ): Promise<ProductionPreviewResponse> {
     return apiPost<ProductionPreviewResponse>(production.url(roofId), body);
+}
+
+export function deleteRoof(roofId: number): Promise<void> {
+    return apiDelete(destroyRoof.url(roofId));
+}
+
+export function deleteAccount(): Promise<void> {
+    return apiDelete(destroyAccount.url());
 }

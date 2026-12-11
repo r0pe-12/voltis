@@ -150,3 +150,10 @@ it('says when the roof is not yours', async () => {
         screen.getByRole('link', { name: 'Moji krovovi' }).getAttribute('href'),
     ).toBe('/moj-krov');
 });
+
+it('offers deleting the roof and the account', async () => {
+    render(<Show roof={8} />);
+    await screen.findByText('Parcela 2090/144, Podgorica');
+    await screen.findByRole('button', { name: 'Obriši ovaj krov' });
+    screen.getByRole('button', { name: 'Obriši nalog' });
+});
