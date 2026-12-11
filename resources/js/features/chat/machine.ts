@@ -841,6 +841,50 @@ function onMapSelected(
     return turn.done();
 }
 
+/** Starts the pending request again with a new id (its promise was lost). */
+function onResume(snapshot: ChatSnapshot): Transition {
+    const { pending, query, place, connectionKw } = snapshot.context;
+
+    if (pending === null) {
+        return unchanged(snapshot);
+    }
+
+    const turn = new Turn(snapshot);
+    const id = turn.wait(pending.kind);
+
+    switch (pending.kind) {
+        case 'geocode':
+            turn.emit({ type: 'geocode', id, query: query ?? '' });
+            break;
+        case 'building':
+            if (place === null) {
+                turn.context.pending = null;
+
+                return turn.done();
+            }
+
+            turn.emit({
+                type: 'fetch_building',
+                id,
+                lat: place.lat,
+                lng: place.lng,
+            });
+            break;
+        case 'parameters':
+            turn.emit({
+                type: 'load_parameters',
+                id,
+                connectionKw: connectionKw ?? 0,
+            });
+            break;
+        case 'assess':
+            turn.emit({ type: 'assess', id });
+            break;
+    }
+
+    return turn.done();
+}
+
 export function reduce(snapshot: ChatSnapshot, event: ChatEvent): Transition {
     switch (event.type) {
         case 'open':
@@ -852,6 +896,8 @@ export function reduce(snapshot: ChatSnapshot, event: ChatEvent): Transition {
 
             return turn.done();
         }
+        case 'resume':
+            return onResume(snapshot);
         case 'parameters': {
             if (!isAnswerTo(snapshot, event.id)) {
                 return unchanged(snapshot);
