@@ -1,6 +1,9 @@
 /**
- * The JavaScript budget of the landing (docs/design/MOTION.md §7): the first
- * paint takes at most 170 KB gzip, the lazy 3D part at most 250 KB gzip.
+ * The JavaScript budget of the landing (docs/design/MOTION.md §7): the
+ * landing's own first-paint JS takes at most 170 KB gzip, the lazy 3D part at
+ * most 250 KB gzip. The shared app shell (`app.tsx` with react-dom, Inertia
+ * and the layouts) is printed as information only: it is not the stream's
+ * code (orchestrator decision of 11.12.2026; the total goes to Phase C).
  *
  *     node resources/js/features/landing/scripts/check-budget.ts [--manifest=<path>]
  *
@@ -83,6 +86,23 @@ export function collectChunks(
 }
 
 /**
+ * The first paint split into the shared app shell (`app.tsx` and its static
+ * imports) and the landing's own chunks (the landing page and its static
+ * imports the shell does not already have).
+ */
+export function initialSplit(manifest: Manifest): {
+    shell: string[];
+    landing: string[];
+} {
+    const shell = staticClosure(manifest, ENTRIES[0], new Set());
+
+    return {
+        shell: files(manifest, shell),
+        landing: files(manifest, staticClosure(manifest, LANDING_PAGE, shell)),
+    };
+}
+
+/**
  * Each lazy load on its own: one dynamic import of the landing page with
  * the static imports the first paint does not have (the house scene, the
  * Montenegro canvas, a still).
@@ -120,11 +140,15 @@ function main() {
             0,
         ) / 1024;
     const { initial, lazy } = collectChunks(manifest, ENTRIES);
-    const initialKb = kb(initial);
+    const split = initialSplit(manifest);
+    const landingKb = kb(split.landing);
     const lazyKb = kb(lazy);
 
     console.log(
-        `initial ${initialKb.toFixed(1)} KB gzip (budget ${INITIAL_BUDGET_KB})`,
+        `initial landing ${landingKb.toFixed(1)} KB gzip (budget ${INITIAL_BUDGET_KB})`,
+    );
+    console.log(
+        `  shared app shell ${kb(split.shell).toFixed(1)} KB gzip, initial total ${kb(initial).toFixed(1)} KB gzip (information)`,
     );
     console.log(`lazy ${lazyKb.toFixed(1)} KB gzip (budget ${LAZY_BUDGET_KB})`);
 
@@ -132,7 +156,7 @@ function main() {
         console.log(`  ${load.name}: ${kb(load.files).toFixed(1)} KB`);
     }
 
-    if (initialKb > INITIAL_BUDGET_KB || lazyKb > LAZY_BUDGET_KB) {
+    if (landingKb > INITIAL_BUDGET_KB || lazyKb > LAZY_BUDGET_KB) {
         process.exit(1);
     }
 }

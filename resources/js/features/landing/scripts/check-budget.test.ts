@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { collectChunks } from './check-budget';
+import { collectChunks, initialSplit } from './check-budget';
 
 describe('collectChunks', () => {
     it('splits the first paint from the lazy 3D part', () => {
@@ -32,5 +32,10 @@ describe('collectChunks', () => {
 
         expect([...initial].sort()).toEqual(['a.js', 'l.js', 's.js']);
         expect([...lazy].sort()).toEqual(['c.js', 't.js']);
+
+        const { shell, landing } = initialSplit(manifest);
+
+        expect([...shell].sort()).toEqual(['a.js', 's.js']);
+        expect(landing).toEqual(['l.js']);
     });
 });
