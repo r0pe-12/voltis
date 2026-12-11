@@ -38,7 +38,7 @@ it('assesses the contract request in the shape of assess.json', function (): voi
 
     $response->assertOk();
     expectMatchesContract($response, 'assess.json');
-})->skip('tok: pvgis-assess');
+});
 
 /**
  * The answer names the source of every parameter it used, so the parameters table must hold them.
@@ -51,7 +51,7 @@ it('shows a stored assessment in the shape of assess.json', function (): void {
 
     $response->assertOk();
     expectMatchesContract($response, 'assess.json');
-})->skip('tok: pvgis-assess');
+});
 
 /**
  * cedis_decision_days and the source of every parameter come from the parameters table.
@@ -64,4 +64,4 @@ it('returns the pack fields of an assessment in the shape of pack.json', functio
 
     $response->assertOk();
     expectMatchesContract($response, 'pack.json');
-})->skip('tok: pvgis-assess');
+});
