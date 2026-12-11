@@ -12,6 +12,7 @@ use App\Services\SavedRoofs\UnsavableAssessment;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -73,11 +74,19 @@ final class RoofController extends Controller
     }
 
     /**
-     * DELETE /api/roofs/{roof} (api.roofs.destroy).
+     * DELETE /api/roofs/{roof} (api.roofs.destroy): deletes one of my roofs
+     * with its series, production and calibration (cascade); its assessments
+     * stay as anonymous ones (roof_id null). The showcase roof is 403.
      */
-    public function destroy(): JsonResponse
+    public function destroy(Request $request, string $roof): Response
     {
-        return response()->json(['message' => 'Nije implementirano'], 501);
+        $model = $this->user($request)->roofs()->findOrFail($roof);
+
+        Gate::authorize('delete', $model);
+
+        $model->delete();
+
+        return response()->noContent();
     }
 
     /**
