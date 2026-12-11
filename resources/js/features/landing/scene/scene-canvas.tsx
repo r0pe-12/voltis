@@ -308,8 +308,9 @@ function ShaderWarmup() {
 
             const materials = new Set<Material>();
             scene.traverse((object) => {
-                const material = (object as { material?: Material | Material[] })
-                    .material;
+                const material = (
+                    object as { material?: Material | Material[] }
+                ).material;
 
                 if (Array.isArray(material)) {
                     material.forEach((m) => materials.add(m));
