@@ -13,4 +13,5 @@ Route::get('/assessments/{assessment}', ShowAssessmentController::class)
     ->name('api.assessments.show');
 
 Route::get('/assessments/{assessment}/pack', AssessmentPackController::class)
+    ->whereUuid('assessment')
     ->name('api.assessments.pack');
