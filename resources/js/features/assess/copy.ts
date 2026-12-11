@@ -125,6 +125,8 @@ export const copy = {
         },
         billPending:
             'Iz računa još ne možemo izračunati kWh: tarife čekaju potvrdu. Ako možeš, upiši potrošnju u kWh.',
+        billAboveTiers: (maxKw: string) =>
+            `Za priključke iznad ${maxKw} kW račun još ne pretvaramo u kWh. Upiši potrošnju u kWh.`,
         errors: {
             kwh_year: 'Upiši godišnju potrošnju u kWh, broj veći od 0.',
             bill_monthly_eur: 'Upiši iznos računa u eurima, broj veći od 0.',

@@ -93,26 +93,39 @@ describe('Detalji krova sections', () => {
             onMonth: vi.fn(),
         };
         const { rerender } = render(
-            <ConsumptionField
-                kind="kwh_monthly"
-                tariffsPending={false}
-                {...props}
-            />,
+            <ConsumptionField kind="kwh_monthly" billBlock={null} {...props} />,
         );
         expect(screen.getByLabelText('jul')).toBeInTheDocument();
         expect(screen.getAllByRole('textbox')).toHaveLength(12);
         rerender(
             <ConsumptionField
                 kind="bill_monthly_eur"
-                tariffsPending
+                billBlock={{ kind: 'tariffs' }}
                 {...props}
             />,
         );
         expect(screen.getByText(/tarife čekaju potvrdu/)).toBeInTheDocument();
+        rerender(
+            <ConsumptionField
+                kind="bill_monthly_eur"
+                billBlock={{ kind: 'connection', maxKw: 34.5 }}
+                {...props}
+            />,
+        );
+        expect(
+            screen.getByText(
+                'Za priključke iznad 34,5 kW račun još ne pretvaramo u kWh. Upiši potrošnju u kWh.',
+            ),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/tarife čekaju/)).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Unesi u kWh' }));
         expect(props.onKind).toHaveBeenCalledWith('kwh_year');
         rerender(
-            <ConsumptionField kind="kwh_year" tariffsPending {...props} />,
+            <ConsumptionField
+                kind="kwh_year"
+                billBlock={{ kind: 'tariffs' }}
+                {...props}
+            />,
         );
         expect(screen.getByLabelText('Godišnja potrošnja')).toHaveFocus();
     });

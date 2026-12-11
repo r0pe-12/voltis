@@ -14,7 +14,8 @@ export type { RoofTarget } from './lib/roof-target';
 export { toAssessRequest, emptyDetailsForm } from './lib/details-form';
 export type { DetailsForm } from './lib/details-form';
 export { parseLocaleNumber } from './lib/numbers';
-export { tariffsPending, indexParameters } from './lib/parameters';
+export { billBlock, tariffsPending, indexParameters } from './lib/parameters';
+export type { BillBlock } from './lib/parameters';
 export type { ParameterIndex } from './lib/parameters';
 export {
     packAction,

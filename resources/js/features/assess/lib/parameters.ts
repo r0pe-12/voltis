@@ -161,29 +161,61 @@ function fixedFeeTiers(index: ParameterIndex): FixedFeeTier[] {
 }
 
 /**
- * Whether a monthly bill cannot be turned into kWh yet, by the rule of the
- * server's converter: a tariff of `TARIFF_KEYS` has no value, or the fixed
- * fee of the smallest tier at or above the connection power is missing or
- * has no value. Before the connection power is entered every tier must have
- * a value, and there must be at least one.
+ * Why a monthly bill cannot be turned into kWh: `tariffs` while a value the
+ * converter reads is missing, `connection` when the connection power is above
+ * the largest fixed fee tier (above it the regulator prices the connection by
+ * measured power, which a bill amount does not tell).
  */
-export function tariffsPending(
+export type BillBlock =
+    | { kind: 'tariffs' }
+    | { kind: 'connection'; maxKw: number };
+
+/**
+ * What stops a monthly bill from being turned into kWh, by the rule of the
+ * server's converter, or null when nothing does. A tariff of `TARIFF_KEYS`
+ * without a value blocks on the tariffs; so does the fixed fee of the
+ * smallest tier at or above the connection power when it has no value.
+ * Before the connection power is entered every tier must have a value, and
+ * there must be at least one.
+ */
+export function billBlock(
     index: ParameterIndex,
     connectionKw: number | null,
-): boolean {
+): BillBlock | null {
+    const pending: BillBlock = { kind: 'tariffs' };
+
     if (!TARIFF_KEYS.every((key) => hasValue(index, key))) {
-        return true;
+        return pending;
     }
 
     const tiers = fixedFeeTiers(index);
 
+    if (tiers.length === 0) {
+        return pending;
+    }
+
     if (connectionKw === null) {
-        return tiers.length === 0 || tiers.some((tier) => !tier.hasValue);
+        return tiers.some((tier) => !tier.hasValue) ? pending : null;
     }
 
     const covering = tiers
         .filter((tier) => tier.limitKw >= connectionKw)
         .sort((a, b) => a.limitKw - b.limitKw);
 
-    return covering.length === 0 || !covering[0].hasValue;
+    if (covering.length === 0) {
+        return {
+            kind: 'connection',
+            maxKw: Math.max(...tiers.map((tier) => tier.limitKw)),
+        };
+    }
+
+    return covering[0].hasValue ? null : pending;
+}
+
+/** Whether a monthly bill cannot be turned into kWh, for any reason. */
+export function tariffsPending(
+    index: ParameterIndex,
+    connectionKw: number | null,
+): boolean {
+    return billBlock(index, connectionKw) !== null;
 }

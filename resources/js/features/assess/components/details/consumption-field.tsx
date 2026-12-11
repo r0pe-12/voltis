@@ -3,6 +3,8 @@ import { useEffect, useId, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { copy } from '../../copy';
 import type { ConsumptionKind } from '../../lib/details-form';
+import { formatCompact } from '../../lib/numbers';
+import type { BillBlock } from '../../lib/parameters';
 import { CONSUMPTION_VALUE_ID, monthId } from './field-ids';
 import {
     describedBy,
@@ -31,8 +33,8 @@ type ConsumptionFieldProps = {
     text: string;
     monthlyTexts: string[];
     error?: string;
-    /** The tariffs the bill converter needs still wait for confirmation. */
-    tariffsPending: boolean;
+    /** What stops the bill from being turned into kWh, or null. */
+    billBlock: BillBlock | null;
     onKind: (kind: ConsumptionKind) => void;
     onText: (text: string) => void;
     onMonth: (index: number, text: string) => void;
@@ -49,7 +51,7 @@ export function ConsumptionField({
     text,
     monthlyTexts,
     error,
-    tariffsPending,
+    billBlock,
     onKind,
     onText,
     onMonth,
@@ -67,7 +69,7 @@ export function ConsumptionField({
     }, [kind]);
 
     const isBill = kind === 'bill_monthly_eur';
-    const showNote = isBill && tariffsPending;
+    const showNote = isBill && billBlock !== null;
     const field = copy.consumption.fields[kind];
 
     return (
@@ -111,7 +113,11 @@ export function ConsumptionField({
                         aria-hidden
                         className="mt-0.5 size-4 shrink-0"
                     />
-                    {copy.consumption.billPending}
+                    {billBlock?.kind === 'connection'
+                        ? copy.consumption.billAboveTiers(
+                              formatCompact(billBlock.maxKw, 1),
+                          )
+                        : copy.consumption.billPending}
                 </p>
             )}
             {isBill && (showNote || error !== undefined) && (

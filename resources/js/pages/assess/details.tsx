@@ -29,10 +29,7 @@ import type {
     DetailsForm,
 } from '@/features/assess/lib/details-form';
 import { parseLocaleNumber } from '@/features/assess/lib/numbers';
-import {
-    tariffsPending,
-    useParameters,
-} from '@/features/assess/lib/parameters';
+import { billBlock, useParameters } from '@/features/assess/lib/parameters';
 import {
     resolveRoofTarget,
     roofTargetFromMap,
@@ -357,14 +354,15 @@ export default function Details() {
                                     text={form.consumptionText}
                                     monthlyTexts={form.monthlyTexts}
                                     error={errors.consumption}
-                                    tariffsPending={
-                                        parameters.status !== 'loading' &&
-                                        tariffsPending(
-                                            index,
-                                            parseLocaleNumber(
-                                                form.connectionText,
-                                            ),
-                                        )
+                                    billBlock={
+                                        parameters.status === 'ready'
+                                            ? billBlock(
+                                                  index,
+                                                  parseLocaleNumber(
+                                                      form.connectionText,
+                                                  ),
+                                              )
+                                            : null
                                     }
                                     onKind={(value) =>
                                         changeConsumption(() =>

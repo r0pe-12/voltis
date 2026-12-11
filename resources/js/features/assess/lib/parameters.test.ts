@@ -6,6 +6,7 @@ import { parameters as parametersRoute } from '@/routes/api';
 import type { ParametersResponse } from '@/types/contracts';
 import {
     TARIFF_KEYS,
+    billBlock,
     indexParameters,
     resetParametersCache,
     tariffsPending,
@@ -169,6 +170,38 @@ describe('useParameters', () => {
 
         await waitFor(() => expect(result.current.status).toBe('failed'));
         expect(result.current.index).toEqual({ sources: {}, values: {} });
+    });
+});
+
+describe('billBlock', () => {
+    it('blocks a connection above the largest fixed fee tier, not the tariffs', () => {
+        expect(billBlock(confirmed, 40)).toEqual({
+            kind: 'connection',
+            maxKw: 34.5,
+        });
+        expect(billBlock(without('fixed_fee_monthly_le_8kw'), 40)).toEqual({
+            kind: 'connection',
+            maxKw: 34.5,
+        });
+        expect(
+            billBlock(indexParameters(parameters as ParametersResponse), 40),
+        ).toEqual({ kind: 'connection', maxKw: 34.5 });
+    });
+
+    it('blocks on the tariffs while a value the converter reads is missing', () => {
+        expect(billBlock(without('vat_rate'), 40)).toEqual({ kind: 'tariffs' });
+        expect(billBlock(without('fixed_fee_monthly_le_16kw'), 11)).toEqual({
+            kind: 'tariffs',
+        });
+        expect(billBlock({ sources: {}, values: {} }, null)).toEqual({
+            kind: 'tariffs',
+        });
+    });
+
+    it('does not block a connection a tier covers', () => {
+        expect(billBlock(confirmed, null)).toBeNull();
+        expect(billBlock(confirmed, 6.9)).toBeNull();
+        expect(billBlock(confirmed, 34.5)).toBeNull();
     });
 });
 
