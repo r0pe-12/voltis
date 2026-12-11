@@ -95,6 +95,10 @@ jobs:
         run: php artisan test --compact
 
       - name: Frontend checks
+        env:
+          # vitest loads vite.config.ts; laravel-vite-plugin refuses to start
+          # its dev server in CI unless told this is not a dev server.
+          LARAVEL_BYPASS_ENV_CHECK: '1'
         run: |
           npm run types:check
           npm run test
