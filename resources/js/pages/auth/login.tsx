@@ -5,8 +5,8 @@ import {
     pendingAssessmentId,
 } from '@/features/auth/continue-signed-in';
 import { LoginFlow } from '@/features/auth/login-flow';
-import heroDesktop from '@/features/auth/login-hero-1440.jpg';
-import heroPhone from '@/features/auth/login-hero-390.jpg';
+import heroDesktop from '@/features/auth/login-hero-1440.webp';
+import heroPhone from '@/features/auth/login-hero-390.webp';
 import { PendingRoofCard } from '@/features/auth/pending-roof-card';
 import { useAssessmentStore } from '@/stores/assessment';
 
@@ -84,6 +84,7 @@ export default function Login() {
                         />
                         <img
                             src={heroPhone}
+                            fetchPriority="high"
                             alt=""
                             aria-hidden="true"
                             className="absolute inset-0 size-full object-cover object-[50%_36%] lg:object-[56%_50%]"
