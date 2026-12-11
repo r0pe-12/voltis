@@ -4,7 +4,8 @@ const PHONE = '(max-width: 767px)';
 
 const DESKTOP = '(min-width: 768px)';
 
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+/** `motion` asks `(prefers-reduced-motion)`, the CSS `(prefers-reduced-motion: reduce)`. */
+const REDUCED_MOTION = /^\(prefers-reduced-motion(: reduce)?\)$/;
 
 /** Answers the phone and reduced-motion media queries; restore with `vi.restoreAllMocks()`. */
 export function setMedia({
@@ -20,7 +21,7 @@ export function setMedia({
                 ? phone
                 : query === DESKTOP
                   ? !phone
-                  : query === REDUCED_MOTION
+                  : REDUCED_MOTION.test(query)
                     ? reducedMotion
                     : false;
 
