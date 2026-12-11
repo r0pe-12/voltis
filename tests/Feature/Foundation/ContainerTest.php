@@ -146,25 +146,12 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         'PvgisClient' => [PvgisClient::class], // tok: pvgis-assess
         'AssessmentService' => [AssessmentService::class], // tok: pvgis-assess
         // Stream series
-        'OpenMeteoClient' => [OpenMeteoClient::class], // tok: series
-        'PvEngineClient' => [PvEngineClient::class], // tok: series
-        'SeriesFetcher' => [SeriesFetcher::class], // tok: series
         // Stream geocode-sources
-        'NominatimClient' => [NominatimClient::class], // tok: geocode-sources
-        'Geocoder' => [Geocoder::class], // tok: geocode-sources
         // Stream emapa
-        'EmapaClient' => [EmapaClient::class], // tok: emapa
         // Stream roof-geometry
-        'RoofGeometry' => [RoofGeometry::class], // tok: roof-geometry
-        'HorizonBuilder' => [HorizonBuilder::class], // tok: roof-geometry
         // Stream rules
-        'ExpertSystem' => [ExpertSystem::class], // tok: rules
         // Stream economics
-        'SavingsCalculator' => [SavingsCalculator::class], // tok: economics
-        'Co2Calculator' => [Co2Calculator::class], // tok: economics
-        'ConsumptionConverter' => [ConsumptionConverter::class], // tok: economics
         // Stream buildings-import
-        'BuildingRepository' => [BuildingRepository::class], // tok: buildings-import
         // Stream monitoring-api
         'Calibrator' => [Calibrator::class], // tok: monitoring-api
     ];
