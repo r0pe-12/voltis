@@ -35,8 +35,16 @@ class PostgisBuildingRepository implements BuildingRepository
 
     public function __construct(private EmapaClient $emapa) {}
 
-    public function at(float $lat, float $lng): ?BuildingAt
+    public function at(float $lat, float $lng, ?string $buildingId = null): ?BuildingAt
     {
+        $tilePoint = $buildingId === null ? null : $this->pointIn($buildingId, Geo::point($lat, $lng));
+
+        if ($tilePoint === null) {
+            $buildingId = null;
+        } else {
+            [$lat, $lng] = $tilePoint;
+        }
+
         $point = Geo::point($lat, $lng);
 
         if ($this->mayBeInMontenegro($point)) {
@@ -47,7 +55,31 @@ class PostgisBuildingRepository implements BuildingRepository
             }
         }
 
-        return $this->fromOverture($point);
+        return $this->fromOverture($point, $buildingId);
+    }
+
+    /**
+     * The point itself when it lies in the Overture building, else a point on
+     * its surface; null when there is no such building.
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    private function pointIn(string $buildingId, Expression $point): ?array
+    {
+        $inside = sprintf(
+            'CASE WHEN ST_Contains(geom, %1$s) THEN %1$s ELSE ST_PointOnSurface(geom) END',
+            $this->sql($point),
+        );
+
+        $found = DB::table('buildings')
+            ->where('id', $buildingId)
+            ->select([
+                $this->raw(sprintf('ST_Y(%s) as lat', $inside)),
+                $this->raw(sprintf('ST_X(%s) as lng', $inside)),
+            ])
+            ->first();
+
+        return $found === null ? null : [(float) $found->lat, (float) $found->lng];
     }
 
     /**
@@ -117,11 +149,12 @@ class PostgisBuildingRepository implements BuildingRepository
         );
     }
 
-    private function fromOverture(Expression $point): ?BuildingAt
+    private function fromOverture(Expression $point, ?string $buildingId): ?BuildingAt
     {
         $building = Building::query()
             ->select(['id', 'class', 'height', 'num_floors', 'roof_shape', 'roof_direction'])
             ->whereRaw($this->raw(sprintf('ST_Contains(geom, %s)', $this->sql($point))))
+            ->when($buildingId !== null, fn ($query) => $query->where('id', $buildingId))
             ->orderByRaw('ST_Area(geom)')
             ->orderBy('id')
             ->first();

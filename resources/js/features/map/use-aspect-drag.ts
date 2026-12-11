@@ -27,7 +27,8 @@ export function handleAt(
 /**
  * Turns the roof-side arrow while its handle is dragged with the mouse or a
  * finger: the side is the compass direction from the centre of the roof to
- * the pointer, in whole degrees. The map does not pan meanwhile.
+ * the pointer, in whole degrees. The map does not pan meanwhile; letting the
+ * mouse go anywhere, also outside the map, ends the drag.
  */
 export function useAspectDrag(
     map: MapLibreMap | null,
@@ -55,6 +56,7 @@ export function useAspectDrag(
 
             dragging = true;
             map.dragPan.disable();
+            window.addEventListener('mouseup', end);
         };
 
         const move = (event: PointerEvent): void => {
@@ -77,6 +79,7 @@ export function useAspectDrag(
 
             dragging = false;
             map.dragPan.enable();
+            window.removeEventListener('mouseup', end);
         };
 
         map.on('mousedown', start);

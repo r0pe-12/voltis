@@ -57,4 +57,19 @@ describe('useAspectDrag', () => {
         expect(onChange).not.toHaveBeenCalled();
         expect(fake.dragPan.disable).not.toHaveBeenCalled();
     });
+
+    it('gives the map back its panning when the mouse is let go outside it', () => {
+        fake.queryRenderedFeatures.mockReturnValue([
+            { properties: { part: 'handle' } },
+        ]);
+        renderHook(() => useAspectDrag(asMap(fake), polygon, onChange));
+
+        fake.emit('mousedown');
+        window.dispatchEvent(new MouseEvent('mouseup'));
+
+        expect(fake.dragPan.enable).toHaveBeenCalledTimes(1);
+
+        fake.emit('mousemove', over(destination(C, 234, 20)));
+        expect(onChange).not.toHaveBeenCalled();
+    });
 });

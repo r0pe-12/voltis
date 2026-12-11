@@ -23,10 +23,16 @@ export type BuildingPicker = {
 /**
  * Asks for the building at a clicked place. Only the newest click counts:
  * an answer that arrives after a newer click is dropped, so it can neither
- * replace the newer selection nor open "no building" over it.
+ * replace the newer selection nor open "no building" over it. The id of the
+ * building tile under the click goes along: in a tilted view the clicked
+ * place is the ground behind a tall building, not the building itself.
  */
 export function createBuildingPicker(
-    fetchBuilding: (lat: number, lng: number) => Promise<BuildingAtResponse>,
+    fetchBuilding: (
+        lat: number,
+        lng: number,
+        buildingId: string | null,
+    ) => Promise<BuildingAtResponse>,
 ): BuildingPicker {
     let newest = 0;
 
@@ -35,7 +41,11 @@ export function createBuildingPicker(
             const turn = ++newest;
 
             try {
-                const building = await fetchBuilding(lngLat[1], lngLat[0]);
+                const building = await fetchBuilding(
+                    lngLat[1],
+                    lngLat[0],
+                    tile?.id ?? null,
+                );
 
                 return turn === newest
                     ? { kind: 'found', building, tile }
@@ -66,10 +76,12 @@ function round6(value: number): number {
 export function fetchBuildingAt(
     lat: number,
     lng: number,
+    buildingId: string | null = null,
 ): Promise<BuildingAtResponse> {
     return apiGet<BuildingAtResponse>(at.url(), {
         lat: round6(lat),
         lng: round6(lng),
+        ...(buildingId === null ? {} : { building_id: buildingId }),
     });
 }
 

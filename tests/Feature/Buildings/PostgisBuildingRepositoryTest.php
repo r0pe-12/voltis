@@ -243,3 +243,30 @@ it('keeps one eMapa row per building across clicks', function (): void {
     $this->assertDatabaseCount('buildings_emapa', 1);
     $this->assertDatabaseCount('parcels', 1);
 });
+
+it('picks the building of the clicked tile when the clicked point lies behind it', function (): void {
+    $this->emapa->shouldReceive('buildingAt')->once()
+        ->withArgs(fn (float $lat, float $lng): bool => $lat > 42.4404 && $lat < 42.4406 && $lng > 19.2804 && $lng < 19.2806)
+        ->andReturnNull();
+    BuildingFixtures::insertOverture('ovt-tall', BuildingFixtures::rectangle(19.2804, 42.4404, 19.2806, 42.4406));
+
+    $building = $this->repository->at(42.4410, 19.2805, 'ovt-tall');
+
+    expect($building->source)->toBe('overture')
+        ->and($building->buildingId)->toBe('ovt-tall');
+});
+
+it('keeps the building of the clicked tile over a smaller one at the point', function (): void {
+    $this->emapa->shouldReceive('buildingAt')->once()->with(42.4405, 19.2805)->andReturnNull();
+    BuildingFixtures::insertOverture('ovt-big', BuildingFixtures::rectangle(19.2800, 42.4400, 19.2810, 42.4410));
+    BuildingFixtures::insertOverture('ovt-small', BuildingFixtures::rectangle(19.2804, 42.4404, 19.2806, 42.4406));
+
+    expect($this->repository->at(42.4405, 19.2805, 'ovt-big')->buildingId)->toBe('ovt-big');
+});
+
+it('falls back to the clicked point when the tile building is unknown', function (): void {
+    $this->emapa->shouldReceive('buildingAt')->once()->with(42.4405, 19.2805)->andReturnNull();
+    BuildingFixtures::insertOverture('ovt-here', BuildingFixtures::rectangle(19.2804, 42.4404, 19.2806, 42.4406));
+
+    expect($this->repository->at(42.4405, 19.2805, 'ovt-gone')->buildingId)->toBe('ovt-here');
+});
