@@ -151,7 +151,6 @@ it('throws NotImplemented from every method of a placeholder', function (?string
         // Stream economics
         // Stream buildings-import
         // Stream monitoring-api
-        'Calibrator' => [Calibrator::class], // tok: monitoring-api
     ];
 
     return $placeholders === [] ? ['no placeholder left' => [null]] : $placeholders;
