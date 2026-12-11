@@ -14,4 +14,4 @@ it('sends a magic link in the shape of magic-link.json', function (): void {
 
     $response->assertOk();
     expectMatchesContract($response, 'magic-link.json');
-})->skip('tok: auth-roofs');
+});
