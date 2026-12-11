@@ -1,12 +1,16 @@
 <?php
 
+use App\Jobs\FetchHourlySeries;
 use App\Mail\MagicLinkMail;
 use App\Models\User;
 use App\Services\Auth\MagicLinkBroker;
 use Carbon\CarbonImmutable;
+use Database\Seeders\ParametersSeeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
+use Tests\Feature\Roofs\RoofsFixtures;
 
 /**
  * GET /auth/consume/{token} signs the user in once and sends them to Moj krov;
@@ -154,3 +158,52 @@ it('remembers the sign-in and starts a new session', function (): void {
         ->assertCookie(Auth::guard('web')->getRecallerName());
     expect(session()->getId())->not->toBe($planted);
 });
+
+it('saves the roof from the assessment in the link', function (): void {
+    Queue::fake();
+    $this->seed(ParametersSeeder::class);
+    $assessment = RoofsFixtures::assessment();
+
+    $response = $this->get(issueLink(assessmentId: $assessment->id));
+
+    $response->assertRedirect('/moj-krov')->assertInertiaFlashMissing('warning');
+    $user = User::sole();
+    $this->assertAuthenticatedAs($user);
+    $roof = $user->roofs()->sole();
+    expect($assessment->fresh()->roof_id)->toBe($roof->id);
+    Queue::assertPushed(FetchHourlySeries::class, 1);
+});
+
+it('saves the roof even when the link is opened in another browser', function (): void {
+    Queue::fake();
+    $this->seed(ParametersSeeder::class);
+    $assessment = RoofsFixtures::assessment();
+    $url = issueLink(assessmentId: $assessment->id);
+    $this->flushSession();
+
+    $response = $this->get($url);
+
+    $response->assertRedirect('/moj-krov')->assertInertiaFlashMissing('warning');
+    $user = User::sole();
+    $this->assertAuthenticatedAs($user);
+    expect($assessment->fresh()->roof_id)->toBe($user->roofs()->sole()->id);
+    Queue::assertPushed(FetchHourlySeries::class, 1);
+});
+
+it('logs in but warns when the roof cannot be saved', function (Closure $assessmentId): void {
+    Queue::fake();
+    $this->seed(ParametersSeeder::class);
+
+    $response = $this->get(issueLink(assessmentId: $assessmentId()));
+
+    $response->assertRedirect('/moj-krov')
+        ->assertInertiaFlash('warning', 'Prijava je uspjela, ali krov iz procjene nije sačuvan. Napravi procjenu ponovo.');
+    $user = User::sole();
+    $this->assertAuthenticatedAs($user);
+    expect($user->roofs()->count())->toBe(0);
+    Queue::assertNothingPushed();
+})->with([
+    'not a uuid' => [fn (): string => 'abc'],
+    'unknown assessment' => [fn (): string => '0b8f6a52-3d0e-4c1a-9a43-7d1f0e2c5b61'],
+    'assessment without an outline' => [fn (): string => RoofsFixtures::assessment(['inputs.polygon' => null])->id],
+]);
