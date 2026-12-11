@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { submitAssessment } from '@/features/assess';
+import type { BillBlock } from '@/features/assess';
 import { fetchBuildingAt } from '@/features/map/building-picker';
 import { searchPlaces } from '@/features/map/geocode';
 import type { PlaceCandidate } from '@/features/map/geocode';
@@ -11,13 +12,13 @@ import type {
     BuildingAtResponse,
     ParametersResponse,
 } from '@/types/contracts';
-import { tariffsPendingFor } from './tariffs';
+import { billBlockFor } from './tariffs';
 
 /** What the chat engine needs from the outside world. */
 export type ChatDeps = {
     searchPlaces(query: string): Promise<PlaceCandidate[]>;
     fetchBuildingAt(lat: number, lng: number): Promise<BuildingAtResponse>;
-    loadTariffsPending(connectionKw: number): Promise<boolean>;
+    loadBillBlock(connectionKw: number): Promise<BillBlock | null>;
     submitAssessment(request: AssessRequest): Promise<AssessResponse>;
     visit(url: string): void;
     isPhone(): boolean;
@@ -26,13 +27,13 @@ export type ChatDeps = {
 export const realDeps: ChatDeps = {
     searchPlaces,
     fetchBuildingAt: (lat, lng) => fetchBuildingAt(lat, lng),
-    loadTariffsPending: async (connectionKw) => {
+    loadBillBlock: async (connectionKw) => {
         try {
             const response = await apiGet<ParametersResponse>(parameters.url());
 
-            return tariffsPendingFor(response, connectionKw);
+            return billBlockFor(response, connectionKw);
         } catch {
-            return true;
+            return { kind: 'tariffs' };
         }
     },
     submitAssessment,

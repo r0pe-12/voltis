@@ -148,7 +148,7 @@ export function toPhase(
         (s) => ({
             type: 'parameters',
             id: pendingId(s),
-            tariffsPending: false,
+            billBlock: null,
         }),
         () => ({ type: 'reply', value: answers.kind ?? 'kind:kwh_year' }),
         () => ({ type: 'text', text: answers.value ?? '5000' }),

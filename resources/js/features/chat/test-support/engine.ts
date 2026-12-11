@@ -23,7 +23,7 @@ export function fakeDeps() {
     return {
         searchPlaces: vi.fn(),
         fetchBuildingAt: vi.fn(),
-        loadTariffsPending: vi.fn().mockResolvedValue(true),
+        loadBillBlock: vi.fn().mockResolvedValue({ kind: 'tariffs' }),
         submitAssessment: vi.fn(),
         visit: vi.fn(),
         isPhone: vi.fn(() => false),

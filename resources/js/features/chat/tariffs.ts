@@ -1,13 +1,14 @@
-import { indexParameters, tariffsPending } from '@/features/assess';
+import { billBlock, indexParameters } from '@/features/assess';
+import type { BillBlock } from '@/features/assess';
 import type { ParametersResponse } from '@/types/contracts';
 
 /**
- * Whether the server cannot turn a monthly bill into kWh yet for this
- * connection power: the same rule `assess-ui` uses (decision N22).
+ * What stops the server from turning a monthly bill into kWh for this
+ * connection power, or null: the same rule `assess-ui` uses (decision N22).
  */
-export function tariffsPendingFor(
+export function billBlockFor(
     response: ParametersResponse,
     connectionKw: number,
-): boolean {
-    return tariffsPending(indexParameters(response), connectionKw);
+): BillBlock | null {
+    return billBlock(indexParameters(response), connectionKw);
 }

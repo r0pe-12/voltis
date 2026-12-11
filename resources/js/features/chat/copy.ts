@@ -4,6 +4,8 @@
  * text of the chat is written anywhere else.
  */
 
+import { formatCompact } from '@/features/assess';
+import type { BillBlock } from '@/features/assess';
 import type { RoofType } from '@/features/map/aspect';
 
 export type ChatReply = { value: string; label: string };
@@ -198,10 +200,17 @@ export const CHAT_COPY = {
         invalid: 'Upiši broj brojila (najviše 40 znakova) ili preskoči.',
     },
     consumptionKind: {
-        ask: (tariffsPending: boolean) =>
-            tariffsPending
-                ? 'Koliko struje trošiš? Izaberi kako ćeš upisati. Iznos računa još ne možemo pretvoriti u kWh jer tarife čekaju potvrdu, pa upiši kWh.'
-                : 'Koliko struje trošiš? Izaberi kako ćeš upisati.',
+        ask: (block: BillBlock | null) => {
+            const ask = 'Koliko struje trošiš? Izaberi kako ćeš upisati.';
+
+            if (block === null) {
+                return ask;
+            }
+
+            return block.kind === 'connection'
+                ? `${ask} Za priključke iznad ${formatCompact(block.maxKw, 1)} kW račun još ne pretvaramo u kWh. Upiši potrošnju u kWh.`
+                : `${ask} Iznos računa još ne možemo pretvoriti u kWh jer tarife čekaju potvrdu, pa upiši kWh.`;
+        },
     },
     consumptionValue: {
         ask: {

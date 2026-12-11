@@ -92,7 +92,7 @@ function emptyContext(surface: ChatSurface): ChatContext {
         consumptionValue: null,
         consumptionValues: null,
         hasDiscount: null,
-        tariffsPending: null,
+        billBlock: null,
         assessmentId: null,
     };
 }
@@ -361,7 +361,8 @@ function ask(turn: Turn, phase: ChatPhase, afterYes = false): void {
 function askConsumptionKind(turn: Turn, previous: ChatPhase): void {
     const { context } = turn;
 
-    if (context.tariffsPending === null) {
+    // `undefined` too: a conversation stored before the bill reason existed.
+    if (context.billBlock === null || context.billBlock === undefined) {
         turn.phase = previous;
         turn.emit({
             type: 'load_parameters',
@@ -372,8 +373,10 @@ function askConsumptionKind(turn: Turn, previous: ChatPhase): void {
         return;
     }
 
-    turn.say(CHAT_COPY.consumptionKind.ask(context.tariffsPending), [
-        ...(context.tariffsPending ? [] : [REPLY['kind:bill_monthly_eur']]),
+    const block = context.billBlock === 'none' ? null : context.billBlock;
+
+    turn.say(CHAT_COPY.consumptionKind.ask(block), [
+        ...(block === null ? [REPLY['kind:bill_monthly_eur']] : []),
         REPLY['kind:kwh_year'],
         REPLY['kind:kwh_monthly'],
     ]);
@@ -906,7 +909,7 @@ export function reduce(snapshot: ChatSnapshot, event: ChatEvent): Transition {
             const turn = new Turn(snapshot);
 
             turn.context.pending = null;
-            turn.context.tariffsPending = event.tariffsPending;
+            turn.context.billBlock = event.billBlock ?? 'none';
             advance(turn);
 
             return turn.done();

@@ -158,19 +158,19 @@ export function createChatEngine(deps: ChatDeps): ChatEngine {
             case 'load_parameters':
                 void track(
                     effect.id,
-                    deps.loadTariffsPending(effect.connectionKw),
+                    deps.loadBillBlock(effect.connectionKw),
                 ).then(
-                    (tariffsPending) =>
+                    (billBlock) =>
                         dispatch({
                             type: 'parameters',
                             id: effect.id,
-                            tariffsPending,
+                            billBlock,
                         }),
                     () =>
                         dispatch({
                             type: 'parameters',
                             id: effect.id,
-                            tariffsPending: true,
+                            billBlock: { kind: 'tariffs' },
                         }),
                 );
 

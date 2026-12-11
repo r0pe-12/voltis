@@ -1,5 +1,5 @@
 import type * as GeoJSON from 'geojson';
-import type { StatTile } from '@/features/assess';
+import type { BillBlock, StatTile } from '@/features/assess';
 import type { RoofType } from '@/features/map/aspect';
 import type { PlaceCandidate } from '@/features/map/geocode';
 import type {
@@ -74,7 +74,11 @@ export type ChatContext = {
     consumptionValue: number | null;
     consumptionValues: number[] | null;
     hasDiscount: boolean | null;
-    tariffsPending: boolean | null;
+    /**
+     * What stops a bill from being turned into kWh; `'none'` when nothing
+     * does, `null` until the parameters are loaded.
+     */
+    billBlock: BillBlock | 'none' | null;
     assessmentId: string | null;
 };
 
@@ -103,7 +107,7 @@ export type ChatEvent =
     | { type: 'building_failed'; id: number; status: number | null }
     | { type: 'map_selected'; selection: MapSelection; panelOpen: boolean }
     | { type: 'aspect_changed'; selection: MapSelection; deg: number | null }
-    | { type: 'parameters'; id: number; tariffsPending: boolean }
+    | { type: 'parameters'; id: number; billBlock: BillBlock | null }
     | { type: 'assessed'; id: number; result: AssessResponse }
     | {
           type: 'assess_failed';

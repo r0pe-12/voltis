@@ -60,7 +60,7 @@ describe('conversation: connection, consumption, result and pack', () => {
         const pending = reduce(waiting.snapshot, {
             type: 'parameters',
             id: waiting.snapshot.context.pending!.id,
-            tariffsPending: true,
+            billBlock: { kind: 'tariffs' },
         }).snapshot;
 
         expect(lastBot(pending).text).toBe(
@@ -74,11 +74,32 @@ describe('conversation: connection, consumption, result and pack', () => {
         const known = reduce(waiting.snapshot, {
             type: 'parameters',
             id: waiting.snapshot.context.pending!.id,
-            tariffsPending: false,
+            billBlock: null,
         }).snapshot;
 
         expect(lastBot(known).replies.map((r) => r.value)).toEqual([
             'kind:bill_monthly_eur',
+            'kind:kwh_year',
+            'kind:kwh_monthly',
+        ]);
+    });
+
+    it('says a bill is not converted above the largest connection tier', () => {
+        const waiting = reduce(toPhase('meter_number'), {
+            type: 'reply',
+            value: 'meter_skip',
+        });
+        const above = reduce(waiting.snapshot, {
+            type: 'parameters',
+            id: waiting.snapshot.context.pending!.id,
+            billBlock: { kind: 'connection', maxKw: 34.5 },
+        }).snapshot;
+
+        expect(lastBot(above).text).toBe(
+            'Koliko struje trošiš? Izaberi kako ćeš upisati. Za priključke iznad 34,5 kW račun još ne pretvaramo u kWh. Upiši potrošnju u kWh.',
+        );
+        expect(lastBot(above).text).not.toMatch(/tarife čekaju/);
+        expect(lastBot(above).replies.map((r) => r.value)).toEqual([
             'kind:kwh_year',
             'kind:kwh_monthly',
         ]);
