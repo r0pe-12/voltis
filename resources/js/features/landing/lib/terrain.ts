@@ -92,6 +92,23 @@ export function cityLabelOpacity(t: number): number {
     return clamp01((easeInOut(clamp01(t)) - 0.6) / 0.4);
 }
 
+/**
+ * On a phone the text and the buttons stand under the country: a city name
+ * fades out over the band above them (66 → 69 % of the height), so none
+ * shows through the lead (landing-7-crna-gora-390). A desktop keeps all.
+ */
+export function cityLabelBandOpacity(
+    y: number,
+    width: number,
+    height: number,
+): number {
+    if (width >= height) {
+        return 1;
+    }
+
+    return clamp01((0.69 * height - y) / (0.03 * height));
+}
+
 const lerp = (a: number, b: number, e: number): number => a * (1 - e) + b * e;
 
 /**
@@ -136,9 +153,10 @@ export function montenegroFlight(p: number): number {
 /**
  * The flight of chapter 7 (MOTION §2.4): from a look over Podgorica
  * `(x_P, 18, z_P + 26)`, high enough that the relief reads, up to the
- * whole country at `(4, 82, 74)` (a phone: `(−1, 118, 84)`, five units west
- * so the coast stays in the frame as in kadar-7-390), the aim moving from
- * Podgorica to the middle. `t` is the
+ * whole country at `(4, 82, 74)` (a phone: `(−3,7, 118, 84)` aimed at
+ * `(−5,7, 0, 2)`, which puts the cities where kadar-7-390 and
+ * landing-7-crna-gora-390 have them), the aim moving from Podgorica to the
+ * middle. `t` is the
  * flight, 0–1, eased in and out.
  */
 export function montenegroCamera(
@@ -148,8 +166,8 @@ export function montenegroCamera(
 ): { position: Vec3; target: Vec3; fov: number } {
     const e = easeInOut(clamp01(t));
     const [px, , pz] = podgorica;
-    const far: Vec3 = phone ? [-1, 118, 84] : [4, 82, 74];
-    const aim: Vec3 = phone ? [-3, 0, 6] : [2, 0, 6];
+    const far: Vec3 = phone ? [-3.7, 118, 84] : [4, 82, 74];
+    const aim: Vec3 = phone ? [-5.7, 0, 2] : [2, 0, 6];
 
     return {
         position: [

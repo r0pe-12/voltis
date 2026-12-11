@@ -102,7 +102,7 @@ Položaj kamere se interpolira između ključnih kadrova na granicama poglavlja,
 |---|---|---|---|---|---|---|
 | 1 | 0,00–0,12 | `Landing 1 · Zora · 1440` | (22, 9, 25) → (0, 2, 0) | 95°, −6° → 2°, 0,4 → 1,4 (ispod 0° svjetlo 0,05) | prozori svijetle; nebo `#070C17 → #1B2740`, sjaj zore 0,45 → 1 | naslov, uvod i dugmad vidljivi odmah, bez čekanja |
 | 2 | 0,12–0,28 | `Landing 2 · Sunce i sjenke · 1440` | (20, 11, 24) → (0, 2, 0) | 95° → 265°, `lerp(2, 8, t) + 52·sin(πt)`, 3,2 | sjenke prelaze preko krova i tla; prozori se gase do `t = 0,2`; nebo `#1B2740 → #6C7FA0` | vremenska traka 06:00–18:00 prati `t`; tri stavke sa izvorima |
-| 3 | 0,28–0,44 | `Landing 3 · Strana krova · 1440` | (14, 15, 19) → (0, 2, 0) | 180°, 45°, 3,2 | postolje `opacity = clamp(t/0,15)·clamp((1−t)/0,1)`; praćena ploha krova `sun-500`; strelica na tlu; kuća se okreće (2.5) | kartica: strana krova, procenat, trake |
+| 3 | 0,28–0,44 | `Landing 3 · Strana krova · 1440` | (14, 15, 19) → (0, 2, 0) | 180°, 45°, 3,2 | postolje `opacity = clamp(t/0,15)·clamp((1−t)/0,1)`; praćena ploha krova `sun-500`; strelica na tlu; kuća se okreće sa skrolom jug → jugoistok → istok → sjever (2.5) | kartica: strana krova, procenat, trake |
 | 4 | 0,44–0,60 | `Landing 4 · Paneli i tok energije · 1440` | (17, 10, 21) → (0, 2, 0) | 238°, 16°, 2,2 | paneli dolijeću (2.6); tok energije `t` 0,5–0,85; stub | čvorovi Krov → Kuća → Mreža; tooltip panela |
 | 5 | 0,60–0,74 | `Landing 5 · Realno vrijeme · 1440` | (21, 8, 24) → (0, 2,6, 0) | 205°, 32°, 2,0 | satelit `x = −16 + 6t`; nebo `#070C17 → #16223A` | grafikon (2.7) |
 | 6 | 0,74–0,88 | `Landing 6 · Zelena agenda · 1440` | (19, 9, 22) → (0, 2,2, 0) | 130°, 34°, 3,2 | tlo i drveće prelaze u zeleno (`t` 0–0,4); hemisfera sa zelenim tlom; nebo `#16283D → #3E6B73` | kartice CO₂ i CEDIS (2.8) |
@@ -141,21 +141,22 @@ Filmski izgled (`look=film`) mijenja samo svjetlo, boje i obradu slike, ne geome
 | Ivice | teren van granice gubi providnost i visinu od 34 do 49 jedinica od središta; ispod je ravan u boji `#060B15`; magla `Fog(#060B15, 118, 215)` |
 | Granica | cijev u boji `#FFAE1F`, bez tonskog mapiranja, pa je hvata sjaj |
 | Obrada | `ACESFilmicToneMapping`, ekspozicija 1,2; `UnrealBloomPass(0,5, 0,7, 0,9)` (u R3F: `Bloom` iz `@react-three/postprocessing`); vinjeta i zrno su DOM sloj preko platna (`#film` u prototipu) |
-| Mreža | 640 × 640 segmenata za snimke; na sajtu 256 × 256 uz normal mapu iz iste visinske slike |
+| Mreža | 640 × 640 segmenata (desktop i snimci, tjeme na svaki drugi piksel visinske slike od 1.280 px), telefon 448 × 448; ravno sjenčenje kao u prototipu, bez normal mape — svaka ploha hvata nisko sunce ili pada u sjenku kao u kadru |
 
 - Raspored (desktop): zemlja je u desnom dijelu kadra — `camera.setViewOffset(w, h, −0,17 w, −0,02 h, w, h)` — a naslov, opis i dugmad su lijevo, kao u poglavljima 1–6. Na telefonu nema pomjeraja: naslov gore, zemlja u sredini, dugmad ispod.
 - **Tačnost geografije:** kadar se poredi sa maskom kopna unutar OSM granice (`montenegro.html?mask=1`, ista kamera) alatom `scripts/provjera-konture.html`. Stanje 4.12.2026: desktop 100,0 % piksela linije granice leži na ivici maske (do 10 px na širini 2.880), telefon 97,5 % (do 4 px na širini 1.170); svijetlog kopna van maske nema (0,00 % i 0,13 %). Svaka nova verzija kadra (i eventualna obrada kroz `Generate`) mora proći istu provjeru prije upotrebe.
 - Obrada kroz pen.dev `Generate` (zamjena pozadine nad `prototypes/shots/montenegro-film/izvor-solo-*.png`) je zatražena, ali čeka limit generisanja na nalogu; zahtjevi stoje u okviru `Landing 7 · izvor i provjera konture`. Ciljni izgled do tada (i ako obrada ne prođe provjeru) je render `look=film`.
-- Kamera (`fov 30`, telefon 44): od pogleda nad Podgoricom `(x_P, 18, z_P + 26)` (dovoljno visoko da se reljef čita) do `(4, 82, 74)` (telefon `(−1, 118, 84)`, cilj `(−3, 0, 6)`, da obala ostane u kadru kao u `kadar-7-…-390`), cilj od Podgorice ka `(2, 0, 6)`; `e = easeInOut(t)`; let traje `t` 0,2–1.
+- Kamera (`fov 30`, telefon 44): od pogleda nad Podgoricom `(x_P, 18, z_P + 26)` (dovoljno visoko da se reljef čita) do `(4, 82, 74)` (telefon `(−3,7, 118, 84)`, cilj `(−5,7, 0, 2)`: gradovi stoje gdje i u `kadar-7-…-390` / `landing-7-crna-gora-390`, do ±4 px), cilj od Podgorice ka `(2, 0, 6)`; `e = easeInOut(t)`; let traje `t` 0,2–1. Telefon nema sjaj (§7), pa mu je ekspozicija 1,32 umjesto 1,2.
 - Prelaz iz scene kuće (vezan za skrol, bez reza): u `t` 0–0,3 poglavlja 7 kamera kuće se diže unazad i naviše (do `(30, 32, 38)`, cilj `(0, 0, 0)` na `t = 0,3`), magla se zatvara, a nebo, magla i platno kuće se pretapaju u noć `#060B15` (pozadina Crne Gore). Platno Crne Gore ulazi preko toga `opacity` 0 → 1 za `t` 0,2–0,38 (`--ease-in-out`); od `t = 0,38` scena kuće se ne crta.
 - Zastor iza teksta (desktop) je jači nego u poglavljima 1–6 na lijevoj ivici (`ink-950` 90 % → 60 % na 27 % → 0 na 44 %), jer naslov ulazi dok je reljef još pod njim.
-- Na sajtu se visinska mapa (jedna PNG slika ~1.280 px) pravi u build-u; pregledač ne povlači 25 pločica.
+- Na sajtu se visinska mapa pravi u build-u (`scripts/build-montenegro.ts`): puna 1.280 × 1.280 px, visine u koracima od 4 m (0,004 jedinice, ispod onoga što reljef pokazuje), svaki red PNG-a sa najboljim filterom → 1,19 MB (granica 1,2 MB; tekstura je van JS budžeta lijenog 3D-a). Pregledač ne povlači 25 pločica.
+- Nazivi gradova: IBM Plex Sans 600, 12 px, bijeli sa tamnim oreolom; na telefonu se naziv gasi u pojasu 66–69 % visine ekrana, da se ne vidi kroz tekst i dugmad ispod zemlje (kao u `landing-7-crna-gora-390`).
 - Atribucija je DOM tekst u donjem lijevom uglu scene (sloj `Atribucija scene`), ne dio slike: „© OpenStreetMap contributors · Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus)".
 - Dugme „Otvori mapu" vodi na `/mapa`; prelaz stranice je običan.
 
 ### 2.5 Poglavlje 3 — „Na koju stranu gleda tvoj krov?"
 
-Jezik je za obične ljude: nema riječi azimut, nagib ni kWh/kWp. Korisnik okreće kuću, a prikaz „koliko struje" se mijenja.
+Jezik je za obične ljude: nema riječi azimut, nagib ni kWh/kWp. Skrol okreće kuću kroz strane, korisnik je može okrenuti i sam, a prikaz „koliko struje" se mijenja.
 Procenti se računaju iz PVGIS tabele (SPEC §6.1, red za 30°) u odnosu na jug; tabela je podatak iz `parameters`/fixture-a, ne iz koda:
 
 | Strana krova | kWh/kWp (ne prikazuje se) | Prikaz | Rotacija grupe `house` oko Y |
@@ -174,9 +175,10 @@ Rotacija je oko Y u stepenima, kao u prototipu (`SIDES`).
 - **Trake:** četiri trake (jug, jugoistok, istok, sjever); izabrana je u boji `sun-500`, ostale bijele 45 %. Širina preko `scaleX`.
 - **Etiketa u sceni:** „KROV GLEDA NA JUG / JUGOISTOK / ISTOK / SJEVER"; tekst se mijenja uz `opacity` prelaz 150 ms.
 - **Praćena ploha i strelica:** ploha krova koja se prati je u boji `sun-500`, a na tlu ispred nje je strelica iste boje. Sunce stoji na jugu, pa je ploha jarka kad gleda na jug i u sjenci kad gleda na sjever — razlika se vidi i bez brojeva.
-- **Demo:** ako korisnik 1,5 s ne dira ništa po ulasku u poglavlje, kuća jednom prođe Jug → Jugoistok → Istok → Sjever → Jug (4 s). Prvi dodir prekida demo.
-- Skrol u ovom poglavlju ne okreće kuću; `touch-action: pan-y` na platnu da vertikalni skrol uvijek radi.
-- Izlaz iz poglavlja: okret koji je korisnik izabrao se zadržava i u prvih 30 % poglavlja 4 se kraćim putem vraća na jug (`--ease-in-out`); pri skrolu nazad u posljednjih 15 % poglavlja 2 kuća se isto tako okreće ka izabranoj strani. Kuća nikad ne skače.
+- **Skrol okreće kuću:** kuća se ne okreće sama (nema vremenske animacije ni demoa); okret prati izglađeni napredak `p` kroz poglavlje (lokalni `t`), skrol naprijed okreće, skrol nazad vraća. Ključne tačke `t → okret`: 0–0,15 jug (0°, dok izlazi postolje), 0,33–0,40 jugoistok (−45°), 0,58–0,65 istok (−90°), 0,85–1 sjever (−180°, isti smjer okretanja); između njih `--ease-in-out`, pa kuća kratko stoji na svakoj strani da se kartica pročita. Kartica, etiketa i radio dugmad prate stranu najbližu trenutnom okretu.
+- **Ručni okret se dodaje skrolu:** prevlačenje i segmenti mijenjaju okret korisnika koji se sabira sa okretom od skrola (segment: okret korisnika preuzme razliku do izabrane strane kraćim putem, ista opruga). Dalji skrol nastavlja da okreće od toga. `touch-action: pan-y` na platnu da vertikalni skrol uvijek radi.
+- Izlaz iz poglavlja: zbirni okret na kraju poglavlja (skrol + korisnik) se zadržava i u prvih 30 % poglavlja 4 se kraćim putem vraća na jug (`--ease-in-out`); pri skrolu nazad u posljednjih 15 % poglavlja 2 kuća se isto tako okreće ka okretu sa početka poglavlja 3. Kuća nikad ne skače.
+- Kadar `/?still=3&side=…` (§4, §6): kuća stoji okrenuta na zadatu stranu (okret korisnika poništi okret od skrola u sredini poglavlja).
 - Okviri: `Landing 3 · Strana krova · 1440`, `Landing 3 · Strana krova · stanje Istok · 1440`, `Landing 3 · Strana krova · 390`.
 
 ### 2.6 Poglavlje 4 — paneli i tok energije
@@ -320,7 +322,7 @@ Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna s
 | 3D dio (`three`, R3F, korišćeni dio drei) | lijeno, ≤ 250 KB gzip, poslije prvog prikaza (`requestIdleCallback` ili prvi skrol) |
 | Sličice u sekundi | 60 na desktopu, najmanje 30 na telefonu srednje klase |
 | Pozivi crtanja | ≤ 60 |
-| Trouglovi | ≤ 80.000 u sceni kuće; reljef Crne Gore 256 × 256 (≈ 131.000) je posebno platno i učitava se tek pred poglavlje 7 |
+| Trouglovi | ≤ 80.000 u sceni kuće; reljef Crne Gore 640 × 640 (≈ 819.000; telefon 448 × 448 ≈ 401.000) je posebno platno, crta se samo na promjenu skrola i učitava se tek pred poglavlje 7 |
 | Svjetla | 1 usmjereno sa sjenkom + 1 hemisferno + mapa okruženja (HDRI 1k, samo za osvjetljenje, ne kao pozadina) |
 | Teksture | do 1024 × 1024, KTX2 (Basis); telefon 512 × 512; ukupno 3D resursa (modeli, teksture, HDRI) ≤ 1,5 MB, lijeno |
 | Obrada slike | sjaj i vinjeta na desktopu; na telefonu samo vinjeta (DOM); bez dubinske oštrine na telefonu |

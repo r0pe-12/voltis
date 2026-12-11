@@ -2,8 +2,8 @@ import { motionValue } from 'motion/react';
 import { lazy, Suspense, useLayoutEffect, useMemo } from 'react';
 import type { ShowcaseSide } from '@/types/contracts';
 import type { ChapterId } from '../lib/chapters';
-import { chapterMid } from '../lib/chapters';
-import { SIDES, useRoofSide } from '../lib/roof-side';
+import { chapterMid, chapterProgress } from '../lib/chapters';
+import { SIDES, scrollTurnAt, useRoofSide } from '../lib/roof-side';
 import { SkyBackdrop } from '../story/sky-backdrop';
 import { StoryContext } from '../story/story-context';
 import SceneCanvas from './scene-canvas';
@@ -32,13 +32,16 @@ export default function StillFrame({
     );
 
     useLayoutEffect(() => {
-        const turn = SIDES.find((s) => s.id === side);
+        const turn = SIDES.find((s) => s.id === (side ?? 'south'));
 
         if (turn !== undefined) {
+            // The scroll turns the house in chapter 3; the visitor's turn
+            // takes up the rest to the side.
+            const scrollDeg = scrollTurnAt(chapterProgress(progress.get(), 3));
             useRoofSide.setState({ side: turn.id });
-            useRoofSide.getState().rotation.jump(turn.rotationDeg);
+            useRoofSide.getState().rotation.jump(turn.rotationDeg - scrollDeg);
         }
-    }, [side]);
+    }, [side, progress]);
 
     return (
         <StoryContext

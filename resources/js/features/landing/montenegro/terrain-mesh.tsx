@@ -1,14 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import {
-    BufferAttribute,
-    Color,
-    DataTexture,
-    LinearFilter,
-    LinearMipmapLinearFilter,
-    ObjectSpaceNormalMap,
-    PlaneGeometry,
-    RGBAFormat,
-} from 'three';
+import { BufferAttribute, Color, PlaneGeometry } from 'three';
 import type { Vec3 } from '../lib/camera';
 import {
     filmColor,
@@ -25,8 +16,9 @@ import {
 /**
  * The real relief of Montenegro (MOTION §2.4, `look=film`): a grid from the
  * height map, three times as high, coloured by height inside and outside
- * the border, and a normal map from the same image for the detail between
- * the vertices. Data: public/landing/ (docs/design/ASSETS.md §3).
+ * the border, flat shaded as in the prototype, so every facet catches the
+ * low sun or falls into shadow (kadar-7). Data: public/landing/
+ * (docs/design/ASSETS.md §3).
  */
 
 /** `[lng, lat, population, city name, place]`, as the build script writes. */
@@ -221,6 +213,8 @@ function terrainGeometry(data: TerrainData, segments: number): PlaneGeometry {
     const position = geometry.attributes.position;
     const colors = new Float32Array(position.count * 4);
     const colour = new Color();
+    // Heights come in 4 m steps: a few hundred colours, each parsed once.
+    const palette = new Map<string, [number, number, number]>();
 
     for (let i = 0; i < position.count; i++) {
         const x = position.getX(i);
@@ -230,74 +224,28 @@ function terrainGeometry(data: TerrainData, segments: number): PlaneGeometry {
         const index = pixelIndex(data, px, py);
         const { units, land, metres } = shownHeight(data, index, x, z);
         position.setY(i, units);
-        colour.set(
-            filmColor(
-                metres,
-                data.inside[index] === 1,
-                land && inLake(px, py, metres),
-            ),
-        );
-        colors.set(
-            [colour.r, colour.g, colour.b, land ? 1 : 1 - edgeFade(x, z)],
-            i * 4,
-        );
+        const inside = data.inside[index] === 1;
+        const lake = land && inLake(px, py, metres);
+        const key = `${metres}|${inside ? 1 : 0}|${lake ? 1 : 0}`;
+        let rgb = palette.get(key);
+
+        if (rgb === undefined) {
+            colour.set(filmColor(metres, inside, lake));
+            rgb = [colour.r, colour.g, colour.b];
+            palette.set(key, rgb);
+        }
+
+        colors[i * 4] = rgb[0];
+        colors[i * 4 + 1] = rgb[1];
+        colors[i * 4 + 2] = rgb[2];
+        colors[i * 4 + 3] = land ? 1 : 1 - edgeFade(x, z);
     }
 
     geometry.setAttribute('color', new BufferAttribute(colors, 4));
+    // The shadow's normal bias still reads the vertex normals.
     geometry.computeVertexNormals();
 
     return geometry;
-}
-
-/**
- * Normals of the relief at every pixel of the height map, in object space
- * (the grid lies flat with +Y up), so the light finds the ridges between
- * the vertices. Rows go from the south up, as the plane's UVs do.
- */
-function normalTexture(data: TerrainData): DataTexture {
-    const { width } = data;
-    const step = TERRAIN.world / width;
-    const units = new Float32Array(width * width);
-
-    for (let row = 0; row < width; row++) {
-        for (let col = 0; col < width; col++) {
-            const index = row * width + col;
-            units[index] = shownHeight(
-                data,
-                index,
-                (col + 0.5) * step - TERRAIN.world / 2,
-                (row + 0.5) * step - TERRAIN.world / 2,
-            ).units;
-        }
-    }
-
-    const pixels = new Uint8Array(width * width * 4);
-    const at = (col: number, row: number) =>
-        units[
-            Math.min(width - 1, Math.max(0, row)) * width +
-                Math.min(width - 1, Math.max(0, col))
-        ];
-
-    for (let row = 0; row < width; row++) {
-        for (let col = 0; col < width; col++) {
-            const dx = (at(col + 1, row) - at(col - 1, row)) / (2 * step);
-            const dz = (at(col, row + 1) - at(col, row - 1)) / (2 * step);
-            const length = Math.hypot(dx, 1, dz);
-            const out = ((width - 1 - row) * width + col) * 4;
-            pixels[out] = ((-dx / length) * 0.5 + 0.5) * 255;
-            pixels[out + 1] = ((1 / length) * 0.5 + 0.5) * 255;
-            pixels[out + 2] = ((-dz / length) * 0.5 + 0.5) * 255;
-            pixels[out + 3] = 255;
-        }
-    }
-
-    const texture = new DataTexture(pixels, width, width, RGBAFormat);
-    texture.magFilter = LinearFilter;
-    texture.minFilter = LinearMipmapLinearFilter;
-    texture.generateMipmaps = true;
-    texture.needsUpdate = true;
-
-    return texture;
 }
 
 export function TerrainMesh({
@@ -307,21 +255,12 @@ export function TerrainMesh({
     data: TerrainData;
     segments: number;
 }) {
-    const { geometry, normalMap } = useMemo(
-        () => ({
-            geometry: terrainGeometry(data, segments),
-            normalMap: normalTexture(data),
-        }),
+    const geometry = useMemo(
+        () => terrainGeometry(data, segments),
         [data, segments],
     );
 
-    useEffect(
-        () => () => {
-            geometry.dispose();
-            normalMap.dispose();
-        },
-        [geometry, normalMap],
-    );
+    useEffect(() => () => geometry.dispose(), [geometry]);
 
     return (
         <>
@@ -329,10 +268,9 @@ export function TerrainMesh({
                 <meshStandardMaterial
                     vertexColors
                     transparent
+                    flatShading
                     roughness={1}
                     metalness={0}
-                    normalMap={normalMap}
-                    normalMapType={ObjectSpaceNormalMap}
                 />
             </mesh>
             {/* The dark ground the faded edges sink into. */}
