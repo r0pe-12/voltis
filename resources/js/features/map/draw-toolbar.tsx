@@ -79,7 +79,7 @@ function Instructions({
  * What to do while a roof is drawn and the way out of it: on desktop a card
  * at the bottom (`mapa-crtanje-1440.png`; drawing stops at the button next to
  * the search), on a phone a card at the top and a bar at the bottom with the
- * way out (`mapa-crtanje-390.png`).
+ * way out (`mapa-crtanje-390.png`). Placed in the box the page gives it.
  */
 export function DrawToolbar({
     state,
@@ -145,8 +145,8 @@ export function DrawToolbar({
     }
 
     return (
-        // Clear of the credits along the bottom of the map.
-        <div className="pointer-events-none absolute inset-x-0 bottom-10 flex justify-center px-4">
+        // The page keeps the box it stands in clear of the credits.
+        <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center px-4">
             <motion.section
                 aria-label="Crtanje krova"
                 className="pointer-events-auto flex w-full max-w-175 items-center gap-6 rounded-lg bg-card py-3.5 pr-3.5 pl-5 shadow-lg"
