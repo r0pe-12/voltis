@@ -5,12 +5,11 @@
  */
 
 import { Check } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import type { ReactNode, Ref } from 'react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+import { EASE_OUT, useReducedMotionPreference } from '../../lib/motion';
 
 /** `--duration-fast` in seconds. */
 const FAST_SECONDS = 0.15;
@@ -264,7 +263,7 @@ export function ChoiceCard({
     invalid = false,
     onSelect,
 }: ChoiceCardProps) {
-    const reduceMotion = useReducedMotion() === true;
+    const reduceMotion = useReducedMotionPreference();
 
     return (
         <label

@@ -1,7 +1,8 @@
 import { CircleCheck, LoaderCircle } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { useReducedMotionPreference } from '../../lib/motion';
 import { copy } from '../../copy';
 import type { StepState } from '../../lib/use-calculating-steps';
 
@@ -42,7 +43,7 @@ function StepIcon({ state }: { state: StepState }) {
 }
 
 function Block({ className }: { className: string }) {
-    const reduceMotion = useReducedMotion() === true;
+    const reduceMotion = useReducedMotionPreference();
 
     return (
         <motion.div
