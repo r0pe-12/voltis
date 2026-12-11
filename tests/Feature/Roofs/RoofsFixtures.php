@@ -4,6 +4,8 @@ namespace Tests\Feature\Roofs;
 
 use App\Models\Assessment;
 use App\Models\Roof;
+use App\Models\User;
+use App\Services\SavedRoofs\RoofFromAssessment;
 use App\Support\Geo;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +18,13 @@ use Illuminate\Support\Facades\File;
  */
 final class RoofsFixtures
 {
+    /**
+     * The middle of roof 2090/144, where its assessment was made.
+     */
+    public const float ROOF_LAT = 42.43226;
+
+    public const float ROOF_LNG = 19.27724;
+
     /**
      * docs/design/data/real-data.json, decoded.
      *
@@ -40,6 +49,19 @@ final class RoofsFixtures
         $ring = data_get(self::realData(), 'roof.outline_lonlat');
 
         return ['type' => 'Polygon', 'coordinates' => [$ring]];
+    }
+
+    /**
+     * A square of 0.001° (about 9,000 m², larger than the roof) with its lower
+     * left corner at 19.26 / 42.44, away from roof 2090/144.
+     *
+     * @return array{type: 'Polygon', coordinates: list<list<array{float, float}>>}
+     */
+    public static function squareAwayFromTheRoof(): array
+    {
+        return ['type' => 'Polygon', 'coordinates' => [[
+            [19.26, 42.44], [19.261, 42.44], [19.261, 42.441], [19.26, 42.441], [19.26, 42.44],
+        ]]];
     }
 
     /**
@@ -86,8 +108,8 @@ final class RoofsFixtures
         $attributes['kwp'] = 3.9;
         $attributes['tilt_deg'] = 30;
         $attributes['aspect_deg'] = 54;
-        $attributes['lat'] = 42.43226;
-        $attributes['lng'] = 19.27724;
+        $attributes['lat'] = self::ROOF_LAT;
+        $attributes['lng'] = self::ROOF_LNG;
         $attributes['kwh_year'] = 4994;
         $attributes['kwh_month'] = data_get($realData, 'pvgis.kwh_month');
         $attributes['specific_yield'] = 1280.4;
@@ -99,6 +121,16 @@ final class RoofsFixtures
         }
 
         return Assessment::factory()->create($attributes);
+    }
+
+    /**
+     * A roof of the user saved from the assessment (by default a new
+     * assessment()) the way POST /api/roofs saves it. Saving starts
+     * FetchHourlySeries, so the caller fakes the queue.
+     */
+    public static function roofFromAssessment(User $user, ?Assessment $assessment = null): Roof
+    {
+        return app(RoofFromAssessment::class)->save($user, ($assessment ?? self::assessment())->id)->roof;
     }
 
     /**

@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Api\Roofs;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Roofs\StoreRoofRequest;
 use App\Models\Roof;
 use App\Models\User;
+use App\Services\SavedRoofs\RoofFromAssessment;
 use App\Services\SavedRoofs\RoofPresenter;
+use App\Services\SavedRoofs\UnsavableAssessment;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The signed-in user's saved roofs. A roof is always looked up through its
@@ -32,11 +37,25 @@ final class RoofController extends Controller
     }
 
     /**
-     * POST /api/roofs (api.roofs.store).
+     * POST /api/roofs (api.roofs.store): saves the assessment as my roof
+     * (roof.json); 201 for a new roof, 200 when I had already saved it.
      */
-    public function store(): JsonResponse
+    public function store(StoreRoofRequest $request, RoofFromAssessment $saver, RoofPresenter $presenter): JsonResponse
     {
-        return response()->json(['message' => 'Nije implementirano'], 501);
+        $user = $this->user($request);
+        $assessmentId = $request->string('assessment_id')->toString();
+
+        try {
+            $saved = $saver->save($user, $assessmentId);
+        } catch (UnsavableAssessment $exception) {
+            Log::warning('roofs.unsavable_assessment', ['assessment_id' => $assessmentId, 'reason' => $exception->reason]);
+
+            throw ValidationException::withMessages(['assessment_id' => 'Ova procjena ne može da se sačuva kao krov.']);
+        }
+
+        $roof = $presenter->query($user)->findOrFail($saved->roof->id);
+
+        return response()->json($this->detail($user, $roof, $presenter), $saved->created ? 201 : 200);
     }
 
     /**
@@ -50,9 +69,7 @@ final class RoofController extends Controller
 
         Gate::authorize('view', $model);
 
-        $position = $user->roofs()->where('id', '<=', $model->id)->count();
-
-        return response()->json($presenter->withSources($presenter->detail($model, $position)));
+        return response()->json($this->detail($user, $model, $presenter));
     }
 
     /**
@@ -61,6 +78,19 @@ final class RoofController extends Controller
     public function destroy(): JsonResponse
     {
         return response()->json(['message' => 'Nije implementirano'], 501);
+    }
+
+    /**
+     * roof.json of one of my roofs loaded through RoofPresenter::query(); its
+     * position (for "Krov {n}") is the number of my roofs up to its id.
+     *
+     * @return array<string, mixed>
+     */
+    private function detail(User $user, Roof $roof, RoofPresenter $presenter): array
+    {
+        $position = $user->roofs()->where('id', '<=', $roof->id)->count();
+
+        return $presenter->withSources($presenter->detail($roof, $position));
     }
 
     /**
