@@ -27,6 +27,16 @@ describe('sun path', () => {
         });
     });
 
+    it('carries the sun over a chapter boundary without a jump', () => {
+        const before = sunAt(0.2799999);
+        const after = sunAt(0.28);
+
+        expect(after.azimuthDeg).toBeCloseTo(before.azimuthDeg, 2);
+        expect(after.elevationDeg).toBeCloseTo(before.elevationDeg, 2);
+        expect(after.intensity).toBeCloseTo(before.intensity, 2);
+        expect(sunAt(0.28 + 0.16 * 0.35).elevationDeg).toBeCloseTo(45);
+    });
+
     it('labels the time bar of chapter 2', () => {
         expect(timeOfDayLabel(0)).toBe('06:00');
         expect(timeOfDayLabel(1)).toBe('18:00');

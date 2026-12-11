@@ -95,22 +95,38 @@ export function cityLabelOpacity(t: number): number {
 const lerp = (a: number, b: number, e: number): number => a * (1 - e) + b * e;
 
 /**
- * Local progress of chapter 7 at which the Montenegro canvas takes over
- * from the house scene (MOTION §2.4); before it, the house fogs over.
+ * The hand-over from the house to Montenegro (MOTION §2.4), in local
+ * progress of chapter 7: the house lifts off and goes into a night fog over
+ * 0–0.3, the Montenegro canvas fades in over it from 0.2 to 0.38 (driven by
+ * the scroll, never a cut) and its camera flies from 0.2 to the end.
  */
-export const MONTENEGRO_FROM = 0.3;
+const HOUSE_FOG_UNTIL = 0.3;
+
+export const MONTENEGRO_FROM = 0.2;
+
+const MONTENEGRO_FULL = 0.38;
 
 /** How far the house scene has gone into the fog at `p`, 0–1. */
 export function houseFogAt(p: number): number {
-    return clamp01(chapterProgress(p, 7) / MONTENEGRO_FROM);
+    return clamp01(chapterProgress(p, 7) / HOUSE_FOG_UNTIL);
 }
 
-/** True once the Montenegro canvas is the one on screen. */
+/** Opacity of the Montenegro canvas over the house at `p`, 0–1. */
+export function montenegroOpacity(p: number): number {
+    return easeInOut(
+        clamp01(
+            (chapterProgress(p, 7) - MONTENEGRO_FROM) /
+                (MONTENEGRO_FULL - MONTENEGRO_FROM),
+        ),
+    );
+}
+
+/** True once the Montenegro canvas covers the house completely. */
 export function montenegroShown(p: number): boolean {
-    return chapterProgress(p, 7) >= MONTENEGRO_FROM;
+    return chapterProgress(p, 7) >= MONTENEGRO_FULL;
 }
 
-/** The camera's flight at `p`: from the swap to the end of the story. */
+/** The camera's flight at `p`: from the hand-over to the end of the story. */
 export function montenegroFlight(p: number): number {
     return clamp01(
         (chapterProgress(p, 7) - MONTENEGRO_FROM) / (1 - MONTENEGRO_FROM),
@@ -118,9 +134,11 @@ export function montenegroFlight(p: number): number {
 }
 
 /**
- * The flight of chapter 7 (MOTION §2.4): from a low look over Podgorica
- * `(x_P, 9, z_P + 16)` up to the whole country at `(4, 82, 74)` (a phone:
- * `(4, 118, 84)`), the aim moving from Podgorica to the middle. `t` is the
+ * The flight of chapter 7 (MOTION §2.4): from a look over Podgorica
+ * `(x_P, 18, z_P + 26)`, high enough that the relief reads, up to the
+ * whole country at `(4, 82, 74)` (a phone: `(−1, 118, 84)`, five units west
+ * so the coast stays in the frame as in kadar-7-390), the aim moving from
+ * Podgorica to the middle. `t` is the
  * flight, 0–1, eased in and out.
  */
 export function montenegroCamera(
@@ -130,19 +148,24 @@ export function montenegroCamera(
 ): { position: Vec3; target: Vec3; fov: number } {
     const e = easeInOut(clamp01(t));
     const [px, , pz] = podgorica;
-    const far: Vec3 = phone ? [4, 118, 84] : [4, 82, 74];
-    const aim: Vec3 = [2, 0, 6];
+    const far: Vec3 = phone ? [-1, 118, 84] : [4, 82, 74];
+    const aim: Vec3 = phone ? [-3, 0, 6] : [2, 0, 6];
 
     return {
         position: [
             lerp(px, far[0], e),
-            lerp(9, far[1], e),
-            lerp(pz + 16, far[2], e),
+            lerp(START_HEIGHT, far[1], e),
+            lerp(pz + START_BACK, far[2], e),
         ],
         target: [lerp(px, aim[0], e), 0, lerp(pz, aim[2], e)],
         fov: phone ? 44 : 30,
     };
 }
+
+/** Where the flight starts: above and south of Podgorica. */
+const START_HEIGHT = 18;
+
+const START_BACK = 26;
 
 /** Colours of `look=film` (MOTION §2.4). */
 const FILM = {

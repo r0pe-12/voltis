@@ -3,6 +3,8 @@ import { animate, motionValue } from 'motion/react';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { ShowcaseResponse, ShowcaseSide } from '@/types/contracts';
+import { activeChapter, chapterProgress } from './chapters';
+import { easeInOut } from './easing';
 
 /**
  * Chapter 3, „Na koju stranu gleda tvoj krov?" (MOTION §2.5): the sides of
@@ -123,6 +125,41 @@ export function nearestSide(rotationDeg: number): ShowcaseSide {
     }
 
     return best.id;
+}
+
+/**
+ * The house leaves the visitor's turn over the first part of chapter 4 and
+ * takes it up again over the end of chapter 2 (scrolling back), so it never
+ * snaps to the south at a boundary.
+ */
+const TURN_RELEASE = 0.3;
+
+const TURN_TAKE_UP = 0.15;
+
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+
+/**
+ * The turn of the house in the scene at progress `p`, in degrees: the
+ * visitor's whole turn in chapter 3, folded to the short way round, and
+ * eased back to the south (0) at the edges of the chapter.
+ */
+export function houseTurnAt(p: number, rotationDeg: number): number {
+    const chapter = activeChapter(p);
+    let weight = 0;
+
+    if (chapter === 3) {
+        weight = 1;
+    } else if (chapter === 4) {
+        weight = 1 - easeInOut(clamp01(chapterProgress(p, 4) / TURN_RELEASE));
+    } else if (chapter === 2) {
+        weight = easeInOut(
+            clamp01(
+                (chapterProgress(p, 2) - (1 - TURN_TAKE_UP)) / TURN_TAKE_UP,
+            ),
+        );
+    }
+
+    return weight === 0 ? 0 : wrap(rotationDeg) * weight;
 }
 
 /** The turn after dragging `dx` pixels from a turn of `startDeg`. */
