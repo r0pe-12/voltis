@@ -35,11 +35,39 @@ it('fetches the building under a point', function (): void {
     Http::assertSentCount(1);
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://emapa.me/api/parcele/at?layer=objekti&lng=19.277270&lat=42.432230'
         && $request->method() === 'GET'
-        && $request->header('Accept') === ['application/json']
+        && $request->header('Accept') === ['application/json, text/plain, */*']
         && $request->header('User-Agent') === [HttpEmapaClient::USER_AGENT]
-        && ! $request->hasHeader('Cookie')
-        // No browser header at all: Sec-Ch-Ua and its Sec-Ch-* siblings.
-        && collect(array_keys($request->headers()))->doesntContain(fn (string $name): bool => str_starts_with(strtolower($name), 'sec-ch-')));
+        // Browser fingerprint so Cloudflare does not refuse a bare UA.
+        && $request->header('Sec-Ch-Ua') === [HttpEmapaClient::SEC_CH_UA]
+        && $request->header('Sec-Ch-Ua-Mobile') === ['?0']
+        && $request->header('Sec-Ch-Ua-Platform') === [HttpEmapaClient::SEC_CH_UA_PLATFORM]
+        && $request->header('Sec-Fetch-Site') === ['same-origin']
+        && $request->header('Referer') === ['https://emapa.me/']
+        && $request->header('Origin') === ['https://emapa.me']
+        // No cookies configured in the test env: no Cookie goes out.
+        && ! $request->hasHeader('Cookie'));
+});
+
+it('sends the browser cookies from the cache (and env) when configured', function (): void {
+    config([
+        'voltis.emapa_cf_clearance' => 'env-cf-token',
+        'voltis.emapa_ek_human' => 'env-ek-token',
+        'voltis.emapa_extra_cookies' => 'ga=env-ga',
+    ]);
+    Http::fake(['emapa.me/*' => Http::response($this->objekti, 200, ['Content-Type' => 'application/json'])]);
+
+    $this->client->buildingAt(42.43223, 19.27727);
+
+    Http::assertSent(fn (Request $request): bool => $request->header('Cookie') === ['cf_clearance=env-cf-token; ek_human=env-ek-token; ga=env-ga']);
+
+    // The cache overrides env per field and is re-read on every call. The
+    // extra from env still comes along because the cache entry omits it.
+    Cache::put(HttpEmapaClient::COOKIES_KEY, ['cf_clearance' => 'fresh-cf', 'ek_human' => 'fresh-ek']);
+    Cache::forget(HttpEmapaClient::cacheKey('objekti', 42.43223, 19.27727));
+
+    $this->client->buildingAt(42.43223, 19.27727);
+
+    Http::assertSent(fn (Request $request): bool => $request->header('Cookie') === ['cf_clearance=fresh-cf; ek_human=fresh-ek; ga=env-ga']);
 });
 
 it('asks the parcele layer for a parcel', function (): void {

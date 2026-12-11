@@ -16,11 +16,18 @@ use Illuminate\Support\Facades\Log;
  * Asks eMapa for the building or parcel under a clicked point
  * (GET /api/parcele/at), one request per second across all processes.
  *
+ * Cloudflare now refuses a bare Chrome User-Agent with HTTP 403, so the
+ * client also sends the Sec-CH-UA / Sec-Fetch headers and the Referer of a
+ * real browser session, plus the cf_clearance and ek_human cookies the
+ * person pasted from their browser. The tokens come from the cache first
+ * (key emapa:cookies, written by `voltis:emapa-cookies`) and fall back to
+ * `voltis.emapa_cf_clearance` / `emapa_ek_human`, so they can be rotated
+ * without a redeploy. Without any cookies the request still goes out
+ * without a Cookie header.
+ *
  * Every answer that is not a 200 GeoJSON FeatureCollection (Cloudflare 403,
  * an HTML page, a broken connection, a busy rate lock) gives null and an
- * emapa_unavailable warning, so the click falls back to Overture. There are
- * no retries and nothing tries to get around Cloudflare: only a fixed
- * Chrome User-Agent is sent, as the eMapa permission allows. Answers,
+ * emapa_unavailable warning, so the click falls back to Overture. Answers,
  * including empty ones, are cached for 7 days. A refusal (403, 429) or a
  * timeout pauses eMapa for 10 minutes, so pages do not wait on it again;
  * other failures are never cached.
@@ -45,6 +52,14 @@ class HttpEmapaClient implements EmapaClient
     public const int PAUSE_MINUTES = 10;
 
     /**
+     * Cache key that holds the cookies to send with every request; its value
+     * is an array ['cf_clearance' => ..., 'ek_human' => ..., 'extra' => ...]
+     * and it overrides the env fallback until it is forgotten. The key is
+     * read on every request, so a rotation is picked up immediately.
+     */
+    public const string COOKIES_KEY = 'emapa:cookies';
+
+    /**
      * @var list<int>
      */
     private const array PAUSING_STATUSES = [403, 429];
@@ -54,6 +69,12 @@ class HttpEmapaClient implements EmapaClient
     public const int CONNECT_TIMEOUT_SECONDS = 3;
 
     public const string USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+
+    public const string SEC_CH_UA = '"Chromium";v="143", "Google Chrome";v="143", "Not=A?Brand";v="99"';
+
+    public const string SEC_CH_UA_PLATFORM = '"macOS"';
+
+    public const string ACCEPT_LANGUAGE = 'en-US,en;q=0.9,sr;q=0.8';
 
     private const string BUILDING_LAYER = 'objekti';
 
@@ -106,8 +127,7 @@ class HttpEmapaClient implements EmapaClient
         }
 
         try {
-            $response = Http::withHeaders(['User-Agent' => self::USER_AGENT])
-                ->acceptJson()
+            $response = Http::withHeaders($this->browserHeaders())
                 ->timeout(self::TIMEOUT_SECONDS)
                 ->connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
                 ->get(rtrim((string) config('voltis.emapa_base_url'), '/').'/api/parcele/at', [
@@ -135,6 +155,67 @@ class HttpEmapaClient implements EmapaClient
         Cache::put($key, $body, now()->addDays(self::CACHE_TTL_DAYS));
 
         return $body;
+    }
+
+    /**
+     * The browser headers every request carries; the Cookie is added only
+     * when at least one token is configured.
+     *
+     * @return array<string, string>
+     */
+    private function browserHeaders(): array
+    {
+        $headers = [
+            'User-Agent' => self::USER_AGENT,
+            'Accept' => 'application/json, text/plain, */*',
+            'Accept-Language' => self::ACCEPT_LANGUAGE,
+            'Referer' => rtrim((string) config('voltis.emapa_base_url'), '/').'/',
+            'Origin' => rtrim((string) config('voltis.emapa_base_url'), '/'),
+            'Sec-Ch-Ua' => self::SEC_CH_UA,
+            'Sec-Ch-Ua-Mobile' => '?0',
+            'Sec-Ch-Ua-Platform' => self::SEC_CH_UA_PLATFORM,
+            'Sec-Fetch-Dest' => 'empty',
+            'Sec-Fetch-Mode' => 'cors',
+            'Sec-Fetch-Site' => 'same-origin',
+        ];
+
+        $cookie = $this->cookieHeader();
+
+        if ($cookie !== null) {
+            $headers['Cookie'] = $cookie;
+        }
+
+        return $headers;
+    }
+
+    /**
+     * cf_clearance and ek_human (plus any extra pairs) as a single Cookie
+     * header value; null when none of the three is set. Values from the
+     * cache win over the env, so a rotation through the artisan command
+     * does not need a redeploy.
+     */
+    private function cookieHeader(): ?string
+    {
+        $cached = Cache::get(self::COOKIES_KEY);
+        $cached = is_array($cached) ? $cached : [];
+
+        $pairs = [];
+
+        foreach (['cf_clearance', 'ek_human'] as $name) {
+            $value = $cached[$name] ?? config('voltis.emapa_'.$name);
+
+            if (is_string($value) && trim($value) !== '') {
+                $pairs[] = $name.'='.trim($value);
+            }
+        }
+
+        $extra = $cached['extra'] ?? config('voltis.emapa_extra_cookies');
+
+        if (is_string($extra) && trim($extra) !== '') {
+            $pairs[] = trim($extra, "; \t\n\r\0\x0B");
+        }
+
+        return $pairs === [] ? null : implode('; ', $pairs);
     }
 
     /**

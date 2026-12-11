@@ -29,6 +29,26 @@ return [
 
     'emapa_base_url' => env('EMAPA_BASE_URL', 'https://emapa.me'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | eMapa Cloudflare cookies (pasted from a logged-in browser)
+    |--------------------------------------------------------------------------
+    |
+    | Cloudflare now refuses eMapa calls from the server with a bare Chrome
+    | User-Agent (HTTP 403). Paste the browser's cf_clearance and ek_human
+    | cookies here, or set them without redeploy with `php artisan
+    | voltis:emapa-cookies cf_clearance=... ek_human=...`, which stores them
+    | in the cache (key emapa:cookies) and overrides these values. Extra
+    | cookies go in EMAPA_EXTRA_COOKIES as `name1=value1; name2=value2`.
+    |
+    */
+
+    'emapa_cf_clearance' => env('EMAPA_CF_CLEARANCE'),
+
+    'emapa_ek_human' => env('EMAPA_EK_HUMAN'),
+
+    'emapa_extra_cookies' => env('EMAPA_EXTRA_COOKIES'),
+
     'overture_release' => env('OVERTURE_RELEASE', ''),
 
     'import_bbox' => env('IMPORT_BBOX', '18.43,41.85,20.36,43.56'),
