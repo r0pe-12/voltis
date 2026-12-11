@@ -19,6 +19,7 @@ import { chapterBlend, skyAt } from '../lib/sky';
 import { useStory } from '../story/story-context';
 import { House } from './house';
 import { SurfaceMaps } from './materials';
+import { Satellite } from './satellite';
 import { Surroundings } from './surroundings';
 import { SunDisc } from './sun-disc';
 import { SunLight } from './sun-light';
@@ -306,6 +307,7 @@ function Scene({
             <SunLight shadowMapSize={phone ? 1024 : 2048} />
             <House />
             <Surroundings />
+            <Satellite />
             <Suspense fallback={null}>
                 <SurfaceMaps phone={phone} />
                 {still && <StillReady />}
