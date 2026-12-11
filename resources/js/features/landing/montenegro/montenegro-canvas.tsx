@@ -1,5 +1,4 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import type { RefObject } from 'react';
 import {
     useCallback,
     useEffect,
@@ -23,15 +22,13 @@ import {
 import { LandingCanvas } from '../scene/landing-canvas';
 import { useStory } from '../story/story-context';
 import { BorderLine } from './border-line';
-import type { City } from './settlement-lights';
-import { cityLabels, CityLabels, SettlementLights } from './settlement-lights';
 import type { TerrainData } from './terrain-mesh';
 import { groundPoint, loadTerrain, TerrainMesh } from './terrain-mesh';
 
 /**
  * Chapter 7, Montenegro from the air (MOTION §2.4, prototypes/montenegro.html
- * ?look=film, kadar-7-crna-gora): the real relief, the border and the lights
- * of the settlements under a low warm sun from the sea. Its own lazy chunk
+ * ?look=film, kadar-7-crna-gora): the real relief and the border under a low
+ * warm sun from the sea, without points or names over it. Its own lazy chunk
  * and an opaque canvas; the glow pass runs on a desktop only. The camera
  * flies up from Podgorica as the chapter goes on.
  */
@@ -171,14 +168,10 @@ function Country({
     data,
     phone,
     still,
-    cities,
-    labels,
 }: {
     data: TerrainData;
     phone: boolean;
     still: boolean;
-    cities: City[];
-    labels: RefObject<(HTMLSpanElement | null)[]>;
 }) {
     const { progress } = useStory();
     const invalidate = useThree((state) => state.invalidate);
@@ -213,12 +206,6 @@ function Country({
             {/* The sun, the sky and the shadows are in the baked relief. */}
             <TerrainMesh data={data} onReady={onReliefReady} />
             <BorderLine data={data} />
-            <SettlementLights
-                data={data}
-                flight={flight}
-                cities={cities}
-                labels={labels}
-            />
             <FlightCamera podgorica={podgorica} flight={flight} />
             {!phone && <Bloom />}
             {still && reliefReady && <StillReady />}
@@ -242,11 +229,6 @@ export default function MontenegroCanvas({
         isPhone(window.innerWidth, window.innerHeight),
     );
     const [data, setData] = useState<TerrainData | null>(null);
-    const cities = useMemo(
-        () => (data === null ? [] : cityLabels(data)),
-        [data],
-    );
-    const labels = useRef<(HTMLSpanElement | null)[]>([]);
 
     useEffect(() => {
         const abort = new AbortController();
@@ -278,17 +260,10 @@ export default function MontenegroCanvas({
                 style={{ position: 'absolute', inset: 0 }}
             >
                 {data !== null && (
-                    <Country
-                        data={data}
-                        phone={phone}
-                        still={still}
-                        cities={cities}
-                        labels={labels}
-                    />
+                    <Country data={data} phone={phone} still={still} />
                 )}
             </LandingCanvas>
             <FilmLayer />
-            <CityLabels cities={cities} labels={labels} />
         </div>
     );
 }
