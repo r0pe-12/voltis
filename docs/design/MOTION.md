@@ -301,7 +301,7 @@ Provjera: `useReducedMotion()` iz `motion` i `matchMedia("(prefers-reduced-motio
 
 1. Prije učitavanja 3D dijela: probno pravljenje `webgl2`/`webgl` konteksta. Ako ne uspije → statični režim.
 2. Slab uređaj (`navigator.hardwareConcurrency <= 4` i `deviceMemory <= 4`, ili `saveData`) → statični režim.
-3. Tokom rada: drei `PerformanceMonitor`; ispod 30 fps duže od 2 s → prvo `dpr 1` i bez sjenki, zatim statični režim.
+3. Tokom rada: mjerač vremena kadra (`PerformanceGuard`); ispod 30 fps duže od 2 s → prvo `dpr 1` (sjenke ostaju), zatim i bez sjenki, zatim statični režim. Šejderi i teksture cijele scene (i onoga što se pojavljuje tek u kasnijim poglavljima) pripremaju se u prvom slobodnom trenutku nakon učitavanja, da se ne kompajliraju usred skrola.
 
 Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna slika po poglavlju (`<picture>`, AVIF/WebP, do 120 KB po slici, `loading="lazy"` osim prve). Slike se renderuju iz naše scene skriptom u build-u. Poglavlje 3 i dalje mijenja procenat i trake; kuća na slici se ne okreće (po jedna slika za svaku od četiri strane, ako budžet dozvoli).
 

@@ -1,7 +1,7 @@
 import { SoftShadows } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Fog, PerspectiveCamera } from 'three';
+import type { Fog, Material, PerspectiveCamera, Texture } from 'three';
 import {
     ACESFilmicToneMapping,
     Color,
@@ -64,13 +64,27 @@ const FOG_CLOSED_NEAR = 0;
 
 const FOG_CLOSED_FAR = 8;
 
-/** Below 30 fps for 2 s: first drop the resolution and shadows, then stop. */
+/**
+ * Below 30 fps for 2 s: step down a quality level (MOTION §6.3), and past
+ * the last one hand over to the static story.
+ */
 const SLOW_FRAME_S = 1 / 30;
 
 const SLOW_FOR_S = 2;
 
 /** Longer pauses between frames are idle time of demand rendering. */
 const IDLE_GAP_S = 0.25;
+
+/**
+ * The quality levels, from the full scene down: first the resolution goes
+ * to one pixel per CSS pixel (the look stays), then the shadows go too.
+ */
+type Quality = 0 | 1 | 2;
+
+const LOWEST_QUALITY: Quality = 2;
+
+/** Wait for an idle moment at most this long before warming the shaders. */
+const WARMUP_FALLBACK_MS = 600;
 
 function isPhone(width: number, height: number): boolean {
     return width < height;
@@ -272,6 +286,73 @@ function PerformanceGuard({ onSlow }: { onSlow: () => void }) {
 }
 
 /**
+ * Compiles the shaders and uploads the textures of the whole scene in an
+ * idle moment once the surface maps are in, also of what is still hidden
+ * (the panels, the satellite, the pole, the energy flow appear chapters
+ * later). Otherwise each would compile the moment it first shows, in the
+ * middle of the scroll, and stall a phone's frame for a tenth of a second.
+ * It sits in the Suspense of the surface maps, so it mounts only once they
+ * are in.
+ */
+function ShaderWarmup() {
+    const gl = useThree((state) => state.gl);
+    const scene = useThree((state) => state.scene);
+    const camera = useThree((state) => state.camera);
+
+    useEffect(() => {
+        let cancelled = false;
+        const warm = () => {
+            if (cancelled) {
+                return;
+            }
+
+            const materials = new Set<Material>();
+            scene.traverse((object) => {
+                const material = (object as { material?: Material | Material[] })
+                    .material;
+
+                if (Array.isArray(material)) {
+                    material.forEach((m) => materials.add(m));
+                } else if (material !== undefined) {
+                    materials.add(material);
+                }
+            });
+
+            for (const material of materials) {
+                for (const value of Object.values(material)) {
+                    if ((value as Texture | null)?.isTexture === true) {
+                        gl.initTexture(value as Texture);
+                    }
+                }
+            }
+
+            // Parallel where the browser has KHR_parallel_shader_compile.
+            void gl.compileAsync(scene, camera).catch(() => {});
+        };
+
+        const cancelIdle =
+            typeof window.requestIdleCallback === 'function'
+                ? window.cancelIdleCallback.bind(
+                      window,
+                      window.requestIdleCallback(warm, {
+                          timeout: WARMUP_FALLBACK_MS,
+                      }),
+                  )
+                : window.clearTimeout.bind(
+                      window,
+                      window.setTimeout(warm, WARMUP_FALLBACK_MS),
+                  );
+
+        return () => {
+            cancelled = true;
+            cancelIdle();
+        };
+    }, [gl, scene, camera]);
+
+    return null;
+}
+
+/**
  * Marks the still as ready once a few frames are drawn. It sits in the
  * Suspense of the surface maps, so it mounts only once they are in.
  */
@@ -300,13 +381,13 @@ function Scene({
     phone,
     follow,
     still,
-    reduced,
+    quality,
     onSlow,
 }: {
     phone: boolean;
     follow: boolean;
     still: boolean;
-    reduced: boolean;
+    quality: Quality;
     onSlow: () => void;
 }) {
     const { progress } = useStory();
@@ -325,7 +406,7 @@ function Scene({
 
     return (
         <>
-            {!phone && !reduced && (
+            {!phone && quality < 2 && (
                 <SoftShadows size={14} samples={10} focus={0.4} />
             )}
             <Atmosphere />
@@ -337,7 +418,7 @@ function Scene({
             <Satellite />
             <Suspense fallback={null}>
                 <SurfaceMaps phone={phone} />
-                {still && <StillReady />}
+                {still ? <StillReady /> : <ShaderWarmup />}
             </Suspense>
             {!still && <PerformanceGuard onSlow={onSlow} />}
         </>
@@ -356,13 +437,13 @@ export default function SceneCanvas({
             window.matchMedia('(hover: hover)').matches &&
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     }));
-    const [reduced, setReduced] = useState(false);
+    const [quality, setQuality] = useState<Quality>(0);
 
     const onSlow = () => {
-        if (reduced) {
+        if (quality === LOWEST_QUALITY) {
             onDegrade();
         } else {
-            setReduced(true);
+            setQuality((quality + 1) as Quality);
         }
     };
 
@@ -370,8 +451,8 @@ export default function SceneCanvas({
         <LandingCanvas
             aria-hidden="true"
             frameloop="demand"
-            dpr={reduced ? 1 : device.phone ? [1, 1.5] : [1, 2]}
-            shadows={!reduced}
+            dpr={quality > 0 ? 1 : device.phone ? [1, 1.5] : [1, 2]}
+            shadows={quality < 2}
             gl={{ alpha: true, antialias: true, preserveDrawingBuffer: still }}
             camera={{
                 fov: device.phone ? 58 : 35,
@@ -389,7 +470,7 @@ export default function SceneCanvas({
                 phone={device.phone}
                 follow={device.follow}
                 still={still}
-                reduced={reduced}
+                quality={quality}
                 onSlow={onSlow}
             />
         </LandingCanvas>
