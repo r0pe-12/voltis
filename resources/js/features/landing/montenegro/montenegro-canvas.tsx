@@ -75,18 +75,13 @@ function FlightCamera({
     useLayoutEffect(() => {
         const { width: w, height: h } = size;
 
-        // Desktop: the country in the right part, the text on the left
-        // (MOTION §2.4). A phone keeps the country in the middle as in
-        // kadar-7-crna-gora-390, which sits 14 % of the width further right
-        // than the prototype's centred view.
-        camera.setViewOffset(
-            w,
-            h,
-            (phone ? -0.14 : -0.17) * w,
-            phone ? 0 : -0.02 * h,
-            w,
-            h,
-        );
+        // Desktop: the country in the right part, the text on the left; a
+        // phone has no shift, the country in the middle (MOTION §2.4).
+        if (phone) {
+            camera.clearViewOffset();
+        } else {
+            camera.setViewOffset(w, h, -0.17 * w, -0.02 * h, w, h);
+        }
 
         invalidate();
     }, [camera, size, phone, invalidate]);

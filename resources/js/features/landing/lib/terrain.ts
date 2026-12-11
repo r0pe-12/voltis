@@ -131,9 +131,7 @@ export function montenegroCamera(
     const e = easeInOut(clamp01(t));
     const [px, , pz] = podgorica;
     const far: Vec3 = phone ? [4, 118, 84] : [4, 82, 74];
-    // The prototype aims a phone a little further north, so the whole
-    // country fits the narrow frame (kadar-7-crna-gora-390).
-    const aim: Vec3 = phone ? [2, 0, 2] : [2, 0, 6];
+    const aim: Vec3 = [2, 0, 6];
 
     return {
         position: [
