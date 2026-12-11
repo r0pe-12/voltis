@@ -352,9 +352,10 @@ describe('LandingStory', () => {
             host.querySelector('[data-story] > [data-story-pinned]'),
         ).not.toBeNull();
         expect(host.querySelector('[data-story-static]')).toBeNull();
-        expect(
-            host.querySelector('[data-slot="chat-panel"]'),
-        ).toHaveAttribute('data-variant', 'hero');
+        expect(host.querySelector('[data-slot="chat-panel"]')).toHaveAttribute(
+            'data-variant',
+            'hero',
+        );
 
         act(() => root?.unmount());
         host.remove();

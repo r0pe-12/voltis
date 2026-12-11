@@ -97,7 +97,7 @@ export function decodePng(buf: Uint8Array): PngImage {
     let height = 0;
     let channels: 3 | 4 = 3;
 
-    for (let at = SIGNATURE.length; at < buf.length; ) {
+    for (let at = SIGNATURE.length; at < buf.length;) {
         const length = view.getUint32(at);
         const type = String.fromCharCode(...buf.subarray(at + 4, at + 8));
         const body = buf.subarray(at + 8, at + 8 + length);
@@ -305,7 +305,10 @@ const TILES = 5;
 const MAX_PNG_BYTES = 1.2 * 1024 * 1024;
 
 async function main() {
-    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
+    const root = resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../../..',
+    );
     const downloads = mkdtempSync(join(tmpdir(), 'voltis-terrain-'));
     const tiles: { x: number; y: number; img: PngImage }[] = [];
 
@@ -342,7 +345,10 @@ async function main() {
         join(data, 'montenegro-border.geojson'),
     );
     const settlements = JSON.parse(
-        readFileSync(join(root, 'docs/design/data/settlements.geojson'), 'utf8'),
+        readFileSync(
+            join(root, 'docs/design/data/settlements.geojson'),
+            'utf8',
+        ),
     ) as GeoJSON.FeatureCollection;
     writeFileSync(
         join(data, 'settlements.json'),

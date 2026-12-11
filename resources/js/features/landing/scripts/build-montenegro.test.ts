@@ -57,7 +57,12 @@ describe('PNG', () => {
             height: 2,
             channels: 4,
             data: Uint8Array.from(
-                Array.from({ length: 4 }, () => [value, value + 1, 99, 255]).flat(),
+                Array.from({ length: 4 }, () => [
+                    value,
+                    value + 1,
+                    99,
+                    255,
+                ]).flat(),
             ),
         });
         const out = stitchTiles(
@@ -76,9 +81,9 @@ describe('PNG', () => {
         expect([out.width, out.height, out.channels]).toEqual([4, 4, 3]);
         expect(at(2, 2)).toEqual([40, 41, 0]);
         expect(at(1, 2)).toEqual([30, 31, 0]);
-        expect(out.data.filter((_, i) => i % 3 === 2).every((b) => b === 0)).toBe(
-            true,
-        );
+        expect(
+            out.data.filter((_, i) => i % 3 === 2).every((b) => b === 0),
+        ).toBe(true);
     });
 });
 
@@ -92,7 +97,13 @@ describe('slimSettlements', () => {
         ) as GeoJSON.FeatureCollection;
         const slim = slimSettlements(fc);
 
-        expect(slim[0]).toEqual([19.26211, 42.44152, 150799, 'Podgorica', 'city']);
+        expect(slim[0]).toEqual([
+            19.26211,
+            42.44152,
+            150799,
+            'Podgorica',
+            'city',
+        ]);
         expect(slim).toHaveLength(1013);
     });
 });
