@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { login } from '@/routes';
@@ -91,9 +91,15 @@ export function PackWizard({
 
     const updateForm: FormUpdate = (update) => setForm(update);
 
+    const top = useRef<HTMLDivElement>(null);
+
     const goTo = (target: WizardStep): void => {
         setDirection(target > step ? 1 : -1);
         setStep(target);
+        top.current?.scrollIntoView({
+            block: 'start',
+            behavior: reduceMotion ? 'auto' : 'smooth',
+        });
     };
 
     const makePdfs = (): void => {
@@ -115,7 +121,7 @@ export function PackWizard({
     const next = nextStep(progress);
 
     return (
-        <div className="flex flex-col gap-6">
+        <div ref={top} className="flex scroll-mt-20 flex-col gap-6">
             <PackStepper step={step} onBack={goTo} />
             <div className="grid gap-6 lg:grid-cols-[minmax(0,42.25rem)_26.25rem] lg:items-start">
                 <div className="flex min-w-0 flex-col gap-5">

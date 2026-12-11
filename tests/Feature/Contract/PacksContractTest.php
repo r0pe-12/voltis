@@ -11,7 +11,7 @@ it('creates a pack record in the shape of pack-record.json', function (): void {
 
     $response->assertCreated();
     expectMatchesContract($response, 'pack-record.json');
-})->skip('tok: cedis-pack');
+});
 
 it('lists pack records in the shape of packs.json', function (): void {
     $assessment = Assessment::factory()->showcase()->create();
@@ -23,7 +23,7 @@ it('lists pack records in the shape of packs.json', function (): void {
 
     $response->assertOk();
     expectMatchesContract($response, 'packs.json');
-})->skip('tok: cedis-pack');
+});
 
 it('updates a pack record in the shape of pack-record.json', function (): void {
     $assessment = Assessment::factory()->showcase()->create();
@@ -39,4 +39,4 @@ it('updates a pack record in the shape of pack-record.json', function (): void {
 
     $response->assertOk();
     expectMatchesContract($response, 'pack-record.json');
-})->skip('tok: cedis-pack');
+});
