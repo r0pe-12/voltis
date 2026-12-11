@@ -184,6 +184,29 @@ Scheduler (cron, svake minute):
 ili kao stalni proces `php artisan schedule:work`. Poslije svakog deploy-a:
 `php artisan queue:restart`.
 
+### 6.1 Konfiguracija servera (produkcija, dualcore)
+
+`deploy/` sadrži kopije onoga što stvarno radi na serveru (bez tajni):
+nginx vhost `deploy/nginx/voltis.simonovicp.com.conf` (HTTP/2, gzip, keš
+`/build/assets` godinu dana `immutable`, `.mjs` kao JavaScript, `/landing/` dan,
+`/tiles/` sat i bez gzip-a za `.pmtiles`) i systemd servisi
+`deploy/systemd/voltis-{queue,scheduler,pv-engine}.service`. Svaka izmjena na
+serveru ide i u ove fajlove. Instalacija (kao root):
+
+```sh
+cp deploy/nginx/voltis.simonovicp.com.conf /etc/nginx/sites-available/voltis.simonovicp.com
+ln -sf /etc/nginx/sites-available/voltis.simonovicp.com /etc/nginx/sites-enabled/
+nginx -t && systemctl reload nginx
+
+cp deploy/systemd/voltis-*.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now voltis-queue voltis-scheduler voltis-pv-engine
+```
+
+Sertifikat (`/etc/letsencrypt/live/voltis.simonovicp.com/`) pravi certbot
+(webroot `/var/www/voltis-acme`); PHP-FPM pool `voltis` sluša na
+`/run/php/php8.4-fpm-voltis.sock`.
+
 ## 7. Fajlovi van gita koje treba predati
 
 | Fajl | Lokalna putanja | Veličina | Obavezno |

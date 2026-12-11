@@ -1,0 +1,15 @@
+[Unit]
+Description=Voltis pv-engine (FastAPI, localhost:8001)
+After=network.target
+
+[Service]
+User=voltis
+Group=voltis
+WorkingDirectory=/var/www/voltis/pv-engine
+Environment=PATH=/home/voltis/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/voltis/.local/bin/uv run --no-dev --frozen uvicorn pv_engine.main:app --host 127.0.0.1 --port 8001
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

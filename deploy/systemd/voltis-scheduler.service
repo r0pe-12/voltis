@@ -1,0 +1,14 @@
+[Unit]
+Description=Voltis scheduler (schedule:work)
+After=network.target redis-server.service docker.service
+
+[Service]
+User=voltis
+Group=voltis
+WorkingDirectory=/var/www/voltis
+ExecStart=/usr/bin/php8.4 artisan schedule:work
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

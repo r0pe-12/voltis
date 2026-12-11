@@ -1,0 +1,14 @@
+[Unit]
+Description=Voltis queue worker (redis, queue default)
+After=network.target redis-server.service docker.service
+
+[Service]
+User=voltis
+Group=voltis
+WorkingDirectory=/var/www/voltis
+ExecStart=/usr/bin/php8.4 artisan queue:work redis --queue=default --sleep=3 --tries=3 --max-time=3600
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
