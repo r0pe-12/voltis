@@ -250,7 +250,7 @@ export default function MontenegroCanvas({
             <LandingCanvas
                 aria-hidden="true"
                 frameloop="demand"
-                dpr={phone ? [1, 1.5] : [1, 2]}
+                dpr={[1, 2]}
                 gl={{ antialias: true, preserveDrawingBuffer: still }}
                 camera={{ fov: phone ? 44 : 30, near: 0.5, far: 600 }}
                 onCreated={({ gl }) => {

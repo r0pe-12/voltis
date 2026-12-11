@@ -132,10 +132,22 @@ function bitmapTexture(bitmap: ImageBitmap): Texture {
     return texture;
 }
 
-function tile(texture: Texture, x: number, y: number): Texture {
+/**
+ * Anisotropic filtering for the maps seen at a glancing angle (the roof, the
+ * ground): without it their fine grooves shimmer and run into lines.
+ */
+const MAX_ANISOTROPY = 8;
+
+function tile(
+    texture: Texture,
+    x: number,
+    y: number,
+    anisotropy: number,
+): Texture {
     texture.wrapS = RepeatWrapping;
     texture.wrapT = RepeatWrapping;
     texture.repeat.set(x, y);
+    texture.anisotropy = anisotropy;
 
     return texture;
 }
@@ -173,13 +185,17 @@ export function SurfaceMaps({ phone }: { phone: boolean }) {
 
     useLayoutEffect(() => {
         const m = sceneMaterials;
+        const anisotropy = Math.min(
+            MAX_ANISOTROPY,
+            gl.capabilities.getMaxAnisotropy(),
+        );
 
-        tile(maps.roofNormal, 3, 1.5);
-        tile(maps.roofRoughness, 3, 1.5);
-        tile(maps.plasterNormal, 2, 1);
-        tile(maps.plasterRoughness, 2, 1);
-        tile(maps.woodNormal, 1, 1);
-        tile(maps.gravelNormal, 10, 10);
+        tile(maps.roofNormal, 3, 1.5, anisotropy);
+        tile(maps.roofRoughness, 3, 1.5, anisotropy);
+        tile(maps.plasterNormal, 2, 1, anisotropy);
+        tile(maps.plasterRoughness, 2, 1, anisotropy);
+        tile(maps.woodNormal, 1, 1, anisotropy);
+        tile(maps.gravelNormal, 10, 10, anisotropy);
 
         for (const roof of [m.roof, m.trackedRoof]) {
             roof.normalMap = maps.roofNormal;

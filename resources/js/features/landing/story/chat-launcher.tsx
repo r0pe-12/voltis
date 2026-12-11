@@ -42,8 +42,9 @@ function useHydrated(): boolean {
 }
 
 /**
- * The floating „Pitaj Voltis" button of the landing (a pill from `lg` up, a
- * circle on a phone) and the panel it opens over the scene. The panel grows
+ * The floating „Pitaj Voltis" button of the landing (a white pill from `lg`
+ * up; on a phone a small dark glass disc that does not pull the eye from the
+ * scene) and the panel it opens over the scene. The panel grows
  * from the button's corner; Esc or the button closes it. It is not modal:
  * the story scrolls on under it. What is inside is `<ChatPanel>`.
  * `className` places the launcher: in a corner of the pinned frame, or
@@ -140,11 +141,11 @@ export function ChatLauncher({ className }: { className?: string }) {
                 onPointerEnter={() => void loadChatPanel()}
                 onFocus={() => void loadChatPanel()}
                 className={cn(
-                    'flex size-14 cursor-pointer items-center justify-center gap-3 rounded-full bg-white text-[15px] font-semibold text-ink-950 shadow-lg transition-colors duration-(--duration-fast) hover:bg-ink-50 lg:w-auto lg:justify-start lg:pr-6 lg:pl-2',
+                    'flex size-12 cursor-pointer items-center justify-center gap-3 rounded-full border border-white/20 bg-ink-900/75 text-[15px] font-semibold text-sun-400 shadow-md backdrop-blur-md transition-colors duration-(--duration-fast) hover:bg-ink-800/90 lg:size-14 lg:w-auto lg:justify-start lg:border-0 lg:bg-white lg:pr-6 lg:pl-2 lg:text-ink-950 lg:shadow-lg lg:backdrop-blur-none lg:hover:bg-ink-50',
                     focusRingClass('dark'),
                 )}
             >
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink-950 text-sun-500">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full lg:bg-ink-950 lg:text-sun-500">
                     <MessageCircle aria-hidden="true" className="size-5" />
                 </span>
                 <span className="max-lg:hidden">Pitaj Voltis</span>

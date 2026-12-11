@@ -20,6 +20,12 @@ describe('house camera', () => {
         ]);
     });
 
+    it('shifts the view on a phone so the house meets the text below it', () => {
+        expect(viewOffset(true, 390, 840)).toEqual([
+            390, 840, 0, 140, 390, 840,
+        ]);
+    });
+
     it('follows the mouse only at the top of the story', () => {
         expect(mouseYawPitch({ x: 1, y: 1 }, 0)).toEqual({
             yawDeg: 4,

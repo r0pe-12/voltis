@@ -64,7 +64,7 @@ export function ChapterNav({
         <>
             <nav
                 aria-label="Poglavlja"
-                className="absolute top-1/2 right-[22px] hidden -translate-y-[calc(50%+31px)] flex-col lg:flex"
+                className="pointer-events-auto absolute top-1/2 right-[22px] hidden -translate-y-[calc(50%+31px)] flex-col lg:flex"
             >
                 {CHAPTERS.map(({ id, navLabel }) => (
                     <button

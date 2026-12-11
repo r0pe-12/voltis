@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type {
     BufferGeometry,
+    DataTexture,
     InstancedMesh,
     MeshBasicMaterial,
     PointsMaterial,
@@ -9,7 +10,6 @@ import type {
 import {
     BoxGeometry,
     BufferAttribute,
-    CanvasTexture,
     Color,
     CircleGeometry,
     ConeGeometry,
@@ -19,12 +19,12 @@ import {
     Object3D,
     PlaneGeometry,
     Shape,
-    SRGBColorSpace,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { greenAt } from '../lib/green-agenda';
 import { houseChapterAt, skyAt } from '../lib/sky';
 import { useStory } from '../story/story-context';
+import { alphaTexture, gradientAt } from './alpha-texture';
 import { HOUSE } from './house';
 import { sceneMaterials } from './materials';
 import { Pedestal } from './pedestal';
@@ -218,33 +218,28 @@ function starGeometry(): Float32Array {
  * hide its lower part, so it shows as light between and above them. Its
  * strength is the glow of the DOM sky.
  */
-function dawnTexture(): CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 64;
-    const context = canvas.getContext('2d');
+function dawnTexture(): DataTexture {
+    return alphaTexture(256, 64, (u, v) => {
+        const up = gradientAt(
+            [
+                [0, 1],
+                [0.3, 0.55],
+                [0.65, 0.12],
+                [1, 0],
+            ],
+            v,
+        );
+        const across = gradientAt(
+            [
+                [0, 0],
+                [0.5, 1],
+                [1, 0],
+            ],
+            u,
+        );
 
-    if (context !== null) {
-        const up = context.createLinearGradient(0, 64, 0, 0);
-        up.addColorStop(0, 'rgba(255,255,255,1)');
-        up.addColorStop(0.3, 'rgba(255,255,255,0.55)');
-        up.addColorStop(0.65, 'rgba(255,255,255,0.12)');
-        up.addColorStop(1, 'rgba(255,255,255,0)');
-        context.fillStyle = up;
-        context.fillRect(0, 0, 256, 64);
-        context.globalCompositeOperation = 'destination-in';
-        const across = context.createLinearGradient(0, 0, 256, 0);
-        across.addColorStop(0, 'rgba(0,0,0,0)');
-        across.addColorStop(0.5, 'rgba(0,0,0,1)');
-        across.addColorStop(1, 'rgba(0,0,0,0)');
-        context.fillStyle = across;
-        context.fillRect(0, 0, 256, 64);
-    }
-
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
-
-    return texture;
+        return up * across;
+    });
 }
 
 /**

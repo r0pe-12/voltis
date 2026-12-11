@@ -59,16 +59,28 @@ export function houseCameraAt(p: number): { position: Vec3; target: Vec3 } {
 }
 
 /**
+ * Vertical field of view of the house scene. A phone's frame is narrow and
+ * tall: a narrower angle fills more of it with the house (the text sits
+ * under it, over the gradient), but in chapter 3 the turning house needs
+ * the wider one to stay whole. Per chapter 1–6 on a phone.
+ */
+export const HOUSE_FOV = {
+    phone: [54, 54, 58, 54, 54, 54],
+    desktop: 35,
+} as const;
+
+/**
  * Arguments of `camera.setViewOffset` (full width and height, offset x and
  * y, width and height): on a desktop the house moves into the right half,
- * on a phone into the upper part of the screen.
+ * on a phone into the upper part of the screen, low enough that the house
+ * meets the text and no band of empty sky is left between them.
  */
 export function viewOffset(
     phone: boolean,
     w: number,
     h: number,
 ): [number, number, number, number, number, number] {
-    return phone ? [w, h, 0, h / 5, w, h] : [w, h, -w / 5, h / 50, w, h];
+    return phone ? [w, h, 0, h / 6, w, h] : [w, h, -w / 5, h / 50, w, h];
 }
 
 /** The camera turns at most this far towards the pointer (chapter 1). */
