@@ -249,9 +249,11 @@ describe('LandingStory', () => {
 
         expect(useChatStore.getState().open).toBe(true);
         expect(launcher).toHaveAttribute('aria-expanded', 'true');
-        expect(
-            container.querySelector('[data-slot="chat-panel"]'),
-        ).toHaveAttribute('data-variant', 'hero');
+        await waitFor(() => {
+            expect(
+                container.querySelector('[data-slot="chat-panel"]'),
+            ).toHaveAttribute('data-variant', 'hero');
+        });
 
         fireEvent.keyDown(document.body, { key: 'Escape' });
 
@@ -352,10 +354,11 @@ describe('LandingStory', () => {
             host.querySelector('[data-story] > [data-story-pinned]'),
         ).not.toBeNull();
         expect(host.querySelector('[data-story-static]')).toBeNull();
-        expect(host.querySelector('[data-slot="chat-panel"]')).toHaveAttribute(
-            'data-variant',
-            'hero',
-        );
+        await waitFor(() => {
+            expect(
+                host.querySelector('[data-slot="chat-panel"]'),
+            ).toHaveAttribute('data-variant', 'hero');
+        });
 
         act(() => root?.unmount());
         host.remove();

@@ -8,7 +8,9 @@
  *     node resources/js/features/landing/scripts/check-budget.ts [--manifest=<path>]
  *
  * Reads the Vite manifest (default `public/build/manifest.json`), sums the
- * gzip sizes, prints them and exits with 1 when a budget is broken.
+ * gzip sizes, prints them and exits with 1 when a budget is broken. Other
+ * lazy loads of the page (the chat panel, loaded when it is opened) are
+ * printed as information: they are not part of the 3D budget.
  *
  * One file without relative imports, run by Node 24 directly; the pure
  * functions are exported for vitest and `main()` runs only when the file is
@@ -58,13 +60,20 @@ function staticClosure(
     return into;
 }
 
+/** The lazy 3D part: the landing's own canvases (scene, Montenegro, stills). */
+const THREE_D_PREFIX = 'resources/js/features/landing/';
+
+export const isThreeDLoad = (key: string): boolean =>
+    key.startsWith(THREE_D_PREFIX);
+
 const files = (manifest: Manifest, keys: Iterable<string>): string[] =>
     [...keys].map((key) => manifest[key].file);
 
 /**
  * The chunks of the first paint (the entries and their static imports,
- * recursively) and the lazy chunks (the landing page's dynamic imports and
- * their static imports that the first paint does not already have).
+ * recursively) and the lazy 3D chunks (the landing page's dynamic imports of
+ * its canvases and their static imports that the first paint does not
+ * already have).
  */
 export function collectChunks(
     manifest: Manifest,
@@ -79,7 +88,9 @@ export function collectChunks(
     const lazy = new Set<string>();
 
     for (const loaded of manifest[LANDING_PAGE]?.dynamicImports ?? []) {
-        staticClosure(manifest, loaded, initial, lazy);
+        if (isThreeDLoad(loaded)) {
+            staticClosure(manifest, loaded, initial, lazy);
+        }
     }
 
     return { initial: files(manifest, initial), lazy: files(manifest, lazy) };
@@ -153,7 +164,8 @@ function main() {
     console.log(`lazy ${lazyKb.toFixed(1)} KB gzip (budget ${LAZY_BUDGET_KB})`);
 
     for (const load of lazyLoads(manifest, ENTRIES)) {
-        console.log(`  ${load.name}: ${kb(load.files).toFixed(1)} KB`);
+        const note = isThreeDLoad(load.name) ? '' : ' (information)';
+        console.log(`  ${load.name}: ${kb(load.files).toFixed(1)} KB${note}`);
     }
 
     if (landingKb > INITIAL_BUDGET_KB || lazyKb > LAZY_BUDGET_KB) {
