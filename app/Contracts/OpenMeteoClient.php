@@ -20,6 +20,16 @@ interface OpenMeteoClient
     public function forecast(array $cells): array;
 
     /**
+     * The forecast of every cell with `$from < ts ≤ $to`, for a window that
+     * also reaches into the past (`start_date`/`end_date`): Open-Meteo serves
+     * the past hours from its archive of earlier forecasts.
+     *
+     * @param  list<string>  $cells  grid cells (App\Support\GridCell)
+     * @return array<string, list<WeatherHour>> cell ⇒ its hours
+     */
+    public function forecastBetween(array $cells, CarbonImmutable $from, CarbonImmutable $to): array;
+
+    /**
      * The satellite radiation of the cell between the two moments.
      *
      * @return list<RadiationHour>

@@ -209,3 +209,23 @@ it('throws SourceUnavailable when the satellite api fails', function () {
     ))->toThrow(SourceUnavailable::class, 'open-meteo-satellite');
     Http::assertSentCount(3);
 });
+
+it('asks the forecast of a window by utc days and keeps the hours inside it', function () {
+    Http::fake(['api.open-meteo.com/v1/forecast*' => Http::response(SeriesFixtures::forecast())]);
+
+    $hours = app(HttpOpenMeteoClient::class)->forecastBetween(
+        ['42.4375_19.2875'],
+        CarbonImmutable::parse('2026-11-21T10:00:00Z'),
+        CarbonImmutable::parse('2026-12-03T00:00:00Z'),
+    );
+
+    $window = $hours['42.4375_19.2875'];
+    expect($window)->toHaveCount(14 + 11 * 24)
+        ->and($window[0]->ts->toIso8601ZuluString())->toBe('2026-11-21T11:00:00Z')
+        ->and(end($window)->ts->toIso8601ZuluString())->toBe('2026-12-03T00:00:00Z');
+    Http::assertSentCount(1);
+    Http::assertSent(fn (Request $r) => $r['start_date'] === '2026-11-21'
+        && $r['end_date'] === '2026-12-03'
+        && ! isset($r['past_days']) && ! isset($r['forecast_days'])
+        && $r['timezone'] === 'GMT' && $r['wind_speed_unit'] === 'ms');
+});

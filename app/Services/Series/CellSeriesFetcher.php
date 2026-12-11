@@ -14,6 +14,7 @@ use App\Exceptions\SourceUnavailable;
 use App\Services\Sources\PvEngine\PvEngineWire;
 use App\Support\Parameters;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -49,15 +50,68 @@ class CellSeriesFetcher implements SeriesFetcher
     ) {}
 
     /**
+     * The hourly run: the forecast of yesterday, today and tomorrow and the
+     * satellite radiation of the last 24 hours, for every tracked roof.
+     *
      * @throws MissingParameter when a parameter of pv-engine has no value
      */
     public function run(): FetchReport
     {
         $now = CarbonImmutable::now('UTC');
         $to = $now->startOfHour();
-        $from = $to->subDay();
+
+        return $this->fetch(
+            $this->trackedRoofs->tracked(),
+            fn (array $cells): array => $this->openMeteo->forecast($cells),
+            $to->subDay(),
+            $to,
+            $now,
+        );
+    }
+
+    /**
+     * The same layers as run(), reaching $days back: the forecast from then to
+     * the end of tomorrow (UTC) and the satellite radiation from then to now,
+     * for every tracked roof or only the given one. Expected hours already
+     * stored stay as they are (HourlySeriesWriter); the source calls are the
+     * same as in one hourly run, one forecast call and one satellite call per
+     * cell, each over the longer window.
+     *
+     * @throws MissingParameter when a parameter of pv-engine has no value
+     */
+    public function backfill(int $days, ?int $roofId = null): FetchReport
+    {
+        $now = CarbonImmutable::now('UTC');
+        $to = $now->startOfHour();
+        $from = $to->subDays($days);
+        $forecastTo = $now->startOfDay()->addDays(2);
 
         $roofs = $this->trackedRoofs->tracked();
+
+        if ($roofId !== null) {
+            $roofs = $roofs->filter(fn (TrackedRoof $roof): bool => $roof->id === $roofId)->values();
+        }
+
+        return $this->fetch(
+            $roofs,
+            fn (array $cells): array => $this->openMeteo->forecastBetween($cells, $from, $forecastTo),
+            $from,
+            $to,
+            $now,
+        );
+    }
+
+    /**
+     * Both layers for the roofs: the forecast as $forecastOf fetches it and
+     * the satellite radiation for `$from < ts ≤ $to`.
+     *
+     * @param  Collection<int, TrackedRoof>  $roofs
+     * @param  Closure(list<string>): array<string, list<WeatherHour>>  $forecastOf
+     *
+     * @throws MissingParameter when a parameter of pv-engine has no value
+     */
+    private function fetch(Collection $roofs, Closure $forecastOf, CarbonImmutable $from, CarbonImmutable $to, CarbonImmutable $now): FetchReport
+    {
         $roofsByCell = $this->byCell($roofs);
 
         if ($roofsByCell === []) {
@@ -70,7 +124,7 @@ class CellSeriesFetcher implements SeriesFetcher
             'model' => PvEngineWire::model($this->parameters),
         ];
 
-        $forecast = $this->forecast($roofsByCell, $engine, $now);
+        $forecast = $this->forecast($roofsByCell, $forecastOf, $engine, $now);
         $satellite = $this->satellite($roofsByCell, $engine, $from, $to, $now);
 
         return $this->report(
@@ -82,20 +136,21 @@ class CellSeriesFetcher implements SeriesFetcher
     }
 
     /**
-     * The forecast layer: one Open-Meteo call for all cells, one pv-engine
-     * call for the cells that got hours. A cell fails when Open-Meteo fails,
+     * The forecast layer: one Open-Meteo call for all cells ($forecastOf),
+     * one pv-engine call for the cells that got hours. A cell fails when Open-Meteo fails,
      * when it got no hour, or when pv-engine fails.
      *
      * @param  array<string, non-empty-list<TrackedRoof>>  $roofsByCell
+     * @param  Closure(list<string>): array<string, list<WeatherHour>>  $forecastOf
      * @param  Engine  $engine
      * @return LayerResult
      */
-    private function forecast(array $roofsByCell, array $engine, CarbonImmutable $now): array
+    private function forecast(array $roofsByCell, Closure $forecastOf, array $engine, CarbonImmutable $now): array
     {
         $cells = array_keys($roofsByCell);
 
         try {
-            $forecast = $this->openMeteo->forecast($cells);
+            $forecast = $forecastOf($cells);
         } catch (SourceUnavailable $e) {
             $this->layerFailed(self::FORECAST, $cells, $e);
 

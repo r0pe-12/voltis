@@ -55,14 +55,51 @@ class HttpOpenMeteoClient implements OpenMeteoClient
     private const SATELLITE_MODEL = 'satellite_radiation_seamless';
 
     /**
-     * Open-Meteo answers several locations with a list in the order of the
-     * request and one location with a bare object; the returned coordinates
-     * are model grid points, so the cells are matched by position only.
+     * The forecast of yesterday, today and tomorrow (`past_days=1`,
+     * `forecast_days=2`).
      *
      * @param  list<string>  $cells
      * @return array<string, list<WeatherHour>>
      */
     public function forecast(array $cells): array
+    {
+        return $this->forecastOf($cells, ['past_days' => 1, 'forecast_days' => 2]);
+    }
+
+    /**
+     * The forecast hours with `$from < ts ≤ $to`. Open-Meteo is asked for the
+     * whole UTC days of both moments.
+     *
+     * @param  list<string>  $cells
+     * @return array<string, list<WeatherHour>>
+     */
+    public function forecastBetween(array $cells, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $forecast = $this->forecastOf($cells, [
+            'start_date' => $from->utc()->toDateString(),
+            'end_date' => $to->utc()->toDateString(),
+        ]);
+
+        return array_map(
+            fn (array $hours): array => array_values(array_filter(
+                $hours,
+                fn (WeatherHour $hour): bool => $hour->ts->greaterThan($from) && $hour->ts->lessThanOrEqualTo($to),
+            )),
+            $forecast,
+        );
+    }
+
+    /**
+     * One forecast call for all cells over the given range. Open-Meteo answers
+     * several locations with a list in the order of the request and one
+     * location with a bare object; the returned coordinates are model grid
+     * points, so the cells are matched by position only.
+     *
+     * @param  list<string>  $cells
+     * @param  array<string, string|int>  $range  `past_days`/`forecast_days` or `start_date`/`end_date`
+     * @return array<string, list<WeatherHour>>
+     */
+    private function forecastOf(array $cells, array $range): array
     {
         $cells = array_values(array_unique($cells));
 
@@ -76,8 +113,7 @@ class HttpOpenMeteoClient implements OpenMeteoClient
             'latitude' => implode(',', array_map(fn (array $centre): string => $this->coordinate($centre['lat']), $centres)),
             'longitude' => implode(',', array_map(fn (array $centre): string => $this->coordinate($centre['lng']), $centres)),
             'hourly' => implode(',', self::FORECAST_VARIABLES),
-            'past_days' => 1,
-            'forecast_days' => 2,
+            ...$range,
             'timezone' => 'GMT',
             'wind_speed_unit' => 'ms',
         ])->json();
