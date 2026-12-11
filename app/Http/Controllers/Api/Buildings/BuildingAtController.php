@@ -10,7 +10,8 @@ use Illuminate\Http\Request;
 
 /**
  * GET /api/buildings/at (api.buildings.at): the building at the clicked point,
- * from eMapa, else from Overture (design spec §5.3, §6.3), or 404.
+ * from eMapa, else from Overture (design spec §5.3, §6.3), or 404. The optional
+ * building_id is the Overture id of the building tile under the click.
  */
 class BuildingAtController extends Controller
 {
@@ -20,15 +21,21 @@ class BuildingAtController extends Controller
             [
                 'lat' => ['required', 'numeric', 'between:-90,90'],
                 'lng' => ['required', 'numeric', 'between:-180,180'],
+                'building_id' => ['nullable', 'string', 'max:255'],
             ],
             [],
             [
                 'lat' => 'geografska širina',
                 'lng' => 'geografska dužina',
+                'building_id' => 'zgrada',
             ],
         );
 
-        $building = $buildings->at((float) $validated['lat'], (float) $validated['lng']);
+        $building = $buildings->at(
+            (float) $validated['lat'],
+            (float) $validated['lng'],
+            $validated['building_id'] ?? null,
+        );
 
         if ($building === null) {
             return response()->json(['message' => 'Ovdje nema ucrtane zgrade.'], 404);

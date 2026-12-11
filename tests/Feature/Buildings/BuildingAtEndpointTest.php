@@ -123,6 +123,24 @@ it('returns a null height when eMapa does not know it', function (): void {
         ->and(array_keys($response->json('sources')))->toBe(['emapa']);
 });
 
+it('answers with the building of the clicked tile', function (): void {
+    $this->emapa->shouldReceive('buildingAt')->once()->andReturnNull();
+    BuildingFixtures::insertOverture('ovt-tall', BuildingFixtures::rectangle(19.2804, 42.4404, 19.2806, 42.4406));
+
+    $this->getJson('/api/buildings/at?lat=42.4410&lng=19.2805&building_id=ovt-tall')
+        ->assertOk()
+        ->assertJsonPath('source', 'overture')
+        ->assertJsonPath('building_id', 'ovt-tall');
+});
+
+it('rejects a building id that is not a short string', function (): void {
+    $this->emapa->shouldNotReceive('buildingAt');
+
+    $this->getJson('/api/buildings/at?lat=42.4410&lng=19.2805&building_id='.str_repeat('a', 256))
+        ->assertUnprocessable()
+        ->assertOnlyJsonValidationErrors(['building_id']);
+});
+
 it('says in Montenegrin that there is no building', function (): void {
     $this->emapa->shouldReceive('buildingAt')->once()->with(42.43226, 19.27724)->andReturnNull();
 

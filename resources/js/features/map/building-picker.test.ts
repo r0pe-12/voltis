@@ -46,13 +46,15 @@ function deferred<T>(): Deferred<T> {
 /** A picker whose answers the test gives, one per click, in click order. */
 function deferredPicker() {
     const answers: Deferred<BuildingAtResponse>[] = [];
-    const fetchBuilding = vi.fn((_lat: number, _lng: number) => {
-        const answer = deferred<BuildingAtResponse>();
+    const fetchBuilding = vi.fn(
+        (_lat: number, _lng: number, _buildingId: string | null) => {
+            const answer = deferred<BuildingAtResponse>();
 
-        answers.push(answer);
+            answers.push(answer);
 
-        return answer.promise;
-    });
+            return answer.promise;
+        },
+    );
 
     return {
         picker: createBuildingPicker(fetchBuilding),
@@ -77,8 +79,18 @@ describe('createBuildingPicker', () => {
             building: emapa,
             tile: TILE,
         });
-        // The API takes latitude first.
-        expect(fetchBuilding).toHaveBeenCalledWith(42.43223, 19.27727);
+        // The API takes latitude first, and the id of the tile under the click.
+        expect(fetchBuilding).toHaveBeenCalledWith(42.43223, 19.27727, 'abc');
+    });
+
+    it('asks by the clicked place alone off a building tile', async () => {
+        const { picker, answers, fetchBuilding } = deferredPicker();
+        const picked = picker.pick(A, null);
+
+        answers[0].resolve(emapa);
+        await picked;
+
+        expect(fetchBuilding).toHaveBeenCalledWith(42.43223, 19.27727, null);
     });
 
     it('reports a missing building on 404', async () => {
@@ -211,6 +223,18 @@ describe('fetchBuildingAt', () => {
         expect(apiGet).toHaveBeenCalledWith('/api/buildings/at', {
             lat: 42.432235,
             lng: 19.277271,
+        });
+    });
+
+    it('sends the id of the building tile under the click', async () => {
+        vi.mocked(apiGet).mockResolvedValue(overture);
+
+        await fetchBuildingAt(42.4323, 19.2772, 'ovt-1');
+
+        expect(apiGet).toHaveBeenCalledWith('/api/buildings/at', {
+            lat: 42.4323,
+            lng: 19.2772,
+            building_id: 'ovt-1',
         });
     });
 });
