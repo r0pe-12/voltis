@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { useShowcase } from '../data/use-showcase';
 import type { RenderMode } from '../lib/render-mode';
 import { detectRenderMode, probeEnvironment } from '../lib/render-mode';
@@ -21,7 +21,11 @@ export function LandingStory() {
 
     useEffect(() => {
         // The probe needs `window` and a WebGL context: after hydration only.
-        setMode(detectRenderMode(probeEnvironment()));
+        const detected = detectRenderMode(probeEnvironment());
+        // The scroll story is a large tree: rendered as a transition, React
+        // splits it into short slices instead of one long task (a fifth of a
+        // second on a phone) while the static story stays on screen.
+        startTransition(() => setMode(detected));
     }, []);
 
     return mode === 'scene' ? (
