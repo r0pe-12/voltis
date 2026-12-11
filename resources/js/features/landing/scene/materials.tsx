@@ -1,7 +1,11 @@
-import { useTexture } from '@react-three/drei';
-import { useLayoutEffect } from 'react';
-import type { Texture } from 'three';
-import { MeshStandardMaterial, RepeatWrapping } from 'three';
+import { useLoader, useThree } from '@react-three/fiber';
+import { useLayoutEffect, useMemo } from 'react';
+import {
+    ImageBitmapLoader,
+    MeshStandardMaterial,
+    RepeatWrapping,
+    Texture,
+} from 'three';
 import { chapterProgress } from '../lib/chapters';
 import { houseChapterAt } from '../lib/sky';
 
@@ -93,14 +97,40 @@ export function windowGlowAt(p: number): number {
     }
 }
 
-const TEXTURES = (size: 512 | 1024) => ({
-    roofNormal: `/landing/textures/roof-normal-${size}.webp`,
-    roofRoughness: `/landing/textures/roof-roughness-${size}.webp`,
-    plasterNormal: `/landing/textures/plaster-normal-${size}.webp`,
-    plasterRoughness: `/landing/textures/plaster-roughness-${size}.webp`,
-    woodNormal: `/landing/textures/wood-normal-${size}.webp`,
-    gravelNormal: `/landing/textures/gravel-normal-${size}.webp`,
-});
+const MAP_NAMES = [
+    'roof-normal',
+    'roof-roughness',
+    'plaster-normal',
+    'plaster-roughness',
+    'wood-normal',
+    'gravel-normal',
+] as const;
+
+const textureUrls = (size: 512 | 1024) =>
+    MAP_NAMES.map((name) => `/landing/textures/${name}-${size}.webp`);
+
+/**
+ * The maps are decoded off the main thread (`createImageBitmap`), so the
+ * first frames of the scene do not wait on six image decodes. The pixels are
+ * the ones `TextureLoader` gave: flipped as `flipY` does, no premultiplied
+ * alpha and no colour conversion (they are data, not colours).
+ */
+function configureLoader(loader: ImageBitmapLoader) {
+    loader.setOptions({
+        imageOrientation: 'flipY',
+        premultiplyAlpha: 'none',
+        colorSpaceConversion: 'none',
+    });
+}
+
+function bitmapTexture(bitmap: ImageBitmap): Texture {
+    const texture = new Texture(bitmap);
+    // An ImageBitmap is flipped when decoded; WebGL cannot flip it again.
+    texture.flipY = false;
+    texture.needsUpdate = true;
+
+    return texture;
+}
 
 function tile(texture: Texture, x: number, y: number): Texture {
     texture.wrapS = RepeatWrapping;
@@ -115,7 +145,31 @@ function tile(texture: Texture, x: number, y: number): Texture {
  * and puts them on the shared materials. Suspends until they are there.
  */
 export function SurfaceMaps({ phone }: { phone: boolean }) {
-    const maps = useTexture(TEXTURES(phone ? 512 : 1024));
+    const gl = useThree((state) => state.gl);
+    const bitmaps = useLoader(
+        ImageBitmapLoader,
+        textureUrls(phone ? 512 : 1024),
+        configureLoader,
+    );
+    const maps = useMemo(() => {
+        const [
+            roofNormal,
+            roofRoughness,
+            plasterNormal,
+            plasterRoughness,
+            woodNormal,
+            gravelNormal,
+        ] = bitmaps.map(bitmapTexture);
+
+        return {
+            roofNormal,
+            roofRoughness,
+            plasterNormal,
+            plasterRoughness,
+            woodNormal,
+            gravelNormal,
+        };
+    }, [bitmaps]);
 
     useLayoutEffect(() => {
         const m = sceneMaterials;
@@ -146,7 +200,10 @@ export function SurfaceMaps({ phone }: { phone: boolean }) {
         for (const material of Object.values(m)) {
             material.needsUpdate = true;
         }
-    }, [maps]);
+
+        // On the GPU now, before a chapter first draws them.
+        Object.values(maps).forEach((texture) => gl.initTexture(texture));
+    }, [gl, maps]);
 
     return null;
 }
