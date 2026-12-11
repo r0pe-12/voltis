@@ -11,7 +11,12 @@ export type Vec3 = [number, number, number];
 
 type CameraKey = { p: number; position: Vec3; target: Vec3 };
 
-/** Start shot of chapters 1–6; the end of chapter 6 holds its start. */
+/**
+ * Start shot of chapters 1–6; the end of chapter 6 holds its start. In
+ * chapter 7 the camera lifts off, up and back, while the house goes into the
+ * fog (local progress 0–0.3), so the flight over Montenegro carries on the
+ * same move.
+ */
 export const HOUSE_CAMERA_KEYS: readonly CameraKey[] = [
     { p: 0, position: [22, 9, 25], target: [0, 2, 0] },
     { p: 0.12, position: [20, 11, 24], target: [0, 2, 0] },
@@ -20,6 +25,7 @@ export const HOUSE_CAMERA_KEYS: readonly CameraKey[] = [
     { p: 0.6, position: [21, 8, 24], target: [0, 2.6, 0] },
     { p: 0.74, position: [19, 9, 22], target: [0, 2.2, 0] },
     { p: 0.88, position: [19, 9, 22], target: [0, 2.2, 0] },
+    { p: 0.916, position: [30, 32, 38], target: [0, 0, 0] },
 ];
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));

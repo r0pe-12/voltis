@@ -9,6 +9,14 @@ describe('sky', () => {
         });
     });
 
+    it('goes dark for the hand-over to Montenegro', () => {
+        expect(skyAt(0.88 + 0.12 * 0.3)).toMatchObject({
+            top: '#060B15',
+            bottom: '#060B15',
+            glow: 0,
+        });
+    });
+
     it('blends into the next chapter over the last 20 % of a range', () => {
         // The blend into chapter 2 is almost done.
         expect(skyAt(0.11999999)).toMatchObject({

@@ -1,4 +1,5 @@
 import type { Vec3 } from './camera';
+import { easeInOut } from './easing';
 import { houseChapterAt, mixHex } from './sky';
 
 /**
@@ -46,6 +47,36 @@ const PATH: readonly ((t: number) => [number, number, number])[] = [
 ];
 
 /**
+ * A chapter's sun takes over from where the previous chapter left it over
+ * this first part of its range, so the light and the shadows never jump at
+ * a boundary (chapter 2 ends with a low western sun, chapter 3 stands high
+ * in the south).
+ */
+const ENTER = 0.35;
+
+/** The signed shortest turn from one bearing to another, −180…180. */
+const turn = (from: number, to: number): number =>
+    ((((to - from + 180) % 360) + 360) % 360) - 180;
+
+/** Azimuth, elevation and base intensity at chapter `index`, `t`. */
+function pathAt(index: number, t: number): [number, number, number] {
+    const own = PATH[index](t);
+
+    if (index === 0 || t >= ENTER) {
+        return own;
+    }
+
+    const [az, el, base] = PATH[index - 1](1);
+    const w = easeInOut(clamp01(t / ENTER));
+
+    return [
+        az + turn(az, own[0]) * w,
+        lerp(el, own[1], w),
+        lerp(base, own[2], w),
+    ];
+}
+
+/**
  * The sun at progress `p`: the light fades in over the first 4.5° above the
  * horizon (0.05 below it) and turns from warm to white by 25°.
  */
@@ -56,7 +87,7 @@ export function sunAt(p: number): {
     color: string;
 } {
     const { index, t } = houseChapterAt(p);
-    const [azimuthDeg, elevationDeg, base] = PATH[index](t);
+    const [azimuthDeg, elevationDeg, base] = pathAt(index, t);
 
     return {
         azimuthDeg,

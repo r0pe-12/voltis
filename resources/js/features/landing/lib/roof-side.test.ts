@@ -3,6 +3,7 @@ import fixture from '@/fixtures/showcase.json';
 import type { ShowcaseResponse } from '@/types/contracts';
 import {
     dragRotation,
+    houseTurnAt,
     isHorizontalDrag,
     nearestSide,
     sidePercentages,
@@ -42,5 +43,15 @@ describe('roof side', () => {
         expect(isHorizontalDrag(10, 3)).toBe(true);
         expect(isHorizontalDrag(5, 1)).toBe(false);
         expect(isHorizontalDrag(10, 30)).toBe(false);
+    });
+
+    it('eases the turn back to the south after chapter 3', () => {
+        expect(houseTurnAt(0.36, -90)).toBe(-90);
+        expect(houseTurnAt(0.36, -360)).toBeCloseTo(0);
+        expect(houseTurnAt(0.44, -90)).toBeCloseTo(-90);
+        expect(houseTurnAt(0.44 + 0.16 * 0.15, -90)).toBeCloseTo(-45);
+        expect(houseTurnAt(0.44 + 0.16 * 0.3, -90)).toBeCloseTo(0);
+        expect(houseTurnAt(0.2, -90)).toBe(0);
+        expect(houseTurnAt(0.6, -90)).toBe(0);
     });
 });

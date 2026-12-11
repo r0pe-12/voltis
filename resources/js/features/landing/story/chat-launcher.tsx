@@ -1,12 +1,22 @@
 import { MessageCircle } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from 'react';
 import { focusRingClass } from '@/components/app-header';
-import { ChatPanel } from '@/components/chat-panel';
 import { cn } from '@/lib/utils';
 import { useChatStore } from '@/stores/chat';
 
 const PANEL_ID = 'voltis-asistent';
+
+const loadChatPanel = () => import('@/components/chat-panel');
+
+/**
+ * The chat panel (with its charts) loads when it is first wanted, not in the
+ * landing's first paint (MOTION §7 budget); pointing at or focusing the
+ * button starts the load early.
+ */
+const ChatPanel = lazy(() =>
+    loadChatPanel().then((module) => ({ default: module.ChatPanel })),
+);
 
 /** The `--ease-out` token; motion takes the curve as numbers. */
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -114,7 +124,9 @@ export function ChatLauncher({ className }: { className?: string }) {
                         }}
                         className="absolute right-0 bottom-[calc(100%+12px)] h-[min(560px,calc(100svh-10.5rem))] w-[min(420px,calc(100vw-2.5rem))] origin-bottom-right overflow-hidden rounded-xl bg-card text-card-foreground shadow-lg outline-none"
                     >
-                        <ChatPanel variant="hero" />
+                        <Suspense fallback={null}>
+                            <ChatPanel variant="hero" />
+                        </Suspense>
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -125,6 +137,8 @@ export function ChatLauncher({ className }: { className?: string }) {
                 aria-expanded={open}
                 aria-controls={PANEL_ID}
                 onClick={() => useChatStore.getState().setOpen(!open)}
+                onPointerEnter={() => void loadChatPanel()}
+                onFocus={() => void loadChatPanel()}
                 className={cn(
                     'flex size-14 cursor-pointer items-center justify-center gap-3 rounded-full bg-white text-[15px] font-semibold text-ink-950 shadow-lg transition-colors duration-(--duration-fast) hover:bg-ink-50 lg:w-auto lg:justify-start lg:pr-6 lg:pl-2',
                     focusRingClass('dark'),

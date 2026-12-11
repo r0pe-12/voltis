@@ -4,6 +4,8 @@ import {
     cityLabelOpacity,
     heightUnits,
     montenegroCamera,
+    montenegroOpacity,
+    montenegroShown,
     settlementSize,
     terrariumHeight,
 } from './terrain';
@@ -27,12 +29,24 @@ describe('terrain', () => {
         expect(cityLabelOpacity(1)).toBe(1);
     });
 
+    it('fades Montenegro in over the house with the scroll', () => {
+        const at = (t: number) => 0.88 + 0.12 * t;
+
+        expect(montenegroOpacity(at(0.19))).toBe(0);
+        expect(montenegroOpacity(at(0.29))).toBeCloseTo(0.5);
+        expect(montenegroOpacity(at(0.39))).toBe(1);
+        expect(montenegroShown(at(0.37))).toBe(false);
+        expect(montenegroShown(at(0.39))).toBe(true);
+    });
+
     it('flies up to the whole country', () => {
         const p: Vec3 = [-1.5, 0.4, 3.2];
 
-        expect(montenegroCamera(0, false, p).position).toEqual([-1.5, 9, 19.2]);
+        expect(montenegroCamera(0, false, p).position).toEqual([
+            -1.5, 18, 29.2,
+        ]);
         expect(montenegroCamera(1, false, p).position).toEqual([4, 82, 74]);
-        expect(montenegroCamera(1, true, p).position).toEqual([4, 118, 84]);
+        expect(montenegroCamera(1, true, p).position).toEqual([-1, 118, 84]);
         expect(montenegroCamera(1, true, p).fov).toBe(44);
         expect(montenegroCamera(1, false, p).fov).toBe(30);
     });

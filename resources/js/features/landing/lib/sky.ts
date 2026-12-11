@@ -1,6 +1,7 @@
 import { activeChapter, chapterProgress } from './chapters';
 import type { ChapterId } from './chapters';
 import { easeInOut } from './easing';
+import { houseFogAt } from './terrain';
 
 /**
  * The sky behind the house scene (MOTION §2.1, §2.2). It is not WebGL: the
@@ -78,8 +79,15 @@ export function chapterBlend(p: number, values: readonly number[]): number {
 }
 
 /**
+ * The night of the hand-over to Montenegro (chapter 7): the sky and the fog
+ * of the house darken to the background of the Montenegro canvas, so it
+ * fades in over the same colour.
+ */
+const HAND_OVER = '#060B15';
+
+/**
  * The sky at progress `p`. In chapter 1 the dawn glow grows from 45 % to
- * full strength.
+ * full strength; in chapter 7 it goes dark as the house fogs over.
  */
 export function skyAt(p: number): Sky {
     const { index, t } = houseChapterAt(p);
@@ -92,10 +100,12 @@ export function skyAt(p: number): Sky {
     const [nextTop, nextBottom, nextGlow] = SKY[next];
     const dawn = index === 0 ? 0.45 + 0.55 * t : 1;
 
+    const night = easeInOut(houseFogAt(p));
+
     return {
-        top: mixHex(top, nextTop, w),
-        bottom: mixHex(bottom, nextBottom, w),
-        glow: (glow + (nextGlow - glow) * w) * dawn,
+        top: mixHex(mixHex(top, nextTop, w), HAND_OVER, night),
+        bottom: mixHex(mixHex(bottom, nextBottom, w), HAND_OVER, night),
+        glow: (glow + (nextGlow - glow) * w) * dawn * (1 - night),
     };
 }
 

@@ -18,7 +18,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '../lib/camera';
 import { activeChapter } from '../lib/chapters';
 import { greenAt } from '../lib/green-agenda';
-import { isHorizontalDrag, useRoofSide } from '../lib/roof-side';
+import { houseTurnAt, isHorizontalDrag, useRoofSide } from '../lib/roof-side';
 import { useStory } from '../story/story-context';
 import { EnergyFlow } from './energy-flow';
 import { GridPole } from './grid-pole';
@@ -297,9 +297,9 @@ export function House() {
             // `rotation` turns the roof on the compass (its bearing is
             // 180° + rotation: east −90°, MOTION §2.5); three.js turns
             // counter-clockwise seen from above, so the group takes the
-            // negative and the east stays at +X (MOTION §2.1).
-            group.current.rotation.y =
-                activeChapter(p) === 3 ? -rotation.get() * DEG : 0;
+            // negative and the east stays at +X (MOTION §2.1). Out of
+            // chapter 3 it eases back to the south (`houseTurnAt`).
+            group.current.rotation.y = -houseTurnAt(p, rotation.get()) * DEG;
         }
 
         m.wood.color.lerpColors(WOOD, WOOD_WARM, greenAt(p));

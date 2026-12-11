@@ -18,7 +18,8 @@ import {
     chapterTextState,
     CHAPTERS,
 } from '../lib/chapters';
-import { montenegroShown } from '../lib/terrain';
+import { easeInOut } from '../lib/easing';
+import { houseFogAt, montenegroOpacity, montenegroShown } from '../lib/terrain';
 import { CHAPTER_CONTENT } from './chapter-list';
 import { ChapterNav, SkipStoryLink } from './chapter-nav';
 import { ChatLauncher } from './chat-launcher';
@@ -146,6 +147,15 @@ export function ScrollStory({
     const [montenegro, setMontenegro] = useState(() =>
         montenegroShown(progress.get()),
     );
+    // The hand-over to Montenegro follows the scroll (MOTION §2.4).
+    const montenegroFade = useTransform(progress, montenegroOpacity);
+    const houseFade = useTransform(montenegroFade, (o) => 1 - o);
+    // The house fades into the night sky as it fogs over, so its lights
+    // never shine through the dark of the hand-over.
+    const houseCanvasFade = useTransform(
+        progress,
+        (p) => 1 - easeInOut(houseFogAt(p)),
+    );
 
     useMotionValueEvent(progress, 'change', (p) => {
         setActive(activeChapter(p));
@@ -192,11 +202,12 @@ export function ScrollStory({
                 >
                     <SkipStoryLink />
                     <SkyBackdrop />
-                    <div
+                    <motion.div
                         aria-hidden="true"
+                        style={{ opacity: houseCanvasFade }}
                         className={cn(
-                            'absolute inset-0 transition-opacity duration-(--duration-base) ease-(--ease-in-out)',
-                            montenegro && 'opacity-0',
+                            'absolute inset-0',
+                            montenegro && 'invisible',
                         )}
                     >
                         {sceneWanted && (
@@ -204,29 +215,22 @@ export function ScrollStory({
                                 <SceneCanvas onDegrade={onDegrade} />
                             </Suspense>
                         )}
-                    </div>
-                    <div
-                        className={cn(
-                            'transition-opacity duration-(--duration-base) ease-(--ease-in-out)',
-                            montenegro && 'opacity-0',
-                        )}
-                    >
+                    </motion.div>
+                    <motion.div style={{ opacity: houseFade }}>
                         <SceneScrim />
-                    </div>
+                    </motion.div>
                     {montenegroWanted && (
-                        <div
+                        <motion.div
                             aria-hidden="true"
-                            className={cn(
-                                'pointer-events-none absolute inset-0 transition-opacity duration-(--duration-base) ease-(--ease-in-out)',
-                                !montenegro && 'opacity-0',
-                            )}
+                            style={{ opacity: montenegroFade }}
+                            className="pointer-events-none absolute inset-0"
                         >
                             <Suspense fallback={null}>
                                 <MontenegroCanvas />
                             </Suspense>
                             {/* Lighter than the scrim of the house: the country stays in view. */}
-                            <div className="absolute inset-0 bg-linear-to-t from-ink-950 from-24% via-ink-950/70 via-31% to-ink-950/0 to-42% lg:bg-linear-to-r lg:from-ink-950/85 lg:from-6% lg:via-ink-950/45 lg:via-22% lg:to-ink-950/0 lg:to-38%" />
-                        </div>
+                            <div className="absolute inset-0 bg-linear-to-t from-ink-950 from-24% via-ink-950/70 via-31% to-ink-950/0 to-42% lg:bg-linear-to-r lg:from-ink-950/90 lg:from-10% lg:via-ink-950/60 lg:via-27% lg:to-ink-950/0 lg:to-44%" />
+                        </motion.div>
                     )}
                     {CHAPTER_CONTENT.map(({ id, Content }) => (
                         <PinnedChapter
