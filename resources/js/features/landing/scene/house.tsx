@@ -19,11 +19,14 @@ import type { Vec3 } from '../lib/camera';
 import { activeChapter } from '../lib/chapters';
 import { isHorizontalDrag, useRoofSide } from '../lib/roof-side';
 import { useStory } from '../story/story-context';
+import { EnergyFlow } from './energy-flow';
+import { GridPole } from './grid-pole';
 import { Halo } from './halo';
 import { sceneMaterials, WINDOW_LIGHT, windowGlowAt } from './materials';
 import { pedestalOpacityAt } from './pedestal';
 import { seeded } from './random';
 import { SideArrow } from './side-arrow';
+import { SolarPanels } from './solar-panels';
 
 /**
  * The house (MOTION §2.1): a box 8 × 3 × 6 at the origin, a gable roof at 30°
@@ -342,6 +345,9 @@ export function House() {
                 receiveShadow
             />
             <SideArrow />
+            <SolarPanels />
+            <EnergyFlow />
+            <GridPole />
             {[...WINDOWS.map((w) => w.halo), CHIMNEY_TOP].map((at, i) => (
                 <Halo
                     key={i}
