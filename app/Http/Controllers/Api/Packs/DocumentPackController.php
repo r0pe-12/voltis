@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Packs;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Packs\StorePackRequest;
+use App\Http\Requests\Packs\UpdatePackRequest;
 use App\Models\Assessment;
 use App\Models\DocumentPack;
 use App\Models\User;
@@ -69,11 +70,23 @@ final class DocumentPackController extends Controller
     }
 
     /**
-     * PATCH /api/packs/{pack} (api.packs.update).
+     * PATCH /api/packs/{pack} (api.packs.update): merges the sent steps into
+     * my record (pack-record.json); `null` in `dates` clears a date. The route
+     * accepts only ids of 1–18 digits, so every id fits a bigint.
      */
-    public function update(): JsonResponse
+    public function update(UpdatePackRequest $request, string $pack, PackRecordPresenter $presenter): JsonResponse
     {
-        return response()->json(['message' => 'Nije implementirano'], 501);
+        $model = $this->user($request)->documentPacks()->findOrFail($pack);
+
+        /** @var array{step_status?: array<string, 'todo'|'done'>, dates?: array<string, string|null>} $validated */
+        $validated = $request->validated();
+
+        $model->forceFill([
+            'step_status' => array_replace($presenter->stepStatus($model->step_status), $validated['step_status'] ?? []),
+            'dates' => array_replace($presenter->dates($model->dates), $validated['dates'] ?? []),
+        ])->save();
+
+        return response()->json($presenter->present($model));
     }
 
     /**
