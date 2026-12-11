@@ -134,6 +134,7 @@ export const CHAT_COPY = {
         send: 'Pošalji',
         heroNote: 'Odgovori dolaze iz proračuna i propisa, ne iz nagađanja.',
         typing: 'Voltis piše…',
+        continueMap: 'Nastavi na mapi',
         log: 'Razgovor',
     },
     greeting: `Zdravo! Za dva minuta procijenićemo koliko struje može dati tvoj krov. ${ADDRESS_QUESTION}`,
