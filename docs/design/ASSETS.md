@@ -39,16 +39,19 @@ Ograničenja iz `MOTION.md` §7: teksture do 1024 × 1024 (KTX2), HDRI 1k, ukupn
 | Podatak | Izvor | Gdje se koristi u dizajnu | Atribucija |
 |---|---|---|---|
 | Granica Crne Gore, naselja | OpenStreetMap (`data/montenegro-border.geojson`, `data/settlements.geojson`) | Landing 7 | © OpenStreetMap contributors (ODbL) |
-| Visine terena | AWS Terrain Tiles (Mapzen; za Evropu EU-DEM, Copernicus) | Landing 7, mapa | Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus) |
+| Visine terena (mapa) | AWS Terrain Tiles (Mapzen; za Evropu EU-DEM, Copernicus) | mapa | Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus) |
+| Reljef Crne Gore (landing 7) | Copernicus DEM GLO-30 (30 m) i njegova maska vode (WBM), AWS open data `copernicus-dem-30m`; licenca „COP-DEM-GLO-30-F Full, Free & Open" (besplatno, i komercijalno, uz obavještenje) | Landing 7 | produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. + rečenica o odgovornosti iz licence (podnožje, /izvori) |
+| Boja tla (landing 7) | ESA WorldCover 10 m 2021 v200, AWS open data `esa-worldcover` (CC BY 4.0) | Landing 7 | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium |
 | Podloga mape i zgrade u prototipu | OpenFreeMap / OpenMapTiles, OpenStreetMap | ekrani mape | kao u SPEC §18 |
 | Parcela i objekat | eMapa | Detalji krova, Procjena, Moj krov | © eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore |
 | Proizvodnja i zračenje | PVGIS 5.3, Open-Meteo | Procjena, Moj krov, Landing 3 i 5 | PVGIS © European Union (EU JRC); Weather data by Open-Meteo.com (CC BY 4.0) |
 
-Fajlovi u `public/landing/` (landing, poglavlje 7; pravi ih jednom `node resources/js/features/landing/scripts/build-montenegro.ts`, pregledač ne zove AWS). Atribucija je DOM tekst u donjem lijevom uglu scene i u podnožju.
+Fajlovi u `public/landing/` (landing, poglavlje 7; reljef pravi jednom `uv run scripts/build_montenegro_relief.py --raw <folder> --download` (preuzimanja van repoa, npr. `/tmp/voltis-dem/raw`; treba `gdalwarp`), podatke OSM `node resources/js/features/landing/scripts/build-montenegro.ts`; pregledač ne zove AWS). Atribucija je DOM tekst u donjem lijevom uglu scene i u podnožju.
 
 | Fajl | Izvor | Šta je | Atribucija |
 |---|---|---|---|
-| `public/landing/terrain/montenegro-z9.png` | AWS Terrain Tiles, terrarium z = 9, pločice x 281–285, y 186–190 (`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/9/{x}/{y}.png`) | 25 pločica spojenih u jednu visinsku sliku; plavi kanal (dijelovi metra) je 0. Spojena slika 1.280 × 1.280 px ima 2,0 MB, pa skripta piše 640 × 640 px (prosjek svakog bloka 2 × 2, 0,54 MB) | Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus) |
+| `public/landing/terrain/montenegro-relief-8192.webp` (5,0 MB), `-4096.webp` (telefon, 1,6 MB) | Copernicus GLO-30 + WBM, ESA WorldCover 2021 | ispečen reljef u konačnim bojama: boja tla po klasi WorldCovera, nisko toplo sunce sa mora (Lambert + bačene sjenke iz punog 30 m modela, 2,2× naglašeno), plavo svjetlo neba sa zaklonom, more/jezera/rijeke iz maske vode, van granice tamno, iza 34–49 jedinica noć; okvir je kvadrat pločica z 9 x 281–285, y 186–190 (Web Mercator), ~35 m po pikselu | Copernicus WorldDEM-30 (gore); © ESA WorldCover project 2021 |
+| `public/landing/terrain/montenegro-heights-2048.png` (3,6 MB), `-1024.png` (telefon, 1,0 MB) | Copernicus GLO-30 + WBM | visine za mrežu (terrarium RGB, koraci od 1 m, blago izglađene; more 0 m, jezera ravna na srednjem nivou) | Copernicus WorldDEM-30 (gore) |
 | `public/landing/data/montenegro-border.geojson` | kopija `docs/design/data/montenegro-border.geojson` (OSM relacija 53296) | granica Crne Gore, 355 tačaka | © OpenStreetMap contributors (ODbL) |
 | `public/landing/data/settlements.json` | iz `docs/design/data/settlements.geojson` (OSM `place = city, town, village`) | 1.013 naselja kao `[dužina, širina, stanovnika, ime grada, vrsta]`, 5 decimala | © OpenStreetMap contributors (ODbL) |
 

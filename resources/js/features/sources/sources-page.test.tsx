@@ -184,7 +184,7 @@ describe('SourcesPage', () => {
     it('lists data sources and attributions', () => {
         render(<SourcesPage />);
 
-        expect(DATA_SOURCES).toHaveLength(9);
+        expect(DATA_SOURCES).toHaveLength(11);
 
         for (const source of DATA_SOURCES) {
             expect(screen.getByText(source.name)).toBeInTheDocument();
@@ -194,6 +194,12 @@ describe('SourcesPage', () => {
             screen.getByText(
                 '© eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore',
             ),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(/^Relief: produced using Copernicus WorldDEM-30/),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(/^© ESA WorldCover project 2021/),
         ).toBeInTheDocument();
     });
 });
