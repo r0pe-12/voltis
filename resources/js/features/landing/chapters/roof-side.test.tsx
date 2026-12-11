@@ -47,10 +47,10 @@ afterEach(() => {
 
 describe('RoofSide', () => {
     it('is a radio group that changes side with arrow keys', () => {
-        const { container } = renderChapter({
-            status: 'ready',
-            data: showcase,
-        });
+        const { container } = renderChapter(
+            { status: 'ready', data: showcase },
+            motionValue(0.3),
+        );
 
         const group = screen.getByRole('radiogroup', { name: 'Strana krova' });
 
@@ -106,40 +106,54 @@ describe('RoofSide', () => {
         expect(radio('Istok')).toBeChecked();
     });
 
-    it('runs the demo once after 1.5 s and stops on first touch', () => {
-        const progress = motionValue(chapterMid(3));
+    it('turns with the scroll, not with time, and keeps the visitor turn', () => {
+        const at = (t: number) => 0.28 + 0.16 * t;
+        const progress = motionValue(at(0.1));
         renderChapter({ status: 'ready', data: showcase }, progress);
 
         act(() => {
-            vi.advanceTimersByTime(1500);
+            vi.advanceTimersByTime(10_000);
+        });
+
+        expect(radio('Jug')).toBeChecked();
+
+        act(() => {
+            progress.set(at(0.36));
         });
 
         expect(radio('Jugoistok')).toBeChecked();
 
         act(() => {
-            vi.advanceTimersByTime(1000);
+            progress.set(at(0.62));
         });
 
         expect(radio('Istok')).toBeChecked();
 
-        fireEvent.click(radio('Sjever'));
         act(() => {
-            vi.advanceTimersByTime(5000);
+            progress.set(at(0.95));
         });
 
         expect(radio('Sjever')).toBeChecked();
 
         act(() => {
-            progress.set(chapterMid(2));
-        });
-        act(() => {
-            progress.set(chapterMid(3));
-        });
-        act(() => {
-            vi.advanceTimersByTime(5000);
+            progress.set(at(0.36));
         });
 
-        expect(radio('Sjever')).toBeChecked();
+        expect(radio('Jugoistok')).toBeChecked();
+
+        vi.spyOn(window, 'matchMedia').mockReturnValue({
+            matches: true,
+        } as MediaQueryList);
+        fireEvent.click(radio('Jug'));
+        vi.restoreAllMocks();
+
+        expect(radio('Jug')).toBeChecked();
+
+        act(() => {
+            progress.set(at(0.62));
+        });
+
+        expect(radio('Jugoistok')).toBeChecked();
     });
 
     it('cites the source table under the bars', () => {

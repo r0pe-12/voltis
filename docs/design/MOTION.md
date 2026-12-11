@@ -102,7 +102,7 @@ Položaj kamere se interpolira između ključnih kadrova na granicama poglavlja,
 |---|---|---|---|---|---|---|
 | 1 | 0,00–0,12 | `Landing 1 · Zora · 1440` | (22, 9, 25) → (0, 2, 0) | 95°, −6° → 2°, 0,4 → 1,4 (ispod 0° svjetlo 0,05) | prozori svijetle; nebo `#070C17 → #1B2740`, sjaj zore 0,45 → 1 | naslov, uvod i dugmad vidljivi odmah, bez čekanja |
 | 2 | 0,12–0,28 | `Landing 2 · Sunce i sjenke · 1440` | (20, 11, 24) → (0, 2, 0) | 95° → 265°, `lerp(2, 8, t) + 52·sin(πt)`, 3,2 | sjenke prelaze preko krova i tla; prozori se gase do `t = 0,2`; nebo `#1B2740 → #6C7FA0` | vremenska traka 06:00–18:00 prati `t`; tri stavke sa izvorima |
-| 3 | 0,28–0,44 | `Landing 3 · Strana krova · 1440` | (14, 15, 19) → (0, 2, 0) | 180°, 45°, 3,2 | postolje `opacity = clamp(t/0,15)·clamp((1−t)/0,1)`; praćena ploha krova `sun-500`; strelica na tlu; kuća se okreće (2.5) | kartica: strana krova, procenat, trake |
+| 3 | 0,28–0,44 | `Landing 3 · Strana krova · 1440` | (14, 15, 19) → (0, 2, 0) | 180°, 45°, 3,2 | postolje `opacity = clamp(t/0,15)·clamp((1−t)/0,1)`; praćena ploha krova `sun-500`; strelica na tlu; kuća se okreće sa skrolom jug → jugoistok → istok → sjever (2.5) | kartica: strana krova, procenat, trake |
 | 4 | 0,44–0,60 | `Landing 4 · Paneli i tok energije · 1440` | (17, 10, 21) → (0, 2, 0) | 238°, 16°, 2,2 | paneli dolijeću (2.6); tok energije `t` 0,5–0,85; stub | čvorovi Krov → Kuća → Mreža; tooltip panela |
 | 5 | 0,60–0,74 | `Landing 5 · Realno vrijeme · 1440` | (21, 8, 24) → (0, 2,6, 0) | 205°, 32°, 2,0 | satelit `x = −16 + 6t`; nebo `#070C17 → #16223A` | grafikon (2.7) |
 | 6 | 0,74–0,88 | `Landing 6 · Zelena agenda · 1440` | (19, 9, 22) → (0, 2,2, 0) | 130°, 34°, 3,2 | tlo i drveće prelaze u zeleno (`t` 0–0,4); hemisfera sa zelenim tlom; nebo `#16283D → #3E6B73` | kartice CO₂ i CEDIS (2.8) |
@@ -155,7 +155,7 @@ Filmski izgled (`look=film`) mijenja samo svjetlo, boje i obradu slike, ne geome
 
 ### 2.5 Poglavlje 3 — „Na koju stranu gleda tvoj krov?"
 
-Jezik je za obične ljude: nema riječi azimut, nagib ni kWh/kWp. Korisnik okreće kuću, a prikaz „koliko struje" se mijenja.
+Jezik je za obične ljude: nema riječi azimut, nagib ni kWh/kWp. Skrol okreće kuću kroz strane, korisnik je može okrenuti i sam, a prikaz „koliko struje" se mijenja.
 Procenti se računaju iz PVGIS tabele (SPEC §6.1, red za 30°) u odnosu na jug; tabela je podatak iz `parameters`/fixture-a, ne iz koda:
 
 | Strana krova | kWh/kWp (ne prikazuje se) | Prikaz | Rotacija grupe `house` oko Y |
@@ -174,9 +174,10 @@ Rotacija je oko Y u stepenima, kao u prototipu (`SIDES`).
 - **Trake:** četiri trake (jug, jugoistok, istok, sjever); izabrana je u boji `sun-500`, ostale bijele 45 %. Širina preko `scaleX`.
 - **Etiketa u sceni:** „KROV GLEDA NA JUG / JUGOISTOK / ISTOK / SJEVER"; tekst se mijenja uz `opacity` prelaz 150 ms.
 - **Praćena ploha i strelica:** ploha krova koja se prati je u boji `sun-500`, a na tlu ispred nje je strelica iste boje. Sunce stoji na jugu, pa je ploha jarka kad gleda na jug i u sjenci kad gleda na sjever — razlika se vidi i bez brojeva.
-- **Demo:** ako korisnik 1,5 s ne dira ništa po ulasku u poglavlje, kuća jednom prođe Jug → Jugoistok → Istok → Sjever → Jug (4 s). Prvi dodir prekida demo.
-- Skrol u ovom poglavlju ne okreće kuću; `touch-action: pan-y` na platnu da vertikalni skrol uvijek radi.
-- Izlaz iz poglavlja: okret koji je korisnik izabrao se zadržava i u prvih 30 % poglavlja 4 se kraćim putem vraća na jug (`--ease-in-out`); pri skrolu nazad u posljednjih 15 % poglavlja 2 kuća se isto tako okreće ka izabranoj strani. Kuća nikad ne skače.
+- **Skrol okreće kuću:** kuća se ne okreće sama (nema vremenske animacije ni demoa); okret prati izglađeni napredak `p` kroz poglavlje (lokalni `t`), skrol naprijed okreće, skrol nazad vraća. Ključne tačke `t → okret`: 0–0,15 jug (0°, dok izlazi postolje), 0,33–0,40 jugoistok (−45°), 0,58–0,65 istok (−90°), 0,85–1 sjever (−180°, isti smjer okretanja); između njih `--ease-in-out`, pa kuća kratko stoji na svakoj strani da se kartica pročita. Kartica, etiketa i radio dugmad prate stranu najbližu trenutnom okretu.
+- **Ručni okret se dodaje skrolu:** prevlačenje i segmenti mijenjaju okret korisnika koji se sabira sa okretom od skrola (segment: okret korisnika preuzme razliku do izabrane strane kraćim putem, ista opruga). Dalji skrol nastavlja da okreće od toga. `touch-action: pan-y` na platnu da vertikalni skrol uvijek radi.
+- Izlaz iz poglavlja: zbirni okret na kraju poglavlja (skrol + korisnik) se zadržava i u prvih 30 % poglavlja 4 se kraćim putem vraća na jug (`--ease-in-out`); pri skrolu nazad u posljednjih 15 % poglavlja 2 kuća se isto tako okreće ka okretu sa početka poglavlja 3. Kuća nikad ne skače.
+- Kadar `/?still=3&side=…` (§4, §6): kuća stoji okrenuta na zadatu stranu (okret korisnika poništi okret od skrola u sredini poglavlja).
 - Okviri: `Landing 3 · Strana krova · 1440`, `Landing 3 · Strana krova · stanje Istok · 1440`, `Landing 3 · Strana krova · 390`.
 
 ### 2.6 Poglavlje 4 — paneli i tok energije

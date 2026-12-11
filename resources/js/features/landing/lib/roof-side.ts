@@ -1,6 +1,5 @@
 import type { AnimationPlaybackControls, MotionValue } from 'motion/react';
 import { animate, motionValue } from 'motion/react';
-import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { ShowcaseResponse, ShowcaseSide } from '@/types/contracts';
 import { activeChapter, chapterProgress } from './chapters';
@@ -58,17 +57,19 @@ const DRAG_THRESHOLD_PX = 6;
 /** The spring that turns the house to a side (MOTION §2.5). */
 const SPRING = { type: 'spring', stiffness: 260, damping: 28 } as const;
 
-/** The demo starts this long after the chapter comes on screen… */
-const DEMO_DELAY_MS = 1500;
-
-/** …and turns the house one side further every step. */
-const DEMO_STEP_MS = 1000;
-
-const DEMO_SIDES: readonly ShowcaseSide[] = [
-    'southeast',
-    'east',
-    'north',
-    'south',
+/**
+ * The turn the scroll gives the house through chapter 3, as
+ * `[chapter progress, degrees]`: it faces the south while the pedestal comes
+ * up, then the southeast, the east and the north, holding a moment at each
+ * side so the card can be read (MOTION §2.5).
+ */
+const SCROLL_TURN: readonly (readonly [number, number])[] = [
+    [0.15, 0],
+    [0.33, -45],
+    [0.4, -45],
+    [0.58, -90],
+    [0.65, -90],
+    [0.85, -180],
 ];
 
 function sideById(id: ShowcaseSide): Side {
@@ -128,9 +129,32 @@ export function nearestSide(rotationDeg: number): ShowcaseSide {
 }
 
 /**
- * The house leaves the visitor's turn over the first part of chapter 4 and
- * takes it up again over the end of chapter 2 (scrolling back), so it never
- * snaps to the south at a boundary.
+ * The turn of the house the scroll alone gives at chapter progress `t`, in
+ * degrees: `--ease-in-out` between the sides of `SCROLL_TURN`.
+ */
+export function scrollTurnAt(t: number): number {
+    const first = SCROLL_TURN[0];
+    const last = SCROLL_TURN[SCROLL_TURN.length - 1];
+
+    if (t <= first[0]) {
+        return first[1];
+    }
+
+    if (t >= last[0]) {
+        return last[1];
+    }
+
+    const to = SCROLL_TURN.findIndex(([at]) => at > t);
+    const [fromT, fromDeg] = SCROLL_TURN[to - 1];
+    const [toT, toDeg] = SCROLL_TURN[to];
+
+    return fromDeg + (toDeg - fromDeg) * easeInOut((t - fromT) / (toT - fromT));
+}
+
+/**
+ * The house leaves its turn over the first part of chapter 4 and takes it up
+ * again over the end of chapter 2 (scrolling back), so it never snaps to the
+ * south at a boundary.
  */
 const TURN_RELEASE = 0.3;
 
@@ -139,27 +163,36 @@ const TURN_TAKE_UP = 0.15;
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 /**
- * The turn of the house in the scene at progress `p`, in degrees: the
- * visitor's whole turn in chapter 3, folded to the short way round, and
- * eased back to the south (0) at the edges of the chapter.
+ * The turn of the house in the scene at progress `p`, in degrees. In chapter
+ * 3 it is the scroll's turn plus the visitor's (`offsetDeg`, from dragging
+ * or choosing a side); at the edges of the chapter that turn, folded to the
+ * short way round, eases back to the south (0).
  */
-export function houseTurnAt(p: number, rotationDeg: number): number {
+export function houseTurnAt(p: number, offsetDeg: number): number {
     const chapter = activeChapter(p);
-    let weight = 0;
 
     if (chapter === 3) {
-        weight = 1;
-    } else if (chapter === 4) {
-        weight = 1 - easeInOut(clamp01(chapterProgress(p, 4) / TURN_RELEASE));
-    } else if (chapter === 2) {
-        weight = easeInOut(
+        return scrollTurnAt(chapterProgress(p, 3)) + offsetDeg;
+    }
+
+    if (chapter === 4) {
+        const weight =
+            1 - easeInOut(clamp01(chapterProgress(p, 4) / TURN_RELEASE));
+
+        return weight === 0 ? 0 : wrap(scrollTurnAt(1) + offsetDeg) * weight;
+    }
+
+    if (chapter === 2) {
+        const weight = easeInOut(
             clamp01(
                 (chapterProgress(p, 2) - (1 - TURN_TAKE_UP)) / TURN_TAKE_UP,
             ),
         );
+
+        return weight === 0 ? 0 : wrap(scrollTurnAt(0) + offsetDeg) * weight;
     }
 
-    return weight === 0 ? 0 : wrap(rotationDeg) * weight;
+    return 0;
 }
 
 /** The turn after dragging `dx` pixels from a turn of `startDeg`. */
@@ -175,17 +208,18 @@ export function isHorizontalDrag(dx: number, dy: number): boolean {
 type RoofSideState = {
     /** The side the roof faces, for the card, the label and the radios. */
     side: ShowcaseSide;
-    /** Turn of the house in degrees; the scene reads it every frame. */
+    /**
+     * The visitor's turn in degrees, added to the scroll's in chapter 3; the
+     * scene reads it every frame.
+     */
     rotation: MotionValue<number>;
-    /** The visitor has turned the house: the demo stops for good. */
-    interacted: boolean;
-    /** The demo has run (it runs once per page load). */
-    demoPlayed: boolean;
     select: (side: ShowcaseSide) => void;
     beginDrag: () => void;
     /** `dx`: pixels across since the drag began. */
     drag: (dx: number) => void;
     endDrag: () => void;
+    /** The scroll is at progress `p`: the side follows the turn. */
+    follow: (p: number) => void;
     /** Back to the south, as on page load (tests). */
     reset: () => void;
 };
@@ -194,6 +228,9 @@ let turning: AnimationPlaybackControls | null = null;
 
 let dragStartDeg = 0;
 
+/** The scroll's turn at the last `follow`, in degrees. */
+let scrollDeg = 0;
+
 function prefersReducedMotion(): boolean {
     return (
         typeof window !== 'undefined' &&
@@ -201,46 +238,50 @@ function prefersReducedMotion(): boolean {
     );
 }
 
+/** The side faced with the visitor's turn at `offsetDeg`. */
+function setSideFor(offsetDeg: number): void {
+    const side = nearestSide(scrollDeg + offsetDeg);
+
+    if (side !== useRoofSide.getState().side) {
+        useRoofSide.setState({ side });
+    }
+}
+
 export const useRoofSide = create<RoofSideState>()((set, get) => ({
     side: 'south',
     rotation: motionValue(0),
-    interacted: false,
-    demoPlayed: false,
-    select: (side) => {
-        set({ interacted: true });
-        turnTo(side);
-    },
+    select: (side) => turnTo(side),
     beginDrag: () => {
         turning?.stop();
         dragStartDeg = get().rotation.get();
-        set({ interacted: true });
     },
     drag: (dx) => {
         const rotation = dragRotation(dragStartDeg, dx);
         get().rotation.set(rotation);
-        const side = nearestSide(rotation);
-
-        if (side !== get().side) {
-            set({ side });
-        }
+        setSideFor(rotation);
     },
-    endDrag: () => turnTo(nearestSide(get().rotation.get())),
+    endDrag: () => turnTo(nearestSide(scrollDeg + get().rotation.get())),
+    follow: (p) => {
+        scrollDeg = scrollTurnAt(chapterProgress(p, 3));
+        setSideFor(get().rotation.get());
+    },
     reset: () => {
         turning?.stop();
+        scrollDeg = 0;
         get().rotation.jump(0);
-        set({ side: 'south', interacted: false, demoPlayed: false });
+        set({ side: 'south' });
     },
 }));
 
 /**
- * Turns the house to a side the short way round (a half turn goes on in the
- * same direction, so the demo keeps turning one way), with the spring, or at
- * once when the visitor asked for less motion.
+ * Turns the house to a side the short way round, with the spring, or at once
+ * when the visitor asked for less motion: the visitor's turn takes up what
+ * the scroll's turn leaves to that side.
  */
 function turnTo(side: ShowcaseSide): void {
     const { rotation } = useRoofSide.getState();
     const from = rotation.get();
-    const target = from + wrap(sideById(side).rotationDeg - from);
+    const target = from + wrap(sideById(side).rotationDeg - scrollDeg - from);
 
     turning?.stop();
     turning = null;
@@ -253,51 +294,4 @@ function turnTo(side: ShowcaseSide): void {
     }
 
     turning = animate(rotation, target, SPRING);
-}
-
-/**
- * The demo of chapter 3: once per page load, 1.5 s after the chapter comes
- * on screen without the visitor touching anything, the house turns to the
- * southeast, the east, the north and back to the south, a step a second.
- * Any choice, drag or key of the visitor stops it.
- */
-export function useRoofSideDemo(active: boolean): void {
-    useEffect(() => {
-        const start = useRoofSide.getState();
-
-        if (!active || start.demoPlayed || start.interacted) {
-            return;
-        }
-
-        let step = 0;
-        const timers = DEMO_SIDES.map((side, i) =>
-            window.setTimeout(
-                () => {
-                    useRoofSide.setState({ demoPlayed: true });
-                    step = i + 1;
-                    turnTo(side);
-                },
-                DEMO_DELAY_MS + i * DEMO_STEP_MS,
-            ),
-        );
-        const stop = () =>
-            timers.forEach((timer) => window.clearTimeout(timer));
-        const unsubscribe = useRoofSide.subscribe((state) => {
-            if (state.interacted) {
-                stop();
-            }
-        });
-
-        return () => {
-            stop();
-            unsubscribe();
-
-            // Left in the middle of the demo: face the south again.
-            const { interacted } = useRoofSide.getState();
-
-            if (step > 0 && step < DEMO_SIDES.length && !interacted) {
-                turnTo('south');
-            }
-        };
-    }, [active]);
 }

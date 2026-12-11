@@ -8,21 +8,15 @@ import {
     useTransform,
 } from 'motion/react';
 import type { KeyboardEvent } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { focusRingClass } from '@/components/app-header';
 import { SourceBadge } from '@/components/source-badge';
 import { formatDate, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { ShowcaseResponse, ShowcaseSide } from '@/types/contracts';
 import type { ChapterId } from '../lib/chapters';
-import { activeChapter } from '../lib/chapters';
 import { easeOut } from '../lib/easing';
-import {
-    SIDES,
-    sidePercentages,
-    useRoofSide,
-    useRoofSideDemo,
-} from '../lib/roof-side';
+import { SIDES, sidePercentages, useRoofSide } from '../lib/roof-side';
 import { useStory } from '../story/story-context';
 import {
     ChapterCopy,
@@ -325,19 +319,25 @@ function SceneLabels() {
 
 /**
  * Chapter 3, „Strana krova" (landing-3-strana-krova-1440/390, stanje Istok):
- * the visitor turns the house and sees how much a roof facing each side
- * gives, as a share of the south. Every share comes from the showcase.
+ * the scroll turns the house through the sides and the visitor can turn it
+ * further, and sees how much a roof facing each side gives, as a share of
+ * the south. Every share comes from the showcase. In the static story the
+ * scroll turns nothing (MOTION §4).
  */
 export function RoofSide({ id }: { id: ChapterId }) {
     const { mode, progress } = useStory();
-    const [active, setActive] = useState(
-        () => activeChapter(progress.get()) === id,
-    );
+    const follows = mode === 'scene';
 
+    useEffect(() => {
+        if (follows) {
+            useRoofSide.getState().follow(progress.get());
+        }
+    }, [follows, progress]);
     useMotionValueEvent(progress, 'change', (p) => {
-        setActive(activeChapter(p) === id);
+        if (follows) {
+            useRoofSide.getState().follow(p);
+        }
     });
-    useRoofSideDemo(mode === 'scene' && active);
 
     return (
         <>
