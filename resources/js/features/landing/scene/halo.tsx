@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import type { Ref } from 'react';
-import type { SpriteMaterial } from 'three';
-import { AdditiveBlending, CanvasTexture, SRGBColorSpace } from 'three';
+import type { DataTexture, SpriteMaterial } from 'three';
+import { AdditiveBlending } from 'three';
 import type { Vec3 } from '../lib/camera';
+import { alphaTexture } from './alpha-texture';
 
 /**
  * A soft additive glow around a light in the scene (windows, chimney, later
@@ -11,36 +12,22 @@ import type { Vec3 } from '../lib/camera';
  * for bloom (plan of the landing stream, "Odluke").
  */
 
-let glowTexture: CanvasTexture | null = null;
+let glowTexture: DataTexture | null = null;
 
-/** One radial gradient for every halo, made on first use. */
-function haloTexture(): CanvasTexture {
-    if (glowTexture === null) {
-        const size = 64;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const context = canvas.getContext('2d');
+/** Texels across the glow: smooth when it spans a third of a phone. */
+const GLOW_SIZE = 128;
 
-        if (context !== null) {
-            const gradient = context.createRadialGradient(
-                size / 2,
-                size / 2,
-                0,
-                size / 2,
-                size / 2,
-                size / 2,
-            );
-            gradient.addColorStop(0, 'rgba(255,255,255,1)');
-            gradient.addColorStop(0.25, 'rgba(255,255,255,0.45)');
-            gradient.addColorStop(1, 'rgba(255,255,255,0)');
-            context.fillStyle = gradient;
-            context.fillRect(0, 0, size, size);
-        }
+/**
+ * One radial glow for every halo, made on first use: a bright core over a
+ * long straight fall to nothing at the edge (the old gradient's 1 → 0.45 at
+ * a quarter → 0, without its kink).
+ */
+function haloTexture(): DataTexture {
+    glowTexture ??= alphaTexture(GLOW_SIZE, GLOW_SIZE, (u, v) => {
+        const r = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2);
 
-        glowTexture = new CanvasTexture(canvas);
-        glowTexture.colorSpace = SRGBColorSpace;
-    }
+        return 0.6 * (1 - r) + 0.4 * Math.exp(-((r / 0.15) ** 2));
+    });
 
     return glowTexture;
 }

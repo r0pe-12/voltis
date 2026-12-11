@@ -198,7 +198,7 @@ export function ScrollStory({
             >
                 <div
                     data-story-pinned
-                    className="sticky top-0 h-screen overflow-hidden bg-ink-950 supports-[height:100svh]:h-svh"
+                    className="sticky top-0 h-screen overflow-hidden bg-ink-950 supports-[height:100lvh]:h-lvh"
                 >
                     <SkipStoryLink />
                     <SkyBackdrop />
@@ -232,18 +232,31 @@ export function ScrollStory({
                             <div className="absolute inset-0 bg-linear-to-t from-ink-950 from-24% via-ink-950/70 via-31% to-ink-950/0 to-42% lg:bg-linear-to-r lg:from-ink-950/90 lg:from-10% lg:via-ink-950/60 lg:via-27% lg:to-ink-950/0 lg:to-44%" />
                         </motion.div>
                     )}
-                    {CHAPTER_CONTENT.map(({ id, Content }) => (
-                        <PinnedChapter
-                            key={id}
-                            id={id}
-                            active={id === active}
-                            onFocusOffScreen={scrollToChapter}
-                        >
-                            <Content id={id} />
-                        </PinnedChapter>
-                    ))}
-                    <ChapterNav active={active} onSelect={scrollToChapter} />
-                    <ChatLauncher className="absolute right-5 bottom-4 lg:right-9 lg:bottom-8" />
+                    {/*
+                     * The text, the counter and the chat keep to the visible
+                     * part of the frame: the frame itself is as tall as the
+                     * screen with the browser's bars folded away (no canvas
+                     * resize when they fold), so with the bars out its
+                     * bottom is under them. The scene under it keeps the
+                     * pointer; the text and the buttons take it back.
+                     */}
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-full supports-[height:100dvh]:h-dvh">
+                        {CHAPTER_CONTENT.map(({ id, Content }) => (
+                            <PinnedChapter
+                                key={id}
+                                id={id}
+                                active={id === active}
+                                onFocusOffScreen={scrollToChapter}
+                            >
+                                <Content id={id} />
+                            </PinnedChapter>
+                        ))}
+                        <ChapterNav
+                            active={active}
+                            onSelect={scrollToChapter}
+                        />
+                        <ChatLauncher className="pointer-events-auto absolute right-5 bottom-4 lg:right-9 lg:bottom-8" />
+                    </div>
                 </div>
             </section>
         </StoryContext>

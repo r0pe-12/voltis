@@ -24,13 +24,16 @@ export function SceneScrim() {
     return (
         <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-linear-to-t from-ink-950 from-42% via-ink-950/80 via-52% to-ink-950/0 to-68% lg:bg-linear-to-r lg:from-30% lg:via-ink-950/70 lg:via-46% lg:to-62%"
+            className="pointer-events-none absolute inset-0 bg-linear-to-t from-ink-950 from-18% via-ink-950/60 via-36% to-ink-950/0 to-56% lg:bg-linear-to-r lg:from-30% lg:via-ink-950/70 lg:via-46% lg:to-62%"
         />
     );
 }
 
 /**
- * The text block of a chapter. The chapter's `<section>` ignores the pointer,
+ * The text block of a chapter. On a phone it carries its own gradient of
+ * `ink-950`, from transparent above its first line to nearly solid under
+ * it, so the scene fills the frame behind a text of any height and stays
+ * readable. The chapter's `<section>` ignores the pointer,
  * so the scene under it stays reachable; the block takes it back while its
  * chapter is the one on screen. `className` sets the top offset and the
  * width of the column from `lg` up.
@@ -45,7 +48,9 @@ export function ChapterCopy({
     return (
         <div
             className={cn(
-                'absolute inset-x-5 bottom-21 flex flex-col items-start group-data-[active=true]/chapter:pointer-events-auto sm:inset-x-8 lg:inset-x-auto lg:bottom-auto lg:left-24',
+                'absolute inset-x-5 bottom-21 isolate flex flex-col items-start group-data-[active=true]/chapter:pointer-events-auto sm:inset-x-8 lg:inset-x-auto lg:bottom-auto lg:left-24',
+                // Phone: the scene runs on under the text, darkened from just above its first line.
+                'before:pointer-events-none before:absolute before:-inset-x-5 before:-top-20 before:-bottom-21 before:-z-10 before:bg-[linear-gradient(to_bottom,transparent,var(--color-ink-950)_7.5rem)] before:opacity-90 sm:before:-inset-x-8 lg:before:hidden',
                 className,
             )}
         >

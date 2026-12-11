@@ -289,9 +289,10 @@ Provjera: `useReducedMotion()` iz `motion` i `matchMedia("(prefers-reduced-motio
 
 ## 5. Telefon (390 px)
 
-- Zakačeni dio ima visinu `100svh`; ukupna visina priče `700svh`.
-- Kadar: kuća u gornjih 55 % ekrana (`camera.setViewOffset` ili cilj kamere spušten 2,5 m); tekst u donjem dijelu preko preliva `ink-950`. Vidi okvire `Landing N · … · 390`.
-- `dpr={[1, 1.5]}`, mapa sjenki 512, bez praćenja miša.
+- Zakačeni dio ima visinu `100lvh` (platno se ne mijenja kad se trake pretraživača sklope); tekst, brojač i chat su u sloju visine `100dvh`, pa nema praznog pojasa ispod brojača ni teksta ispod traka. Ukupna visina priče `700svh`.
+- Kadar: kuća u gornjih 55 % ekrana (`camera.setViewOffset`, pomak `h/6`), ugao `fov` 54° (58° u pogl. 3 da se kuća koja se okreće vidi cijela, pretapanje kao svjetla); scena ide do dna ekrana, a blok teksta nosi svoj preliv `ink-950` od providnog iznad prvog reda do gotovo punog ispod njega, uz blagi opšti preliv odozdo. Vidi okvire `Landing N · … · 390`.
+- `dpr` počinje od pikselne gustine ekrana, najviše 2 (iPhone 3× → 2), MSAA uključen; mapa sjenki 1024, bez praćenja miša. Teksture 512 px sa anizotropnim filtriranjem (do 8×).
+- Dugme za chat: tamni stakleni krug 48 px (`ink-900/75`, ivica `white/20`, ikona `sun-400`); bijela pilula ostaje od `lg` naviše.
 - Poglavlje 3: kuća se okreće prstom, samo horizontalno; segmenti rade i dodirom.
 - Poglavlje 4: dodir na panel umjesto hovera; tooltip se zatvara dodirom van njega.
 - Poglavlje 7: dugmad su iznad plutajućeg dugmeta za chat.
@@ -301,9 +302,9 @@ Provjera: `useReducedMotion()` iz `motion` i `matchMedia("(prefers-reduced-motio
 
 1. Prije učitavanja 3D dijela: probno pravljenje `webgl2`/`webgl` konteksta. Ako ne uspije → statični režim.
 2. Slab uređaj (`navigator.hardwareConcurrency <= 4` i `deviceMemory <= 4`, ili `saveData`) → statični režim.
-3. Tokom rada: mjerač vremena kadra (`PerformanceGuard`); ispod 30 fps duže od 2 s → prvo `dpr 1` (sjenke ostaju), zatim i bez sjenki, zatim statični režim. Šejderi i teksture cijele scene (i onoga što se pojavljuje tek u kasnijim poglavljima) pripremaju se u prvom slobodnom trenutku nakon učitavanja, da se ne kompajliraju usred skrola.
+3. Tokom rada: mjerač stvarnog broja kadrova (`PerformanceGuard`) u prozorima od 0,5 s uzastopnih kadrova; prozor je spor ispod 75 % najboljeg viđenog fps-a (osvježavanje ekrana: 30, 60 ili 120 Hz), ali nikad iznad 45 fps. Tri spora prozora zaredom (1,5 s) → stepen niže (`lib/quality.ts`): `dpr` 2 → 1,75 → 1,5 → 1,25 → 1 na telefonu (2 → 1,5 → 1 na desktopu) sa sjenkama, zatim bez sjenki; statični režim tek kad i najniži stepen padne ispod 20 fps. Telefon u režimu štednje (30 Hz) zato ne gubi oštrinu. Šejderi i teksture cijele scene (i onoga što se pojavljuje tek u kasnijim poglavljima) pripremaju se u prvom slobodnom trenutku nakon učitavanja, da se ne kompajliraju usred skrola.
 
-Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna slika po poglavlju (`<picture>`, AVIF/WebP, do 120 KB po slici, `loading="lazy"` osim prve). Slike se renderuju iz naše scene skriptom u build-u. Poglavlje 3 i dalje mijenja procenat i trake; kuća na slici se ne okreće (po jedna slika za svaku od četiri strane, ako budžet dozvoli).
+Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna slika po poglavlju (`<picture>`, AVIF/WebP, do 120 KB po slici, telefon 780 × 1688 (2×), `loading="lazy"` osim prve). Slike se renderuju iz naše scene skriptom u build-u. Poglavlje 3 i dalje mijenja procenat i trake; kuća na slici se ne okreće (po jedna slika za svaku od četiri strane, ako budžet dozvoli).
 
 ## 7. Budžet performansi
 
@@ -317,7 +318,7 @@ Statični režim (slike kao u `prototypes/shots/`): isti DOM, a umjesto platna s
 | Trouglovi | ≤ 80.000 u sceni kuće; reljef Crne Gore 1.024 × 1.024 (≈ 2,1 mil.; telefon 512 × 512 ≈ 524.000) je posebno platno bez svjetala, crta se samo na promjenu skrola i učitava se tek pred poglavlje 7 (radnik + reljef u trakama, §2.4) |
 | Svjetla | 1 usmjereno sa sjenkom + 1 hemisferno + mapa okruženja (HDRI 1k, samo za osvjetljenje, ne kao pozadina) |
 | Teksture | do 1024 × 1024, KTX2 (Basis); telefon 512 × 512; ukupno 3D resursa (modeli, teksture, HDRI) ≤ 1,5 MB, lijeno. Izuzetak (11.12.2026, budžet privremeno ukinut za pogl. 7): reljef 8.192 px WebP 5,0 MB + visine 3,6 MB (telefon 1,6 + 1,0 MB); optimizacija kasnije |
-| Obrada slike | sjaj i vinjeta na desktopu; na telefonu samo vinjeta (DOM); bez dubinske oštrine na telefonu |
+| Obrada slike | sjaj i vinjeta na desktopu; na telefonu samo vinjeta (DOM); bez dubinske oštrine na telefonu. Sjajevi (sunce, zora, prozori) su teksture izračunate po tekselu, ne gradijenti platna (Safari ih ditheruje u šum u boji) |
 | CLS | 0 (platno ima fiksnu veličinu, fontovi sa `font-display: swap` i rezervnim metrikama) |
 | Renderovanje | `frameloop="demand"`; pauza kad je kartica skrivena ili platno van ekrana |
 | Mapa | let do zgrade ne duže od 1,6 s; paneli ne blokiraju interakciju sa mapom |

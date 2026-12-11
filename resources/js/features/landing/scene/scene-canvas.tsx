@@ -14,8 +14,14 @@ import {
     Scene as ThreeScene,
     Vector3,
 } from 'three';
-import { houseCameraAt, mouseYawPitch, viewOffset } from '../lib/camera';
+import {
+    HOUSE_FOV,
+    houseCameraAt,
+    mouseYawPitch,
+    viewOffset,
+} from '../lib/camera';
 import { chapterBlend, skyAt } from '../lib/sky';
+import { qualityLevels } from '../lib/quality';
 import { houseFogAt, montenegroShown } from '../lib/terrain';
 import { useStory } from '../story/story-context';
 import { House } from './house';
@@ -65,23 +71,30 @@ const FOG_CLOSED_NEAR = 0;
 const FOG_CLOSED_FAR = 8;
 
 /**
- * Below 30 fps for 2 s: step down a quality level (MOTION §6.3), and past
- * the last one hand over to the static story.
+ * The frame rate is judged over windows of at least this long and this many
+ * frames that follow each other (MOTION §6.3).
  */
-const SLOW_FRAME_S = 1 / 30;
+const WINDOW_S = 0.5;
 
-const SLOW_FOR_S = 2;
+const WINDOW_FRAMES = 10;
+
+/** Three slow windows in a row (1.5 s) step the quality down. */
+const SLOW_WINDOWS = 3;
+
+/**
+ * A window is slow below this part of the best frame rate seen so far (the
+ * display's own rate: 30, 60 or 120 Hz), and never above 45 fps: a phone
+ * that holds its 30 Hz in low-power mode keeps its sharp picture.
+ */
+const SLOW_SHARE = 0.75;
+
+const SLOW_FPS_CAP = 45;
+
+/** Under this frame rate even the lowest level hands over to the stills. */
+const STATIC_FPS = 20;
 
 /** Longer pauses between frames are idle time of demand rendering. */
 const IDLE_GAP_S = 0.25;
-
-/**
- * The quality levels, from the full scene down: first the resolution goes
- * to one pixel per CSS pixel (the look stays), then the shadows go too.
- */
-type Quality = 0 | 1 | 2;
-
-const LOWEST_QUALITY: Quality = 2;
 
 /** Wait for an idle moment at most this long before warming the shaders. */
 const WARMUP_FALLBACK_MS = 600;
@@ -107,13 +120,13 @@ function CameraRig({ follow }: { follow: boolean }) {
         up: new Vector3(0, 1, 0),
     });
 
+    const phone = isPhone(size.width, size.height);
+
     useLayoutEffect(() => {
-        const phone = isPhone(size.width, size.height);
-        camera.fov = phone ? 58 : 35;
         camera.setViewOffset(...viewOffset(phone, size.width, size.height));
         camera.updateProjectionMatrix();
         invalidate();
-    }, [camera, size, invalidate]);
+    }, [camera, size, phone, invalidate]);
 
     useEffect(() => {
         if (!follow) {
@@ -136,6 +149,15 @@ function CameraRig({ follow }: { follow: boolean }) {
     useFrame((_, delta) => {
         const p = progress.get();
         const { position, target } = houseCameraAt(p);
+        const fov = phone
+            ? chapterBlend(p, HOUSE_FOV.phone)
+            : HOUSE_FOV.desktop;
+
+        if (Math.abs(camera.fov - fov) > 0.001) {
+            camera.fov = fov;
+            camera.updateProjectionMatrix();
+        }
+
         const goal = follow
             ? mouseYawPitch(pointer.current, p)
             : { yawDeg: 0, pitchDeg: 0 };
@@ -257,28 +279,62 @@ function Atmosphere() {
 }
 
 /**
- * Watches the frame time while the scene moves (MOTION §6.3). drei's
+ * Measures the real frame rate while the scene moves (MOTION §6.3) and calls
+ * `onSlow` when it drops: `fps` is the rate of the slow windows. drei's
  * `PerformanceMonitor` counts idle time between demand frames as slow
  * frames, so this measures only frames that follow each other.
  */
-function PerformanceGuard({ onSlow }: { onSlow: () => void }) {
-    const slow = useRef(0);
+function PerformanceGuard({
+    level,
+    onSlow,
+}: {
+    level: number;
+    onSlow: (fps: number) => void;
+}) {
+    const sample = useRef({ time: 0, frames: 0 });
+    const slowWindows = useRef(0);
+    const bestFps = useRef(60);
+    const skipWindow = useRef(true);
+
+    // A new level resizes the drawing buffer: its first window does not count.
+    useEffect(() => {
+        skipWindow.current = true;
+        slowWindows.current = 0;
+        sample.current = { time: 0, frames: 0 };
+    }, [level]);
 
     useFrame((_, delta) => {
+        const current = sample.current;
+
         if (delta > IDLE_GAP_S) {
-            slow.current = 0;
+            sample.current = { time: 0, frames: 0 };
 
             return;
         }
 
-        slow.current = Math.max(
-            0,
-            slow.current + (delta > SLOW_FRAME_S ? delta : -delta),
-        );
+        current.time += delta;
+        current.frames += 1;
 
-        if (slow.current > SLOW_FOR_S) {
-            slow.current = 0;
-            onSlow();
+        if (current.time < WINDOW_S || current.frames < WINDOW_FRAMES) {
+            return;
+        }
+
+        const fps = current.frames / current.time;
+        sample.current = { time: 0, frames: 0 };
+
+        if (skipWindow.current) {
+            skipWindow.current = false;
+
+            return;
+        }
+
+        bestFps.current = Math.min(120, Math.max(bestFps.current, fps));
+        const slow = Math.min(SLOW_FPS_CAP, bestFps.current * SLOW_SHARE);
+        slowWindows.current = fps < slow ? slowWindows.current + 1 : 0;
+
+        if (slowWindows.current >= SLOW_WINDOWS) {
+            slowWindows.current = 0;
+            onSlow(fps);
         }
     });
 
@@ -382,14 +438,17 @@ function Scene({
     phone,
     follow,
     still,
-    quality,
+    level,
+    shadows,
     onSlow,
 }: {
     phone: boolean;
     follow: boolean;
     still: boolean;
-    quality: Quality;
-    onSlow: () => void;
+    /** Index of the quality level, for the performance guard. */
+    level: number;
+    shadows: boolean;
+    onSlow: (fps: number) => void;
 }) {
     const { progress } = useStory();
     const invalidate = useThree((state) => state.invalidate);
@@ -407,7 +466,7 @@ function Scene({
 
     return (
         <>
-            {!phone && quality < 2 && (
+            {!phone && shadows && (
                 <SoftShadows size={14} samples={10} focus={0.4} />
             )}
             <Atmosphere />
@@ -421,7 +480,7 @@ function Scene({
                 <SurfaceMaps phone={phone} />
                 {still ? <StillReady /> : <ShaderWarmup />}
             </Suspense>
-            {!still && <PerformanceGuard onSlow={onSlow} />}
+            {!still && <PerformanceGuard level={level} onSlow={onSlow} />}
         </>
     );
 }
@@ -438,13 +497,17 @@ export default function SceneCanvas({
             window.matchMedia('(hover: hover)').matches &&
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     }));
-    const [quality, setQuality] = useState<Quality>(0);
+    const [levels] = useState(() =>
+        qualityLevels(window.devicePixelRatio, device.phone),
+    );
+    const [level, setLevel] = useState(0);
+    const quality = levels[level];
 
-    const onSlow = () => {
-        if (quality === LOWEST_QUALITY) {
+    const onSlow = (fps: number) => {
+        if (level < levels.length - 1) {
+            setLevel(level + 1);
+        } else if (fps < STATIC_FPS) {
             onDegrade();
-        } else {
-            setQuality((quality + 1) as Quality);
         }
     };
 
@@ -452,11 +515,11 @@ export default function SceneCanvas({
         <LandingCanvas
             aria-hidden="true"
             frameloop="demand"
-            dpr={quality > 0 ? 1 : device.phone ? [1, 1.5] : [1, 2]}
-            shadows={quality < 2}
+            dpr={quality.dpr}
+            shadows={quality.shadows}
             gl={{ alpha: true, antialias: true, preserveDrawingBuffer: still }}
             camera={{
-                fov: device.phone ? 58 : 35,
+                fov: device.phone ? HOUSE_FOV.phone[0] : HOUSE_FOV.desktop,
                 near: 0.5,
                 far: 450,
                 position: [22, 9, 25],
@@ -471,7 +534,8 @@ export default function SceneCanvas({
                 phone={device.phone}
                 follow={device.follow}
                 still={still}
-                quality={quality}
+                level={level}
+                shadows={quality.shadows}
                 onSlow={onSlow}
             />
         </LandingCanvas>

@@ -94,7 +94,7 @@ function cellTexture(): CanvasTexture {
 
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = 4;
+    texture.anisotropy = 8;
 
     return texture;
 }

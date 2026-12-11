@@ -1,7 +1,7 @@
 /**
  * The stills of the static story (MOTION §4 and §6, plan Task 12): every
  * chapter of the scene, and chapter 3 turned to each side, in 1440 × 900 and
- * 390 × 844, shot from our own scene in still mode (`/?still=N[&side=…]`)
+ * 390 × 844 (drawn at 2×), shot from our own scene in still mode (`/?still=N[&side=…]`)
  * with headless Chrome and squeezed by `cwebp` to at most 120 KB.
  *
  *     node resources/js/features/landing/scripts/render-stills.ts --base=https://voltis-landing.test
@@ -196,10 +196,11 @@ async function shoot(cdp: Cdp, base: string, job: StillJob): Promise<Buffer> {
     const phone = job.width < job.height;
     await send('Runtime.enable');
     await send('Page.enable');
+    // A phone's still is drawn at 2× (780 × 1688): sharp on a 3× screen.
     await send('Emulation.setDeviceMetricsOverride', {
         width: job.width,
         height: job.height,
-        deviceScaleFactor: 1,
+        deviceScaleFactor: phone ? 2 : 1,
         mobile: phone,
     });
 
