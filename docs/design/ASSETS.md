@@ -11,7 +11,7 @@ Spisak svega što nije naš rad, a ulazi u dizajn ili u scenu na sajtu. Prati `M
 
 ## 1. CC0 resursi u sceni (teksture, HDRI, modeli)
 
-Stanje 11.12.2026: teksture scene kuće su izabrane i preuzete (ambientCG, paket 1K-JPG). U repozitorijum ulaze samo karte hrapavosti i normala kao WebP (`cwebp -q 80`, šljunak `-q 60`; 1024 px za desktop i 512 px za telefon); boju daje materijal, da paleta ostane ona iz kadrova (MOTION §2.0). Red bez URL-a i licence ne smije u kod.
+Stanje 11.12.2026: teksture scene kuće su izabrane i preuzete (ambientCG, paket 1K-JPG). U repozitorijum ulaze samo karte hrapavosti i normala kao WebP (`cwebp -q 80`, šljunak `-q 60`; 1024 px za desktop i 512 px za telefon); boju daje materijal, da paleta ostane ona iz kadrova (MOTION §2.0). Zbog budžeta 3D resursa (≤ 1,5 MB po učitavanju) su 11.12.2026 dvije najveće desktop karte ponovo sažete iz postojećeg WebP-a: `plaster-normal-1024.webp` sa `-q 60` (277 → 167 KB) i `gravel-normal-1024.webp` sa `-q 50` (303 → 250 KB). Jedno učitavanje sada povuče: desktop 1.410.095 B (teksture 1024 px 811.158 B + teren i podaci za pogl. 7 598.937 B), telefon 821.393 B (teksture 512 px 222.456 B + isti teren i podaci); `settlements.json` server šalje gzip-om (8,8 KB umjesto 40 KB). Red bez URL-a i licence ne smije u kod.
 
 | Namjena (MOTION §2.0) | Naziv resursa | Izvor (URL) | Licenca | Fajl u repozitorijumu | Koristi se u |
 |---|---|---|---|---|---|

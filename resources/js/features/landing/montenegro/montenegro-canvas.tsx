@@ -1,4 +1,4 @@
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import type { RefObject } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PerspectiveCamera } from 'three';
@@ -13,6 +13,7 @@ import {
     montenegroFlight,
     PODGORICA_LNG_LAT,
 } from '../lib/terrain';
+import { LandingCanvas } from '../scene/landing-canvas';
 import { useStory } from '../story/story-context';
 import { BorderLine } from './border-line';
 import type { City } from './settlement-lights';
@@ -175,9 +176,10 @@ function Country({
         () => groundPoint(data, ...PODGORICA_LNG_LAT).position,
         [data],
     );
-    const flight = useMemo(() => () => montenegroFlight(progress.get()), [
-        progress,
-    ]);
+    const flight = useMemo(
+        () => () => montenegroFlight(progress.get()),
+        [progress],
+    );
 
     // The sun and the relief stand still: the shadow map is drawn once.
     useLayoutEffect(() => {
@@ -274,7 +276,7 @@ export default function MontenegroCanvas({
 
     return (
         <div className="absolute inset-0" style={{ background: BACKGROUND }}>
-            <Canvas
+            <LandingCanvas
                 aria-hidden="true"
                 frameloop="demand"
                 dpr={phone ? [1, 1.5] : [1, 2]}
@@ -297,7 +299,7 @@ export default function MontenegroCanvas({
                         labels={labels}
                     />
                 )}
-            </Canvas>
+            </LandingCanvas>
             <FilmLayer />
             <CityLabels cities={cities} labels={labels} />
         </div>

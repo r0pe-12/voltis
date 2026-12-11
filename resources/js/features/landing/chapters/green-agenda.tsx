@@ -242,8 +242,12 @@ function Co2Card({ entered }: { entered: boolean }) {
 
 /** A paper's icon: a tick when it is filled, a page while it waits. */
 function PaperIcon({ status }: { status: PaperStatus }) {
+    const { mode } = useStory();
     const reduced = useReducedMotion();
     const filled = status === 'filled';
+    // The static story shows the end state at once; it is also what the
+    // server renders, where reduced motion is not known yet.
+    const pop = filled && reduced !== true && mode === 'scene';
     const Icon = filled ? FileCheck : FileText;
 
     return (
@@ -257,7 +261,7 @@ function PaperIcon({ status }: { status: PaperStatus }) {
         >
             <motion.span
                 key={status}
-                initial={filled && reduced !== true ? { scale: 0.6 } : false}
+                initial={pop ? { scale: 0.6 } : false}
                 animate={{ scale: 1 }}
                 transition={{ duration: TICK_S, ease: easeOut }}
                 className="flex"

@@ -1,5 +1,5 @@
-import { SoftShadows, useProgress } from '@react-three/drei';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { SoftShadows } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Fog, PerspectiveCamera } from 'three';
 import {
@@ -20,6 +20,7 @@ import { houseFogAt, montenegroShown } from '../lib/terrain';
 import { useStory } from '../story/story-context';
 import { House } from './house';
 import { SurfaceMaps } from './materials';
+import { LandingCanvas } from './landing-canvas';
 import { Satellite } from './satellite';
 import { Surroundings } from './surroundings';
 import { SunDisc } from './sun-disc';
@@ -270,7 +271,10 @@ function PerformanceGuard({ onSlow }: { onSlow: () => void }) {
     return null;
 }
 
-/** Marks the still as ready once the maps are in and a few frames are drawn. */
+/**
+ * Marks the still as ready once a few frames are drawn. It sits in the
+ * Suspense of the surface maps, so it mounts only once they are in.
+ */
 function StillReady() {
     const invalidate = useThree((state) => state.invalidate);
     const frames = useRef(0);
@@ -280,7 +284,7 @@ function StillReady() {
     useFrame(() => {
         frames.current += 1;
 
-        if (frames.current < 4 || useProgress.getState().active) {
+        if (frames.current < 4) {
             invalidate();
 
             return;
@@ -363,7 +367,7 @@ export default function SceneCanvas({
     };
 
     return (
-        <Canvas
+        <LandingCanvas
             aria-hidden="true"
             frameloop="demand"
             dpr={reduced ? 1 : device.phone ? [1, 1.5] : [1, 2]}
@@ -388,6 +392,6 @@ export default function SceneCanvas({
                 reduced={reduced}
                 onSlow={onSlow}
             />
-        </Canvas>
+        </LandingCanvas>
     );
 }

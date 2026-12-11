@@ -104,15 +104,18 @@ function SideRadios({ labelledBy }: { labelledBy: string }) {
 
 /**
  * The big share: the final value is in the live region at once for screen
- * readers; the visible number counts to it (at once with reduced motion).
+ * readers; the visible number counts to it (at once with reduced motion and
+ * in the static story, MOTION §4).
  */
 function SharePercent({ value }: { value: number }) {
+    const { mode } = useStory();
     const shown = useMotionValue(value);
     const text = useTransform(shown, (v) => formatNumber(Math.round(v)));
     const reduced = useReducedMotion();
+    const instant = reduced === true || mode === 'static';
 
     useEffect(() => {
-        if (reduced === true) {
+        if (instant) {
             shown.jump(value);
 
             return;
@@ -124,7 +127,7 @@ function SharePercent({ value }: { value: number }) {
         });
 
         return () => counting.stop();
-    }, [shown, value, reduced]);
+    }, [shown, value, instant]);
 
     return (
         <p className="font-display text-[46px] leading-none font-bold tracking-[-0.04em] whitespace-nowrap text-white tabular-nums lg:text-[68px]">
