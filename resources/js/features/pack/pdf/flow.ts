@@ -54,6 +54,7 @@ const CELL_PADDING = 4;
 const MARK_SIZE = 8;
 const MARK_GAP = 5;
 const MIN_BLANK = 48;
+const INLINE_BLANK = 70;
 const FOOTER_BASELINE = 44;
 const FORM_HEADER = { left: 90, right: 130 } as const;
 
@@ -192,7 +193,9 @@ export class FlowWriter {
 
             for (const option of options) {
                 const width =
-                    labelOffset + this.o.measure(option.label, size, 'regular');
+                    labelOffset +
+                    this.o.measure(option.label, size, 'regular') +
+                    (option.blank === true ? INLINE_BLANK + 4 : 0);
 
                 if (x > left && x + width > CONTENT_RIGHT) {
                     this.y -= height;
@@ -200,7 +203,12 @@ export class FlowWriter {
                     x = left;
                 }
 
-                this.drawChoice(x, option, size, CONTENT_RIGHT - x);
+                this.drawChoice(
+                    x,
+                    option,
+                    size,
+                    Math.min(width, CONTENT_RIGHT - x),
+                );
                 x += width + 18;
             }
 
@@ -330,6 +338,28 @@ export class FlowWriter {
             this.y = groupTop - groupHeight;
             row += span;
         }
+
+        return this;
+    }
+
+    /**
+     * Two blocks side by side, both starting at the current row; the cursor
+     * ends below the taller one. `height` keeps both on one page.
+     */
+    sideBySide(
+        height: number,
+        left: (writer: this) => void,
+        right: (writer: this) => void,
+    ): this {
+        this.ensure(height);
+        const top = this.y;
+        const page = this.page;
+        left(this);
+        const leftEnd = this.page === page ? this.y : PAGE.marginBottom;
+        this.page = page;
+        this.y = top;
+        right(this);
+        this.y = Math.min(leftEnd, this.y);
 
         return this;
     }
@@ -518,7 +548,7 @@ export class FlowWriter {
                 this.o.measure(lines[lines.length - 1], size, 'regular') +
                 4;
 
-            if (from + MIN_BLANK <= x + maxWidth) {
+            if (from + 8 <= x + maxWidth) {
                 this.pushLine(
                     from,
                     lastBaseline - 1,

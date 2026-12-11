@@ -9,7 +9,7 @@ import type { PackStepKey } from '@/types/contracts';
  * ISO date of the last manual comparison of the three forms with the original
  * CEDIS Procedura 153-DEV v1. Changes only after a new manual comparison.
  */
-export const FORMS_CHECKED_ON: string | null = null;
+export const FORMS_CHECKED_ON: string | null = '2026-12-11';
 
 export const MONTHS = [
     'januar',
