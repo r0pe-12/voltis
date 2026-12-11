@@ -218,6 +218,28 @@ describe('conversation: connection, consumption, result and pack', () => {
         ).toBe(kind === 'invalid' ? 'consumption_kind' : 'assessing');
     });
 
+    it('asks the side again when retrying after the aspect was cleared', () => {
+        const s = reduce(toPhase('discount'), {
+            type: 'reply',
+            value: 'discount:no',
+        }).snapshot;
+        const failed = reduce(s, {
+            type: 'assess_failed',
+            id: s.context.pending!.id,
+            kind: 'failed',
+            message: '',
+        }).snapshot;
+        const cleared = reduce(failed, {
+            type: 'aspect_changed',
+            selection: failed.context.roof!.selection,
+            deg: null,
+        }).snapshot;
+        const retried = reduce(cleared, { type: 'reply', value: 'retry' });
+
+        expect(retried.snapshot.phase).toBe('roof_aspect');
+        expect(retried.effects.some((e) => e.type === 'assess')).toBe(false);
+    });
+
     it('keeps answers when the roof changes after the result', () => {
         const after = assessed(showcaseAssessment()).snapshot;
         const change = reduce(after, {

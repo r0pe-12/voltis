@@ -572,7 +572,7 @@ function answer(turn: Turn, value: string): void {
 
             return;
         case 'retry':
-            ask(turn, 'assessing');
+            advance(turn);
 
             return;
         case 'edit_consumption':
