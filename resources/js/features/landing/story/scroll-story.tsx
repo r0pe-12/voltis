@@ -7,6 +7,7 @@ import {
 } from 'motion/react';
 import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { SceneScrim } from '../chapters/chapter-frame';
 import type { ShowcaseState } from '../data/use-showcase';
 import type { ChapterId } from '../lib/chapters';
@@ -15,7 +16,9 @@ import {
     chapterHeadingId,
     chapterScrollTop,
     chapterTextState,
+    CHAPTERS,
 } from '../lib/chapters';
+import { montenegroShown } from '../lib/terrain';
 import { CHAPTER_CONTENT } from './chapter-list';
 import { ChapterNav, SkipStoryLink } from './chapter-nav';
 import { ChatLauncher } from './chat-launcher';
@@ -24,6 +27,14 @@ import { StoryContext, useStory } from './story-context';
 
 /** The house scene: `three` and the scene load after the first paint. */
 const SceneCanvas = lazy(() => import('../scene/scene-canvas'));
+
+/**
+ * Montenegro from the air (chapter 7): its own canvas, loaded with its data
+ * once the story reaches chapter 6.
+ */
+const MontenegroCanvas = lazy(() => import('../montenegro/montenegro-canvas'));
+
+const MONTENEGRO_LOAD_FROM = CHAPTERS[5].start;
 
 /** Wait for an idle moment at most this long before loading the scene. */
 const SCENE_LOAD_FALLBACK_MS = 1500;
@@ -129,9 +140,20 @@ export function ScrollStory({
         activeChapter(progress.get()),
     );
     const sceneWanted = useSceneWanted();
+    const [montenegroWanted, setMontenegroWanted] = useState(
+        () => progress.get() >= MONTENEGRO_LOAD_FROM,
+    );
+    const [montenegro, setMontenegro] = useState(() =>
+        montenegroShown(progress.get()),
+    );
 
     useMotionValueEvent(progress, 'change', (p) => {
         setActive(activeChapter(p));
+        setMontenegro(montenegroShown(p));
+
+        if (p >= MONTENEGRO_LOAD_FROM) {
+            setMontenegroWanted(true);
+        }
     });
 
     const scrollToChapter = (id: ChapterId) => {
@@ -170,14 +192,42 @@ export function ScrollStory({
                 >
                     <SkipStoryLink />
                     <SkyBackdrop />
-                    <div aria-hidden="true" className="absolute inset-0">
+                    <div
+                        aria-hidden="true"
+                        className={cn(
+                            'absolute inset-0 transition-opacity duration-(--duration-base) ease-(--ease-in-out)',
+                            montenegro && 'opacity-0',
+                        )}
+                    >
                         {sceneWanted && (
                             <Suspense fallback={null}>
                                 <SceneCanvas onDegrade={onDegrade} />
                             </Suspense>
                         )}
                     </div>
-                    <SceneScrim />
+                    <div
+                        className={cn(
+                            'transition-opacity duration-(--duration-base) ease-(--ease-in-out)',
+                            montenegro && 'opacity-0',
+                        )}
+                    >
+                        <SceneScrim />
+                    </div>
+                    {montenegroWanted && (
+                        <div
+                            aria-hidden="true"
+                            className={cn(
+                                'pointer-events-none absolute inset-0 transition-opacity duration-(--duration-base) ease-(--ease-in-out)',
+                                !montenegro && 'opacity-0',
+                            )}
+                        >
+                            <Suspense fallback={null}>
+                                <MontenegroCanvas />
+                            </Suspense>
+                            {/* Lighter than the scrim of the house: the country stays in view. */}
+                            <div className="absolute inset-0 bg-linear-to-t from-ink-950 from-24% via-ink-950/70 via-31% to-ink-950/0 to-42% lg:bg-linear-to-r lg:from-ink-950/85 lg:from-6% lg:via-ink-950/45 lg:via-22% lg:to-ink-950/0 lg:to-38%" />
+                        </div>
+                    )}
                     {CHAPTER_CONTENT.map(({ id, Content }) => (
                         <PinnedChapter
                             key={id}

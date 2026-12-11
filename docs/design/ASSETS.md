@@ -44,6 +44,14 @@ Ograničenja iz `MOTION.md` §7: teksture do 1024 × 1024 (KTX2), HDRI 1k, ukupn
 | Parcela i objekat | eMapa | Detalji krova, Procjena, Moj krov | © eMapa (TELETEH DOO), izvor: Uprava za nekretnine Crne Gore |
 | Proizvodnja i zračenje | PVGIS 5.3, Open-Meteo | Procjena, Moj krov, Landing 3 i 5 | PVGIS © European Union (EU JRC); Weather data by Open-Meteo.com (CC BY 4.0) |
 
+Fajlovi u `public/landing/` (landing, poglavlje 7; pravi ih jednom `node resources/js/features/landing/scripts/build-montenegro.ts`, pregledač ne zove AWS). Atribucija je DOM tekst u donjem lijevom uglu scene i u podnožju.
+
+| Fajl | Izvor | Šta je | Atribucija |
+|---|---|---|---|
+| `public/landing/terrain/montenegro-z9.png` | AWS Terrain Tiles, terrarium z = 9, pločice x 281–285, y 186–190 (`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/9/{x}/{y}.png`) | 25 pločica spojenih u jednu visinsku sliku; plavi kanal (dijelovi metra) je 0. Spojena slika 1.280 × 1.280 px ima 2,0 MB, pa skripta piše 640 × 640 px (prosjek svakog bloka 2 × 2, 0,54 MB) | Teren: Mapzen / AWS Terrain Tiles, EU-DEM (Copernicus) |
+| `public/landing/data/montenegro-border.geojson` | kopija `docs/design/data/montenegro-border.geojson` (OSM relacija 53296) | granica Crne Gore, 355 tačaka | © OpenStreetMap contributors (ODbL) |
+| `public/landing/data/settlements.json` | iz `docs/design/data/settlements.geojson` (OSM `place = city, town, village`) | 1.013 naselja kao `[dužina, širina, stanovnika, ime grada, vrsta]`, 5 decimala | © OpenStreetMap contributors (ODbL) |
+
 ## 4. Fontovi i biblioteke u prototipima
 
 | Resurs | Licenca | Gdje |

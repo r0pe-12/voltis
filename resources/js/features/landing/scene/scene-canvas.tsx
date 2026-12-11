@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { houseCameraAt, mouseYawPitch, viewOffset } from '../lib/camera';
 import { chapterBlend, skyAt } from '../lib/sky';
+import { houseFogAt, montenegroShown } from '../lib/terrain';
 import { useStory } from '../story/story-context';
 import { House } from './house';
 import { SurfaceMaps } from './materials';
@@ -53,6 +54,14 @@ const ENVIRONMENT = [0.7, 0.3, 0.3, 0.45, 0.45, 0.6];
 const FOG_NEAR = 50;
 
 const FOG_FAR = 170;
+
+/**
+ * Before Montenegro takes over (chapter 7), the fog closes in until the
+ * whole house is in it (MOTION §2.4).
+ */
+const FOG_CLOSED_NEAR = 0;
+
+const FOG_CLOSED_FAR = 8;
 
 /** Below 30 fps for 2 s: first drop the resolution and shadows, then stop. */
 const SLOW_FRAME_S = 1 / 30;
@@ -217,7 +226,15 @@ function Atmosphere() {
 
     useFrame(() => {
         const p = progress.get();
-        (scene.fog as Fog | null)?.color.set(skyAt(p).bottom);
+        const fog = scene.fog as Fog | null;
+
+        if (fog !== null) {
+            const closed = houseFogAt(p);
+            fog.color.set(skyAt(p).bottom);
+            fog.near = FOG_NEAR + (FOG_CLOSED_NEAR - FOG_NEAR) * closed;
+            fog.far = FOG_FAR + (FOG_CLOSED_FAR - FOG_FAR) * closed;
+        }
+
         scene.environmentIntensity = chapterBlend(p, ENVIRONMENT);
     });
 
@@ -292,7 +309,13 @@ function Scene({
     const invalidate = useThree((state) => state.invalidate);
 
     useEffect(
-        () => progress.on('change', () => invalidate()),
+        () =>
+            progress.on('change', (p) => {
+                // Under the Montenegro canvas the house needs no frames.
+                if (!montenegroShown(p)) {
+                    invalidate();
+                }
+            }),
         [progress, invalidate],
     );
 
