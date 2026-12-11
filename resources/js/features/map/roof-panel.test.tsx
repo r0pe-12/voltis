@@ -6,7 +6,7 @@ import overtureFixture from '@/fixtures/buildings-at.overture.json';
 import parametersFixture from '@/fixtures/parameters.json';
 import type { BuildingAtResponse, ParametersResponse } from '@/types/contracts';
 import { parameterSources } from './parameters';
-import { toRoofCandidate } from './roof-candidate';
+import { fromDrawnPolygon, toRoofCandidate } from './roof-candidate';
 import { RoofPanel } from './roof-panel';
 import { mergeSources } from './sources';
 
@@ -122,6 +122,22 @@ describe('RoofPanel', () => {
         fireEvent.click(
             screen.getByRole('button', { name: 'Izaberi drugu zgradu' }),
         );
+        expect(onClear).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws a drawn roof again only from its own button', () => {
+        const onRedraw = vi.fn();
+        const { onClear } = renderPanel({
+            candidate: fromDrawnPolygon(candidate.polygon),
+            onRedraw,
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Zatvori' }));
+        expect(onClear).toHaveBeenCalledTimes(1);
+        expect(onRedraw).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Nacrtaj ponovo' }));
+        expect(onRedraw).toHaveBeenCalledTimes(1);
         expect(onClear).toHaveBeenCalledTimes(1);
     });
 });

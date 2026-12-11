@@ -25,7 +25,10 @@ type RoofPanelProps = {
     onRoofTypeChange: (type: RoofType) => void;
     onAspectReset: () => void;
     onContinue: () => void;
+    /** Lets the roof go: the X, a pulled-down sheet and „Izaberi drugu zgradu". */
     onClear: () => void;
+    /** „Nacrtaj ponovo" under a drawn roof; without it the button clears. */
+    onRedraw?: () => void;
 };
 
 // Pulled down this far, the sheet lets the roof go.
@@ -134,6 +137,7 @@ export function RoofPanel({
     onAspectReset,
     onContinue,
     onClear,
+    onRedraw,
 }: RoofPanelProps) {
     const titleId = useId();
     const hintId = useId();
@@ -141,6 +145,8 @@ export function RoofPanel({
     const dragControls = useDragControls();
     const sheet = variant === 'sheet';
     const { eyebrow, title, subtitle, again } = heading(candidate);
+    const onAgain =
+        candidate.source === 'drawn' ? (onRedraw ?? onClear) : onClear;
     const height = candidate.heightM;
 
     function onDragEnd(_event: unknown, info: PanInfo): void {
@@ -304,7 +310,7 @@ export function RoofPanel({
                 <Button
                     type="button"
                     variant="ghost"
-                    onClick={onClear}
+                    onClick={onAgain}
                     className="mt-2 h-11 w-full text-[15px] font-semibold text-ink-950"
                 >
                     {again}

@@ -19,11 +19,13 @@ import { DURATION_S } from '@/features/map/constants';
 import { drawnPolygon, drawReducer, EMPTY_DRAW } from '@/features/map/draw';
 import { DrawToolbar } from '@/features/map/draw-toolbar';
 import type { LngLat } from '@/features/map/geo';
+import type { PlaceCandidate } from '@/features/map/geocode';
 import { MapNotice } from '@/features/map/map-notice';
 import type { MapNoticeTone } from '@/features/map/map-notice';
 import { MapView } from '@/features/map/map-view';
 import { selectionKey } from '@/features/map/roof-candidate';
 import { RoofPanel } from '@/features/map/roof-panel';
+import { SearchBox } from '@/features/map/search-box';
 import { mergeSources } from '@/features/map/sources';
 import { readMapTokens } from '@/features/map/tokens';
 import type { MapTokens } from '@/features/map/tokens';
@@ -247,6 +249,42 @@ function MapScene({ ready }: { ready: ReadyMap }) {
         });
     }
 
+    /**
+     * A place from the search: the map flies there, and the building at that
+     * point is selected like a clicked one. The point of an address often
+     * lands on the street, so finding nothing there opens no card.
+     */
+    async function pickPlace(place: PlaceCandidate): Promise<void> {
+        const store = useMapStore.getState();
+        const lngLat: LngLat = [place.lng, place.lat];
+
+        store.flyTo(place.lng, place.lat);
+
+        // While a roof is drawn the map only moves, as a click only draws.
+        if (store.mode === 'draw') {
+            return;
+        }
+
+        setNotice(null);
+        setClick(null);
+
+        const result = await picker.pick(lngLat, null);
+
+        if (result === null || result.kind === 'missing') {
+            return;
+        }
+
+        if (result.kind === 'found') {
+            store.select(result.building);
+            // A new building: its side is computed until the user turns it (M13).
+            store.setAspect(null);
+
+            return;
+        }
+
+        setNotice({ tone: noticeTone(result.status), lngLat });
+    }
+
     useBuildingClick(map, mode === 'browse', (lngLat, tile) => {
         // A click on the handle of the arrow is a short drag, not a pick.
         if (handleAt(map, map.project(lngLat))) {
@@ -283,15 +321,26 @@ function MapScene({ ready }: { ready: ReadyMap }) {
 
     return (
         <>
-            {/* Drawing has its own way out on a phone, in the bar at the bottom. */}
+            {/*
+             * The phone design of drawing has neither the search nor this way
+             * out: drawing stops in the bar at the bottom.
+             */}
             {!(drawing && isMobile) && (
-                <div className="absolute top-18 left-4 md:top-6 md:left-119 md:flex md:h-13 md:items-center">
-                    <DrawToggle
-                        drawing={drawing}
-                        onStart={() => startDrawing(false)}
-                        onStop={clearMap}
-                    />
-                </div>
+                <>
+                    <div className="absolute inset-x-4 top-3 md:top-6 md:right-auto md:left-6 md:w-110">
+                        <SearchBox
+                            isMobile={isMobile}
+                            onPick={(place) => void pickPlace(place)}
+                        />
+                    </div>
+                    <div className="absolute top-18 left-4 md:top-6 md:left-119 md:flex md:h-13 md:items-center">
+                        <DrawToggle
+                            drawing={drawing}
+                            onStart={() => startDrawing(false)}
+                            onStop={clearMap}
+                        />
+                    </div>
+                </>
             )}
             {drawing && nothingMapped && !isMobile && <DrawInfo />}
             {click !== null && (
@@ -331,12 +380,9 @@ function MapScene({ ready }: { ready: ReadyMap }) {
                     onRoofTypeChange={choice.chooseRoofType}
                     onAspectReset={choice.resetAspect}
                     onContinue={continueToDetails}
+                    onClear={clearMap}
                     // „Nacrtaj ponovo" under a drawn roof starts a new drawing.
-                    onClear={
-                        roof.kind === 'drawn'
-                            ? () => startDrawing(false)
-                            : clearMap
-                    }
+                    onRedraw={() => startDrawing(false)}
                 />
             )}
             {drawing && (
