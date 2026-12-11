@@ -1,9 +1,41 @@
 import { MessageCircle } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ChatPanel } from '@/components/chat-panel';
+import { lazy, Suspense, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { useChatStore } from '@/stores/chat';
 import { DURATION_S, EASE_OUT } from './constants';
+
+const loadChatPanel = () => import('@/components/chat-panel');
+
+/**
+ * The chat panel (with its charts, recharts) is not in the map's first load:
+ * the map's own start is heavy on a phone. It loads in the first idle moment
+ * after, or at once when the chat is opened before that.
+ */
+const ChatPanel = lazy(() =>
+    loadChatPanel().then((module) => ({ default: module.ChatPanel })),
+);
+
+/** Wait for an idle moment at most this long before loading the chat. */
+const PRELOAD_FALLBACK_MS = 3000;
+
+function usePreloadChatPanel() {
+    useEffect(() => {
+        const preload = () => void loadChatPanel();
+
+        if (typeof window.requestIdleCallback === 'function') {
+            const id = window.requestIdleCallback(preload, {
+                timeout: PRELOAD_FALLBACK_MS,
+            });
+
+            return () => window.cancelIdleCallback(id);
+        }
+
+        const id = window.setTimeout(preload, PRELOAD_FALLBACK_MS);
+
+        return () => window.clearTimeout(id);
+    }, []);
+}
 
 /** The chat slides in over 300 ms (MOTION §3.2), the controls move with it. */
 const SLIDE_S = 0.3;
@@ -50,6 +82,8 @@ export function ChatDock({ isMobile }: { isMobile: boolean }) {
     const open = useChatStore((state) => state.open);
     const entry = useEntry(isMobile);
 
+    usePreloadChatPanel();
+
     return (
         <>
             {!open && (
@@ -81,7 +115,9 @@ export function ChatDock({ isMobile }: { isMobile: boolean }) {
                         )}
                         {...entry}
                     >
-                        <ChatPanel variant="sidebar" />
+                        <Suspense fallback={null}>
+                            <ChatPanel variant="sidebar" />
+                        </Suspense>
                     </motion.aside>
                 )}
             </AnimatePresence>

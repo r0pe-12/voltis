@@ -42,7 +42,7 @@ describe('ChatDock', () => {
         expect(useChatStore.getState().open).toBe(true);
     });
 
-    it('shows the chat in a sidebar while it is open', () => {
+    it('shows the chat in a sidebar while it is open', async () => {
         useChatStore.setState({ open: true });
 
         render(<ChatDock isMobile={false} />);
@@ -51,7 +51,10 @@ describe('ChatDock', () => {
             name: 'Voltis asistent',
         });
 
-        expect(within(aside).getByTestId('chat-panel')).toBeInTheDocument();
+        // The panel is a lazy chunk: it shows once loaded.
+        expect(
+            await within(aside).findByTestId('chat-panel'),
+        ).toBeInTheDocument();
         expect(vi.mocked(ChatPanel).mock.lastCall?.[0]).toEqual({
             variant: 'sidebar',
         });
