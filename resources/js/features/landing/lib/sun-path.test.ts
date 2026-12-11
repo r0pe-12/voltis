@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { sunAt, sunDirection } from './sun-path';
+
+describe('sun path', () => {
+    it('points at the sun from its azimuth and elevation', () => {
+        const s = sunDirection(180, 45);
+
+        expect(s[0]).toBeCloseTo(0);
+        expect(s[1]).toBeCloseTo(0.7071);
+        expect(s[2]).toBeCloseTo(0.7071);
+    });
+
+    it('follows the chapters', () => {
+        expect(sunAt(0.2).azimuthDeg).toBeCloseTo(180);
+        expect(sunAt(0.2).elevationDeg).toBeCloseTo(57);
+        expect(sunAt(0.2).intensity).toBeCloseTo(3.2);
+        expect(sunAt(0)).toMatchObject({
+            azimuthDeg: 95,
+            elevationDeg: -6,
+            intensity: 0.05,
+        });
+        expect(sunAt(0.36)).toMatchObject({
+            azimuthDeg: 180,
+            elevationDeg: 45,
+            intensity: 3.2,
+            color: '#FFF4E0',
+        });
+    });
+});

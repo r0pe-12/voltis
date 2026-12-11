@@ -19,6 +19,7 @@ import {
 import { CHAPTER_CONTENT } from './chapter-list';
 import { ChapterNav, SkipStoryLink } from './chapter-nav';
 import { ChatLauncher } from './chat-launcher';
+import { SkyBackdrop } from './sky-backdrop';
 import { StoryContext, useStory } from './story-context';
 
 /** The house scene: `three` and the scene load after the first paint. */
@@ -168,6 +169,7 @@ export function ScrollStory({
                     className="sticky top-0 h-screen overflow-hidden bg-ink-950 supports-[height:100svh]:h-svh"
                 >
                     <SkipStoryLink />
+                    <SkyBackdrop />
                     <div aria-hidden="true" className="absolute inset-0">
                         {sceneWanted && (
                             <Suspense fallback={null}>

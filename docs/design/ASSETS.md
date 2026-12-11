@@ -11,16 +11,16 @@ Spisak svega što nije naš rad, a ulazi u dizajn ili u scenu na sajtu. Prati `M
 
 ## 1. CC0 resursi u sceni (teksture, HDRI, modeli)
 
-Stanje 4.12.2026: **još nijedan nije izabran ni preuzet.** Tabela se popunjava tokom implementacije scene; red bez URL-a i licence ne smije u kod.
+Stanje 11.12.2026: teksture scene kuće su izabrane i preuzete (ambientCG, paket 1K-JPG). U repozitorijum ulaze samo karte hrapavosti i normala kao WebP (`cwebp -q 80`, šljunak `-q 60`; 1024 px za desktop i 512 px za telefon); boju daje materijal, da paleta ostane ona iz kadrova (MOTION §2.0). Red bez URL-a i licence ne smije u kod.
 
 | Namjena (MOTION §2.0) | Naziv resursa | Izvor (URL) | Licenca | Fajl u repozitorijumu | Koristi se u |
 |---|---|---|---|---|---|
-| Crijep krova (boja, hrapavost, normal) | — | — | CC0 | — | scena kuće, pogl. 1–6 |
-| Malterisani zid | — | — | CC0 | — | scena kuće |
-| Drvo (trem, ograda, vrata) | — | — | CC0 | — | scena kuće |
-| Tlo: zemlja / trava / šljunak staze | — | — | CC0 | — | scena kuće |
-| HDRI za osvjetljenje (svitanje, sumrak, dan), 1k | — | — | CC0 | — | mapa okruženja, ne pozadina |
-| Niskopoligonalno drveće i sitni predmeti (ako se ne modeluju ručno) | — | — | CC0 | — | okolina |
+| Crijep krova (hrapavost, normal) | Roofing Tiles 006 | https://ambientcg.com/view?id=RoofingTiles006 | CC0 | `public/landing/textures/roof-{normal,roughness}-{1024,512}.webp` | scena kuće: krov, pogl. 1–6 |
+| Malterisani zid (hrapavost, normal) | Plaster 001 | https://ambientcg.com/view?id=Plaster001 | CC0 | `public/landing/textures/plaster-{normal,roughness}-{1024,512}.webp` | scena kuće: zidovi |
+| Drvo: vrata, trem (normal) | Wood 049 | https://ambientcg.com/view?id=Wood049 | CC0 | `public/landing/textures/wood-normal-{1024,512}.webp` | scena kuće: vrata i trem |
+| Tlo: šljunak (normal) | Gravel 022 | https://ambientcg.com/view?id=Gravel022 | CC0 | `public/landing/textures/gravel-normal-{1024,512}.webp` | scena kuće: tlo |
+| HDRI za osvjetljenje (svitanje, sumrak, dan), 1k | nije potreban: drei `<Environment>` sa `<Lightformer>`-ima (plan toka landing, „Odluke ovog plana") | — | — | — | mapa okruženja, ne pozadina |
+| Niskopoligonalno drveće i sitni predmeti (ako se ne modeluju ručno) | nije potrebno: modelovano u kodu od osnovnih oblika | — | — | — | okolina |
 
 Ograničenja iz `MOTION.md` §7: teksture do 1024 × 1024 (KTX2), HDRI 1k, ukupno 3D resursa ≤ 1,5 MB.
 

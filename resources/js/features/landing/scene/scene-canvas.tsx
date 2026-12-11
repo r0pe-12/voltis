@@ -1,13 +1,363 @@
-type SceneCanvasProps = {
-    /** Called when the device cannot keep the scene smooth: go static. */
-    onDegrade: () => void;
-};
+import { SoftShadows, useProgress } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Fog, PerspectiveCamera } from 'three';
+import {
+    ACESFilmicToneMapping,
+    Color,
+    DoubleSide,
+    MathUtils,
+    Mesh,
+    MeshBasicMaterial,
+    PlaneGeometry,
+    PMREMGenerator,
+    Scene as ThreeScene,
+    Vector3,
+} from 'three';
+import { houseCameraAt, mouseYawPitch, viewOffset } from '../lib/camera';
+import { houseChapterAt, skyAt } from '../lib/sky';
+import { useStory } from '../story/story-context';
+import { House } from './house';
+import { SurfaceMaps } from './materials';
+import { Surroundings } from './surroundings';
+import { SunLight } from './sun-light';
 
 /**
- * Placeholder for the house scene (chapters 1–6). The story loads this module
- * lazily, after the first paint, so `three` stays out of the first bundle;
- * the scene itself arrives with the next task of the landing plan.
+ * The house scene of chapters 1–6 (MOTION §2.1). Loaded lazily after the
+ * first paint; the canvas is transparent over the DOM sky. It renders on
+ * demand: a frame when the scroll progress moves, never in a loop.
  */
-export default function SceneCanvas(_props: SceneCanvasProps) {
+
+export type SceneCanvasProps = {
+    /** Called when the device cannot keep the scene smooth: go static. */
+    onDegrade: () => void;
+    /**
+     * A still for the static story (`/?still=N`): no pointer, no performance
+     * guard, a drawing buffer the screenshot can read, and
+     * `<html data-still-ready="true">` once everything is loaded and drawn.
+     */
+    still?: boolean;
+};
+
+const DEG = Math.PI / 180;
+
+/** Image-based light from the light panels, per chapter (night is dim). */
+const ENVIRONMENT = [0.7, 0.45, 0.45, 0.45, 0.45, 0.6];
+
+/** Fog from 50 m to 170 m in the colour of the bottom of the sky. */
+const FOG_NEAR = 50;
+
+const FOG_FAR = 170;
+
+/** Below 30 fps for 2 s: first drop the resolution and shadows, then stop. */
+const SLOW_FRAME_S = 1 / 30;
+
+const SLOW_FOR_S = 2;
+
+/** Longer pauses between frames are idle time of demand rendering. */
+const IDLE_GAP_S = 0.25;
+
+function isPhone(width: number, height: number): boolean {
+    return width < height;
+}
+
+/**
+ * Camera from the key shots, with the shifted view, and in chapter 1 a small
+ * turn towards the pointer (MOTION §2.9), damped.
+ */
+function CameraRig({ follow }: { follow: boolean }) {
+    const { progress } = useStory();
+    const camera = useThree((state) => state.camera) as PerspectiveCamera;
+    const size = useThree((state) => state.size);
+    const invalidate = useThree((state) => state.invalidate);
+    const pointer = useRef({ x: 0, y: 0 });
+    const turn = useRef({ yaw: 0, pitch: 0 });
+    const work = useRef({
+        offset: new Vector3(),
+        axis: new Vector3(),
+        up: new Vector3(0, 1, 0),
+    });
+
+    useLayoutEffect(() => {
+        const phone = isPhone(size.width, size.height);
+        camera.fov = phone ? 58 : 35;
+        camera.setViewOffset(...viewOffset(phone, size.width, size.height));
+        camera.updateProjectionMatrix();
+        invalidate();
+    }, [camera, size, invalidate]);
+
+    useEffect(() => {
+        if (!follow) {
+            return;
+        }
+
+        const move = (event: PointerEvent) => {
+            pointer.current = {
+                x: (event.clientX / window.innerWidth) * 2 - 1,
+                y: 1 - (event.clientY / window.innerHeight) * 2,
+            };
+            invalidate();
+        };
+
+        window.addEventListener('pointermove', move, { passive: true });
+
+        return () => window.removeEventListener('pointermove', move);
+    }, [follow, invalidate]);
+
+    useFrame((_, delta) => {
+        const p = progress.get();
+        const { position, target } = houseCameraAt(p);
+        const goal = follow
+            ? mouseYawPitch(pointer.current, p)
+            : { yawDeg: 0, pitchDeg: 0 };
+        const dt = Math.min(delta, 0.1);
+        const current = turn.current;
+        current.yaw = MathUtils.damp(current.yaw, goal.yawDeg, 4, dt);
+        current.pitch = MathUtils.damp(current.pitch, goal.pitchDeg, 4, dt);
+
+        if (
+            Math.abs(current.yaw - goal.yawDeg) > 0.01 ||
+            Math.abs(current.pitch - goal.pitchDeg) > 0.01
+        ) {
+            invalidate();
+        }
+
+        const { offset, axis, up } = work.current;
+        offset.set(
+            position[0] - target[0],
+            position[1] - target[1],
+            position[2] - target[2],
+        );
+        offset.applyAxisAngle(up, current.yaw * DEG);
+        axis.crossVectors(up, offset).normalize();
+        offset.applyAxisAngle(axis, -current.pitch * DEG);
+        camera.position.set(
+            target[0] + offset.x,
+            target[1] + offset.y,
+            target[2] + offset.z,
+        );
+        camera.lookAt(target[0], target[1], target[2]);
+    });
+
     return null;
+}
+
+/**
+ * Light panels around the scene, baked once into the environment map for
+ * image-based light (MOTION §7: an environment for light only, never a
+ * background): a cool sky above, a grey-blue wall in the west and a warm
+ * strip of dawn low in the east. The same idea as drei's `<Lightformer>`s in
+ * `<Environment>`, without the HDR/EXR loaders drei bundles with it (they
+ * would push the lazy 3D part over its 250 KB budget).
+ */
+const LIGHT_PANELS: {
+    color: string;
+    intensity: number;
+    position: [number, number, number];
+    scale: [number, number];
+}[] = [
+    { color: '#8FA3C0', intensity: 1.4, position: [0, 30, 0], scale: [60, 60] },
+    {
+        color: '#5A6781',
+        intensity: 1,
+        position: [-30, 8, -20],
+        scale: [40, 12],
+    },
+    { color: '#FFB35C', intensity: 1.2, position: [40, 3, -6], scale: [40, 4] },
+];
+
+function useLightPanels() {
+    const gl = useThree((state) => state.gl);
+    const scene = useThree((state) => state.scene);
+
+    useLayoutEffect(() => {
+        const panels = new ThreeScene();
+        const plane = new PlaneGeometry(1, 1);
+        const materials = LIGHT_PANELS.map(
+            ({ color, intensity, position, scale }) => {
+                const material = new MeshBasicMaterial({
+                    color: new Color(color).multiplyScalar(intensity),
+                    side: DoubleSide,
+                    toneMapped: false,
+                });
+                const panel = new Mesh(plane, material);
+                panel.position.set(...position);
+                panel.scale.set(scale[0], scale[1], 1);
+                panel.lookAt(0, 0, 0);
+                panels.add(panel);
+
+                return material;
+            },
+        );
+        const pmrem = new PMREMGenerator(gl);
+        const target = pmrem.fromScene(panels, 0, 0.1, 200);
+        scene.environment = target.texture;
+
+        return () => {
+            scene.environment = null;
+            target.dispose();
+            pmrem.dispose();
+            plane.dispose();
+            materials.forEach((material) => material.dispose());
+        };
+    }, [gl, scene]);
+}
+
+/** Fog and image-based light follow the sky of the chapter. */
+function Atmosphere() {
+    const { progress } = useStory();
+    const scene = useThree((state) => state.scene);
+
+    useLightPanels();
+
+    useFrame(() => {
+        const p = progress.get();
+        (scene.fog as Fog | null)?.color.set(skyAt(p).bottom);
+        scene.environmentIntensity = ENVIRONMENT[houseChapterAt(p).index];
+    });
+
+    return <fog attach="fog" args={['#1B2740', FOG_NEAR, FOG_FAR]} />;
+}
+
+/**
+ * Watches the frame time while the scene moves (MOTION §6.3). drei's
+ * `PerformanceMonitor` counts idle time between demand frames as slow
+ * frames, so this measures only frames that follow each other.
+ */
+function PerformanceGuard({ onSlow }: { onSlow: () => void }) {
+    const slow = useRef(0);
+
+    useFrame((_, delta) => {
+        if (delta > IDLE_GAP_S) {
+            slow.current = 0;
+
+            return;
+        }
+
+        slow.current = Math.max(
+            0,
+            slow.current + (delta > SLOW_FRAME_S ? delta : -delta),
+        );
+
+        if (slow.current > SLOW_FOR_S) {
+            slow.current = 0;
+            onSlow();
+        }
+    });
+
+    return null;
+}
+
+/** Marks the still as ready once the maps are in and a few frames are drawn. */
+function StillReady() {
+    const invalidate = useThree((state) => state.invalidate);
+    const frames = useRef(0);
+
+    useEffect(() => invalidate(), [invalidate]);
+
+    useFrame(() => {
+        frames.current += 1;
+
+        if (frames.current < 4 || useProgress.getState().active) {
+            invalidate();
+
+            return;
+        }
+
+        document.documentElement.dataset.stillReady = 'true';
+    });
+
+    return null;
+}
+
+function Scene({
+    phone,
+    follow,
+    still,
+    reduced,
+    onSlow,
+}: {
+    phone: boolean;
+    follow: boolean;
+    still: boolean;
+    reduced: boolean;
+    onSlow: () => void;
+}) {
+    const { progress } = useStory();
+    const invalidate = useThree((state) => state.invalidate);
+
+    useEffect(
+        () => progress.on('change', () => invalidate()),
+        [progress, invalidate],
+    );
+
+    return (
+        <>
+            {!phone && !reduced && (
+                <SoftShadows size={14} samples={10} focus={0.4} />
+            )}
+            <Atmosphere />
+            <CameraRig follow={follow} />
+            <SunLight shadowMapSize={phone ? 1024 : 2048} />
+            <House />
+            <Surroundings />
+            <Suspense fallback={null}>
+                <SurfaceMaps phone={phone} />
+                {still && <StillReady />}
+            </Suspense>
+            {!still && <PerformanceGuard onSlow={onSlow} />}
+        </>
+    );
+}
+
+export default function SceneCanvas({
+    onDegrade,
+    still = false,
+}: SceneCanvasProps) {
+    // Loaded only in the browser, after mount: `window` is there.
+    const [device] = useState(() => ({
+        phone: isPhone(window.innerWidth, window.innerHeight),
+        follow:
+            !still &&
+            window.matchMedia('(hover: hover)').matches &&
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    }));
+    const [reduced, setReduced] = useState(false);
+
+    const onSlow = () => {
+        if (reduced) {
+            onDegrade();
+        } else {
+            setReduced(true);
+        }
+    };
+
+    return (
+        <Canvas
+            aria-hidden="true"
+            frameloop="demand"
+            dpr={reduced ? 1 : device.phone ? [1, 1.5] : [1, 2]}
+            shadows={!reduced}
+            gl={{ alpha: true, antialias: true, preserveDrawingBuffer: still }}
+            camera={{
+                fov: device.phone ? 58 : 35,
+                near: 0.5,
+                far: 450,
+                position: [22, 9, 25],
+            }}
+            onCreated={({ gl }) => {
+                gl.toneMapping = ACESFilmicToneMapping;
+                gl.toneMappingExposure = 1.25;
+            }}
+            style={{ position: 'absolute', inset: 0, touchAction: 'pan-y' }}
+        >
+            <Scene
+                phone={device.phone}
+                follow={device.follow}
+                still={still}
+                reduced={reduced}
+                onSlow={onSlow}
+            />
+        </Canvas>
+    );
 }

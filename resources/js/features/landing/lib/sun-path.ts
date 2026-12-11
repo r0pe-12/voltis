@@ -1,0 +1,74 @@
+import type { Vec3 } from './camera';
+import { houseChapterAt, mixHex } from './sky';
+
+/**
+ * The sun of the house scene (MOTION §2.2, §2.3): a stylised path per
+ * chapter, not an astronomical position (pv-engine computes that, and the
+ * landing does not show it).
+ */
+
+const DEG = Math.PI / 180;
+
+/** Below the horizon the sun light keeps this much. */
+const NIGHT_INTENSITY = 0.05;
+
+/** Colour of a low sun and of a sun 25° up or higher. */
+const LOW_SUN = '#FFB35C';
+
+const HIGH_SUN = '#FFF4E0';
+
+const WHITE_FROM_DEG = 25;
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+
+/** Unit vector towards the sun; azimuth is a compass bearing, south is +Z. */
+export function sunDirection(azimuthDeg: number, elevationDeg: number): Vec3 {
+    const az = azimuthDeg * DEG;
+    const el = elevationDeg * DEG;
+
+    return [
+        Math.cos(el) * Math.sin(az),
+        Math.sin(el),
+        -Math.cos(el) * Math.cos(az),
+    ];
+}
+
+/** Azimuth, elevation and base intensity of the sun in chapters 1–6. */
+const PATH: readonly ((t: number) => [number, number, number])[] = [
+    (t) => [95, lerp(-6, 2, t), lerp(0.4, 1.4, t)],
+    (t) => [lerp(95, 265, t), lerp(2, 8, t) + 52 * Math.sin(Math.PI * t), 3.2],
+    () => [180, 45, 3.2],
+    () => [238, 16, 2.2],
+    () => [205, 32, 2.0],
+    () => [130, 34, 3.2],
+];
+
+/**
+ * The sun at progress `p`: the light fades in over the first 4.5° above the
+ * horizon (0.05 below it) and turns from warm to white by 25°.
+ */
+export function sunAt(p: number): {
+    azimuthDeg: number;
+    elevationDeg: number;
+    intensity: number;
+    color: string;
+} {
+    const { index, t } = houseChapterAt(p);
+    const [azimuthDeg, elevationDeg, base] = PATH[index](t);
+
+    return {
+        azimuthDeg,
+        elevationDeg,
+        intensity:
+            elevationDeg > 0
+                ? base * clamp01(elevationDeg / 6 + 0.25)
+                : NIGHT_INTENSITY,
+        color: mixHex(
+            LOW_SUN,
+            HIGH_SUN,
+            clamp01(elevationDeg / WHITE_FROM_DEG),
+        ),
+    };
+}
