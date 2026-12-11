@@ -31,7 +31,7 @@ export function MessageBubble({
     return (
         <motion.div {...enter} className="flex items-start gap-2.5">
             <BotAvatar />
-            <div className="flex max-w-[85%] min-w-0 flex-1 flex-col items-start gap-3">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
                 <p className="rounded-lg bg-ink-100 px-4 py-3 text-[15px] leading-relaxed text-ink-950">
                     {entry.text}
                 </p>
