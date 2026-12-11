@@ -5,8 +5,21 @@ import type { TileHit } from './building-picker';
 import type { LngLat } from './geo';
 
 /**
+ * The second click of a double click: MapLibre reports both clicks before
+ * `dblclick`.
+ */
+export function isRepeatClick(event: MapMouseEvent): boolean {
+    return (
+        event.originalEvent instanceof MouseEvent &&
+        event.originalEvent.detail >= 2
+    );
+}
+
+/**
  * Reports clicks on the map while `enabled`: the clicked place and the
- * building tile drawn under it, which the selection later hides.
+ * building tile drawn under it, which the selection later hides. The second
+ * click of a double click is no new pick: it zooms, or follows the click that
+ * closed a drawn roof.
  */
 export function useBuildingClick(
     map: MapLibreMap | null,
@@ -21,6 +34,10 @@ export function useBuildingClick(
         }
 
         const listener = (event: MapMouseEvent): void => {
+            if (isRepeatClick(event)) {
+                return;
+            }
+
             report(
                 [event.lngLat.lng, event.lngLat.lat],
                 tileHitAt(map, event.point),

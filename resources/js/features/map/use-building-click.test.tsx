@@ -65,6 +65,25 @@ describe('useBuildingClick', () => {
         expect(onClick).toHaveBeenLastCalledWith([19.27727, 42.43223], null);
     });
 
+    it('picks once for a double click', () => {
+        const onClick = vi.fn<OnClick>();
+
+        renderClick(onClick);
+
+        // The second click lands on the map a drawing has just been closed
+        // on; it is a zoom, not a new pick.
+        fake.emit('click', {
+            ...CLICK,
+            originalEvent: new MouseEvent('click', { detail: 1 }),
+        });
+        fake.emit('click', {
+            ...CLICK,
+            originalEvent: new MouseEvent('click', { detail: 2 }),
+        });
+
+        expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
     it('does not listen while it is disabled', () => {
         const onClick = vi.fn<OnClick>();
         const { rerender } = renderClick(onClick, false);
