@@ -50,7 +50,7 @@ export type TerrainData = HeightGrid & {
 
 /** A desktop takes the full relief, a phone the half (MOTION §2.4). */
 const urls = (phone: boolean) => ({
-    heights: `/landing/terrain/montenegro-heights-${phone ? 1024 : 2048}.png`,
+    heights: `/landing/terrain/montenegro-heights-${phone ? 1024 : 2048}.webp`,
     relief: `/landing/terrain/montenegro-relief-${phone ? 4096 : 8192}.webp`,
     border: '/landing/data/montenegro-border.geojson',
     settlements: '/landing/data/settlements.json',

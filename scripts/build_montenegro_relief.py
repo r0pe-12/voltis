@@ -21,7 +21,7 @@ scene units. The script then bakes, in final display colours:
   30 m model), blue sky light with ambient occlusion, sea, lakes and rivers
   from the water body mask, Montenegro bright and the land around it dark,
   fading into the night ground far from the middle.
-- ``montenegro-heights-{2048,1024}.png``: terrarium heights (1 m steps,
+- ``montenegro-heights-{2048,1024}.webp``: terrarium heights (1 m steps,
   lightly smoothed, water flat) for the mesh.
 
 Run once, with the downloads in a folder outside the repository::
@@ -313,15 +313,19 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     relief = Image.fromarray(image)
     relief.save(OUT / f"montenegro-relief-{size}.webp", quality=90, method=6)
+    # The phone's half: it is drawn at most ~600 px wide, q80 looks the same.
     relief.resize((size // 2, size // 2), Image.Resampling.LANCZOS).save(
-        OUT / f"montenegro-relief-{size // 2}.webp", quality=88, method=6
+        OUT / f"montenegro-relief-{size // 2}.webp", quality=80, method=6
     )
 
     # The mesh: heights a little smoothed so its silhouette has no spikes.
     for width in (2048, 1024):
         sigma = size / width * 0.6
         heights = ndimage.zoom(ndimage.gaussian_filter(ground, sigma), width / size, order=1)
-        Image.fromarray(terrarium(heights)).save(OUT / f"montenegro-heights-{width}.png", optimize=True)
+        # Lossless WebP: the same pixels as a PNG, about 30 % smaller.
+        Image.fromarray(terrarium(heights)).save(
+            OUT / f"montenegro-heights-{width}.webp", lossless=True, quality=100, method=6, exact=True
+        )
 
     for path in sorted(OUT.glob("montenegro-*")):
         print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
