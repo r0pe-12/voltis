@@ -1,9 +1,9 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { APP_HEADER_HEIGHT } from '@/components/app-header';
-import { initialAspect } from '@/features/map/aspect';
+import { AspectHandle } from '@/features/map/aspect-handle';
 import {
     createBuildingPicker,
     fetchBuildingAt,
@@ -17,17 +17,23 @@ import { MapNotice } from '@/features/map/map-notice';
 import type { MapNoticeTone } from '@/features/map/map-notice';
 import { MapView } from '@/features/map/map-view';
 import { selectionKey } from '@/features/map/roof-candidate';
+import { RoofPanel } from '@/features/map/roof-panel';
+import { mergeSources } from '@/features/map/sources';
 import { readMapTokens } from '@/features/map/tokens';
 import type { MapTokens } from '@/features/map/tokens';
+import { handleAt, useAspectDrag } from '@/features/map/use-aspect-drag';
 import { useBuildingClick } from '@/features/map/use-building-click';
 import { useIsMobile } from '@/features/map/use-is-mobile';
 import { useProjectedPoint } from '@/features/map/use-projected-point';
+import { useRoofChoice } from '@/features/map/use-roof-choice';
+import { useRoofParameters } from '@/features/map/use-roof-parameters';
 import {
     selectionView,
     useSelectedRoof,
 } from '@/features/map/use-selected-roof';
 import type { ClickHit } from '@/features/map/use-selected-roof';
 import { useSelectionLayers } from '@/features/map/use-selection-layers';
+import { details } from '@/routes/assess';
 import { useChatStore } from '@/stores/chat';
 import { useMapStore } from '@/stores/map';
 
@@ -57,7 +63,6 @@ function MapScene({ ready }: { ready: ReadyMap }) {
     const isMobile = useIsMobile();
     const chatOpen = useChatStore((state) => state.open);
     const mode = useMapStore((state) => state.mode);
-    const aspectDeg = useMapStore((state) => state.aspectDeg);
     const [picker] = useState(() => createBuildingPicker(fetchBuildingAt));
     const clickHitRef = useRef<ClickHit | null>(null);
     const [click, setClick] = useState<Click | null>(null);
@@ -76,20 +81,15 @@ function MapScene({ ready }: { ready: ReadyMap }) {
         }),
     );
 
+    const choice = useRoofChoice(roof?.candidate ?? null);
+    const parameters = useRoofParameters();
+
     useSelectionLayers(
         map,
-        roof &&
-            selectionView(
-                roof,
-                aspectDeg ??
-                    initialAspect(
-                        roof.candidate.polygon,
-                        roof.candidate.roofTypeHint?.type ?? 'gable',
-                        roof.candidate.roofDirectionDeg,
-                    ),
-            ),
+        roof && selectionView(roof, choice.aspectDeg),
         tokens,
     );
+    useAspectDrag(map, roof?.candidate.polygon ?? null, choice.turn);
 
     async function pickBuilding(lngLat: LngLat, tile: TileHit): Promise<void> {
         setNotice(null);
@@ -128,12 +128,23 @@ function MapScene({ ready }: { ready: ReadyMap }) {
     }
 
     useBuildingClick(map, mode === 'browse', (lngLat, tile) => {
+        // A click on the handle of the arrow is a short drag, not a pick.
+        if (handleAt(map, map.project(lngLat))) {
+            return;
+        }
+
         void pickBuilding(lngLat, tile);
     });
 
     function closeNotice(): void {
         setNotice(null);
         setClick(null);
+    }
+
+    function continueToDetails(): void {
+        // The selection and a turned side stay in the map store for Detalji krova.
+        choice.handOver();
+        router.visit(details.url());
     }
 
     return (
@@ -150,6 +161,31 @@ function MapScene({ ready }: { ready: ReadyMap }) {
                     tone={notice.tone}
                     anchor={noticeAnchor}
                     onClose={closeNotice}
+                />
+            )}
+            {roof !== null && (
+                <AspectHandle
+                    map={map}
+                    polygon={roof.candidate.polygon}
+                    aspectDeg={choice.aspectDeg}
+                    onChange={choice.turn}
+                />
+            )}
+            {roof !== null && !chatOpen && (
+                <RoofPanel
+                    candidate={roof.candidate}
+                    aspectDeg={choice.aspectDeg}
+                    aspectSrc={choice.aspectSrc}
+                    roofType={choice.roofType}
+                    sources={mergeSources(
+                        roof.candidate.sources,
+                        parameters.sources,
+                    )}
+                    variant={isMobile ? 'sheet' : 'desktop'}
+                    onRoofTypeChange={choice.chooseRoofType}
+                    onAspectReset={choice.resetAspect}
+                    onContinue={continueToDetails}
+                    onClear={() => useMapStore.getState().clear()}
                 />
             )}
         </>
