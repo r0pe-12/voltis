@@ -54,7 +54,7 @@ function answer(
                 : Promise.resolve(parameters);
         }
 
-        if (path.includes('/pack')) {
+        if (path.endsWith('/pack')) {
             return pack instanceof Error
                 ? Promise.reject(pack)
                 : Promise.resolve(pack);

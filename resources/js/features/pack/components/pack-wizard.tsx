@@ -1,7 +1,9 @@
 import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import { login } from '@/routes';
 import { useChatStore } from '@/stores/chat';
 import type { PackResponse } from '@/types/contracts';
 import { FORMS_CHECKED_ON, copy, footerText } from '../copy';
@@ -9,15 +11,20 @@ import { clearDraft, loadDraft, saveDraft } from '../lib/draft-storage';
 import type { PackFormState } from '../lib/form';
 import { todayIso } from '../lib/format';
 import { chatMeterNumber, prefillForm } from '../lib/prefill';
-import { emptyProgress } from '../lib/steps';
+import { nextStep } from '../lib/steps';
 import type { PersonalErrors } from '../lib/validate';
 import { validatePersonal } from '../lib/validate';
+import { usePackProgress } from '../hooks/use-pack-progress';
+import type { PackDocumentData } from '../pdf/document-data';
+import { toDocumentData } from '../pdf/document-data';
 import { ConditionsStep } from './conditions-step';
+import { DownloadStep } from './download-step';
 import type { WizardStep } from './pack-stepper';
 import { PackStepper } from './pack-stepper';
 import { PERSONAL_ERROR_FIELDS, PersonalStep } from './personal-step';
 import { PrefilledCard } from './prefilled-card';
 import { PrivacyNotice } from './privacy-notice';
+import { StepControls } from './step-controls';
 import { StepsCard } from './steps-card';
 import type { FormUpdate } from './technical-step';
 import { TechnicalStep } from './technical-step';
@@ -49,6 +56,15 @@ export function PackWizard({
             ),
     );
     const [errors, setErrors] = useState<PersonalErrors>({});
+    const [documentData, setDocumentData] = useState<PackDocumentData | null>(
+        null,
+    );
+    const {
+        mode,
+        progress,
+        error,
+        setStep: setProgressStep,
+    } = usePackProgress(assessmentId);
     const [focusRequest, setFocusRequest] = useState(0);
 
     useEffect(() => {
@@ -90,8 +106,13 @@ export function PackWizard({
             return;
         }
 
+        setDocumentData(
+            toDocumentData(pack, form, progress, todayIso(new Date())),
+        );
         goTo(4);
     };
+
+    const next = nextStep(progress);
 
     return (
         <div className="flex flex-col gap-6">
@@ -129,6 +150,12 @@ export function PackWizard({
                                 onChange={updateForm}
                                 errors={errors}
                                 pack={pack}
+                            />
+                        )}
+                        {step === 4 && documentData !== null && (
+                            <DownloadStep
+                                data={documentData}
+                                onEdit={() => goTo(3)}
                             />
                         )}
                     </motion.div>
@@ -170,7 +197,60 @@ export function PackWizard({
                 </div>
                 <div className="flex min-w-0 flex-col gap-5">
                     <PrefilledCard pack={pack} />
-                    <StepsCard pack={pack} progress={emptyProgress()} />
+                    <StepsCard
+                        pack={pack}
+                        progress={progress}
+                        renderControls={
+                            step === 4 && mode !== 'loading'
+                                ? (key) =>
+                                      progress.step_status[key] === 'done' ||
+                                      key === next ? (
+                                          <StepControls
+                                              stepKey={key}
+                                              title={
+                                                  copy.steps.items[key].title
+                                              }
+                                              done={
+                                                  progress.step_status[key] ===
+                                                  'done'
+                                              }
+                                              onToggle={(key, done, date) =>
+                                                  void setProgressStep(
+                                                      key,
+                                                      done,
+                                                      date,
+                                                  )
+                                              }
+                                          />
+                                      ) : null
+                                : undefined
+                        }
+                    >
+                        {error !== null && (
+                            <p
+                                role="alert"
+                                className="text-sm text-destructive"
+                            >
+                                {error}
+                            </p>
+                        )}
+                        {mode === 'guest' && (
+                            <p className="text-xs text-ink-500">
+                                {copy.steps.guest}{' '}
+                                <Link
+                                    href={login.url()}
+                                    className="font-medium text-ink-950 underline underline-offset-2"
+                                >
+                                    {copy.steps.guestLogin}
+                                </Link>
+                            </p>
+                        )}
+                        {mode === 'account' && (
+                            <p className="text-xs text-ink-500">
+                                {copy.steps.account}
+                            </p>
+                        )}
+                    </StepsCard>
                     <p className="font-mono text-xs text-ink-500 lg:hidden">
                         {footerText(FORMS_CHECKED_ON)}
                     </p>

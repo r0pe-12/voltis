@@ -38,7 +38,7 @@ beforeEach(() => {
             return Promise.resolve(parametersJson);
         }
 
-        if (path.includes('/pack')) {
+        if (path.endsWith('/pack')) {
             return Promise.resolve(packFixture());
         }
 
