@@ -10,6 +10,21 @@ export const SELECTED_ZOOM = 18.5;
 
 export const FLY_TO = { zoom: 17.5, pitch: 55, bearing: -20, duration: 1600 };
 
+/**
+ * The motion tokens of app.css (`--ease-out`, `--duration-*`) in the shape
+ * `motion/react` takes: a bezier and seconds.
+ */
+export const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+export const DURATION_S = { fast: 0.15, base: 0.25, slow: 0.6 };
+
+/** How a bottom sheet comes up on a phone (MOTION §3.1). */
+export const SHEET_SPRING = {
+    type: 'spring',
+    stiffness: 380,
+    damping: 36,
+} as const;
+
 /** Camera padding in px; the phone chat sheet is a share of the viewport height. */
 export const PADDING = {
     desktopPanel: 440,

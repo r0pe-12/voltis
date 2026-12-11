@@ -7,6 +7,7 @@ import {
     isSimpleRing,
     maxRadiusM,
     metresPerDegree,
+    outerRing,
     polygonAreaM2,
     ringCentroid,
 } from './geo';
@@ -352,5 +353,71 @@ describe('geo, beyond the plan', () => {
         expect(
             maxRadiusM(SHOWCASE_RING, ringCentroid(SHOWCASE_RING)),
         ).toBeLessThan(12);
+    });
+});
+
+describe('outerRing', () => {
+    it('gives the outer ring of a polygon as plain positions', () => {
+        expect(outerRing(showcase)).toEqual(SHOWCASE_RING);
+    });
+
+    it('drops the altitude and ignores the holes', () => {
+        const polygon: GeoJSON.Polygon = {
+            type: 'Polygon',
+            coordinates: [
+                [
+                    [19.26, 42.44, 61],
+                    [19.261, 42.44, 61],
+                    [19.261, 42.441, 61],
+                    [19.26, 42.44, 61],
+                ],
+                [
+                    [19.2603, 42.4402],
+                    [19.2606, 42.4402],
+                    [19.2606, 42.4404],
+                    [19.2603, 42.4402],
+                ],
+            ],
+        };
+
+        expect(outerRing(polygon)).toEqual([
+            [19.26, 42.44],
+            [19.261, 42.44],
+            [19.261, 42.441],
+            [19.26, 42.44],
+        ]);
+    });
+
+    it('has no ring for a polygon that cannot be drawn', () => {
+        const broken: GeoJSON.Position[][] = [
+            [],
+            [[19.26, 42.44]],
+            // Two vertices and the closing copy of the first: a line.
+            [
+                [19.26, 42.44],
+                [19.261, 42.44],
+                [19.26, 42.44],
+            ],
+            [
+                [19.26, 42.44],
+                [Number.NaN, 42.44],
+                [19.261, 42.441],
+                [19.26, 42.44],
+            ],
+            [
+                [19.26, 42.44],
+                [19.261, Number.POSITIVE_INFINITY],
+                [19.261, 42.441],
+                [19.26, 42.44],
+            ],
+        ];
+
+        expect(outerRing({ type: 'Polygon', coordinates: [] })).toBeNull();
+
+        for (const ring of broken) {
+            expect(
+                outerRing({ type: 'Polygon', coordinates: [ring] }),
+            ).toBeNull();
+        }
     });
 });

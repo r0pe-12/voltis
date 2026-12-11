@@ -4,12 +4,15 @@ import {
     BASEMAP_STYLE_URL,
     BUILDING_SOURCE_LAYER,
     BUILDING_TILES_PATH,
+    DURATION_S,
+    EASE_OUT,
     FLY_TO,
     INITIAL_VIEW,
     LAYER,
     PADDING,
     POTENTIAL_STOPS,
     SELECTED_ZOOM,
+    SHEET_SPRING,
     TERRAIN_TILES_URL,
     mapAttribution,
 } from './constants';
@@ -114,6 +117,18 @@ describe('map constants', () => {
             drawLine: 'draw-line',
             drawGuide: 'draw-guide',
             hillshade: 'hillshade',
+        });
+    });
+});
+
+describe('motion tokens', () => {
+    it('repeats the motion tokens of the design for motion/react', () => {
+        expect(EASE_OUT).toEqual([0.22, 1, 0.36, 1]);
+        expect(DURATION_S).toEqual({ fast: 0.15, base: 0.25, slow: 0.6 });
+        expect(SHEET_SPRING).toEqual({
+            type: 'spring',
+            stiffness: 380,
+            damping: 36,
         });
     });
 });

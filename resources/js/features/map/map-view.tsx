@@ -1,4 +1,3 @@
-import { CloudOff } from 'lucide-react';
 import {
     AttributionControl,
     Map as MapLibreMap,
@@ -11,7 +10,6 @@ import type {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { sources as sourcesPage } from '@/routes';
 import { useMapStore } from '@/stores/map';
@@ -30,6 +28,7 @@ import {
     mapAttribution,
     TERRAIN_TILES_URL,
 } from './constants';
+import { MapNotice } from './map-notice';
 import { mapLight } from './sun';
 import { readMapTokens } from './tokens';
 import type { MapTokens } from './tokens';
@@ -53,17 +52,6 @@ const MAP_LOCALE = { 'Map.Title': 'Mapa' };
 
 /** `basemap`: the style did not arrive; `display`: the map itself could not start. */
 type MapFailure = 'basemap' | 'display';
-
-const FAILURE_TEXT: Record<MapFailure, { title: string; body: string }> = {
-    basemap: {
-        title: 'Podloga mape se ne učitava',
-        body: 'OpenFreeMap trenutno ne odgovara. Pokušaj ponovo za koji minut.',
-    },
-    display: {
-        title: 'Mapa ne može da se prikaže',
-        body: 'Pregledač nije uspio da pokrene 3D prikaz mape. Pokušaj ponovo ili otvori stranicu u drugom pregledaču.',
-    },
-};
 
 /** The hillshade goes under this basemap layer, so water and roads stay clean. */
 const HILLSHADE_BEFORE_LAYER = 'waterway';
@@ -257,41 +245,6 @@ function tryCreateMap(
     }
 }
 
-/** Stands in for `MapNotice` until the building click brings it. */
-function FailureNotice({
-    failure,
-    onRetry,
-}: {
-    failure: MapFailure;
-    onRetry: () => void;
-}) {
-    const { title, body } = FAILURE_TEXT[failure];
-
-    return (
-        <div className="pointer-events-none absolute inset-0 flex items-end justify-center p-4 md:items-center">
-            <div
-                role="alert"
-                className="pointer-events-auto w-full max-w-[380px] rounded-xl bg-card p-5 shadow-lg"
-            >
-                <div className="flex size-11 items-center justify-center rounded-md bg-accent text-accent-foreground">
-                    <CloudOff aria-hidden="true" className="size-6" />
-                </div>
-                <h2 className="mt-4 font-display text-lg font-semibold text-ink-950">
-                    {title}
-                </h2>
-                <p className="mt-2 text-sm text-ink-600">{body}</p>
-                <Button
-                    type="button"
-                    onClick={onRetry}
-                    className="mt-4 h-11 px-5 text-[15px] font-semibold"
-                >
-                    Pokušaj ponovo
-                </Button>
-            </div>
-        </div>
-    );
-}
-
 /**
  * The MapLibre map: basemap in our tokens, terrain, the building layer and
  * the camera the store can fly. `onReady` gets the loaded map and whether the
@@ -366,8 +319,8 @@ export function MapView({
                 className={cn('size-full', ATTRIBUTION_STYLE)}
             />
             {failure !== null && (
-                <FailureNotice
-                    failure={failure}
+                <MapNotice
+                    tone={failure}
                     onRetry={() => {
                         setFailure(null);
                         setAttempt((current) => current + 1);

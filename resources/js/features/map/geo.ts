@@ -67,6 +67,24 @@ export function polygonAreaM2(polygon: GeoJSON.Polygon): number {
 }
 
 /**
+ * The outer ring of a polygon, or `null` when nothing can be drawn from it:
+ * fewer than three vertices, or a coordinate that is not a number.
+ */
+export function outerRing(polygon: GeoJSON.Polygon): LngLat[] | null {
+    const ring = (polygon.coordinates[0] ?? []).map(([lng, lat]): LngLat => [
+        lng,
+        lat,
+    ]);
+    const usable =
+        openRing(ring).length >= 3 &&
+        ring.every(
+            ([lng, lat]) => Number.isFinite(lng) && Number.isFinite(lat),
+        );
+
+    return usable ? ring : null;
+}
+
+/**
  * Centre of the ring's area, not the mean of its vertices.
  *
  * @throws {RangeError} for a ring without vertices: no point stands for it.
