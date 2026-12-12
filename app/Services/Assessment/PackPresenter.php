@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  * The technical fields of an assessment for the CEDIS forms, the contract
  * `pack.json`. Nothing personal: the user fills those in the browser.
  *
- * Parcel, cadastral municipality and municipality come from the cached
+ * Parcel, cadastral municipality and municipality come from the place the
+ * person pinned by hand on /dokumentacija (src=user), else from the cached
  * parcel under the centroid (lowest id), else from the eMapa building of the
  * request or the one under the centroid, else from eMapa asked live for a
  * point on the roof (Montenegro only; the parcel is then cached), else they
@@ -46,16 +47,18 @@ class PackPresenter
     {
         $lat = round((float) $assessment->lat, 6);
         $lng = round((float) $assessment->lng, 6);
-        $place = $this->place($assessment, $lat, $lng);
+        $pinned = PinnedPlace::get($assessment);
+        $place = $pinned ?? $this->place($assessment, $lat, $lng);
+        $knownSrc = $pinned === null ? 'emapa' : 'user';
 
         $pack = [
             'assessment_id' => $assessment->id,
             'eligible' => $assessment->rules_fired['pack_eligible'],
             'regime' => $assessment->rules_fired['regime'],
             'building_type' => $assessment->inputs['building_type'],
-            'location' => self::placeField($place['municipality']),
-            'parcel_no' => self::placeField($place['parcel_no']),
-            'cadastral_municipality' => self::placeField($place['cadastral_municipality']),
+            'location' => self::placeField($place['municipality'], $knownSrc),
+            'parcel_no' => self::placeField($place['parcel_no'], $knownSrc),
+            'cadastral_municipality' => self::placeField($place['cadastral_municipality'], $knownSrc),
             'centroid' => [$lat, $lng],
             'in_montenegro' => $assessment->in_montenegro,
             'installed_kw' => Sourced::of($assessment->rules_fired['kwp'], AssessmentPresenter::powerSource($assessment), 'kW'),
@@ -171,10 +174,13 @@ class PackPresenter
     }
 
     /**
+     * `knownSrc` is where a filled value came from ('emapa' or 'user'); a
+     * null value is always marked 'user' because the person must fill it.
+     *
      * @return array{value: mixed, unit?: string, src: string}
      */
-    private static function placeField(?string $value): array
+    private static function placeField(?string $value, string $knownSrc = 'emapa'): array
     {
-        return Sourced::of($value, $value === null ? 'user' : 'emapa');
+        return Sourced::of($value, $value === null ? 'user' : $knownSrc);
     }
 }

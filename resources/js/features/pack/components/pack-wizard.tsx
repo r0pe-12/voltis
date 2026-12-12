@@ -38,10 +38,12 @@ export function PackWizard({
     pack,
     simplifiedMaxKw,
     assessmentId,
+    onPackChanged,
 }: {
     pack: PackResponse;
     simplifiedMaxKw: number | null;
     assessmentId: string;
+    onPackChanged: () => Promise<void> | void;
 }) {
     const reduceMotion = useReducedMotion() ?? false;
     const [step, setStep] = useState<WizardStep>(1);
@@ -148,6 +150,8 @@ export function PackWizard({
                                 form={form}
                                 onChange={updateForm}
                                 pack={pack}
+                                assessmentId={assessmentId}
+                                onPackChanged={onPackChanged}
                             />
                         )}
                         {step === 3 && (

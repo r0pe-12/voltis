@@ -5,6 +5,7 @@ import type { PackResponse } from '@/types/contracts';
 import { copy } from '../copy';
 import type { ConverterControl, PackFormState } from '../lib/form';
 import { PackCard } from './pack-card';
+import { PinnedPlaceCard } from './pinned-place-card';
 import { TextField } from './text-field';
 
 type Technical = PackFormState['technical'];
@@ -37,10 +38,14 @@ export function TechnicalStep({
     form,
     onChange,
     pack,
+    assessmentId,
+    onPackChanged,
 }: {
     form: PackFormState;
     onChange: FormUpdate;
     pack: PackResponse;
+    assessmentId: string;
+    onPackChanged: () => Promise<void> | void;
 }) {
     const { technical } = copy;
     const field = (key: TextKey, label: string, badgeSrc?: string) => (
@@ -65,6 +70,13 @@ export function TechnicalStep({
 
     return (
         <>
+            <PinnedPlaceCard
+                pack={pack}
+                assessmentId={assessmentId}
+                onSaved={() => {
+                    void onPackChanged();
+                }}
+            />
             <PackCard
                 id="pack-technical"
                 title={technical.title}

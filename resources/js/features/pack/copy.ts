@@ -87,6 +87,19 @@ export const copy = {
         objectType: 'Tip objekta',
         parcelNo: 'Parcela br.',
         cadastralMunicipality: 'Katastarska opština (K.O.)',
+        pinnedPlace: {
+            title: 'Opština, K.O. i parcela',
+            intro: 'Ako ovdje nema automatske vrijednosti (eMapa nije odgovorila), unesi ručno i sačuvaj: Voltis ih onda uvijek koristi za ovu procjenu.',
+            municipality: 'Opština',
+            cadastralMunicipality: 'Katastarska opština (K.O.)',
+            parcelNo: 'Broj parcele',
+            save: 'Sačuvaj lokaciju',
+            saving: 'Čuvam…',
+            saved: 'Sačuvano.',
+            failed: 'Nije uspjelo. Pokušaj ponovo.',
+            clearHint:
+                'Ostavi sva tri polja prazna i sačuvaj da bi se obrisao ručni unos.',
+        },
         generator: {
             title: 'Generator (invertor)',
             intro: 'Popunjava izvođač, iz deklaracije invertora.',

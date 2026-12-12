@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import parametersJson from '@/fixtures/parameters.json';
-import { ApiError, apiGet } from '@/lib/api';
+import { ApiError, apiGet, apiPost } from '@/lib/api';
 import PackPage from '@/pages/pack/index';
 import { packFixture } from '../test/fixtures';
 
@@ -69,4 +69,52 @@ it('keeps technical values when going back and forth', async () => {
         screen.getByRole('radio', { name: 'vođeno preko mreže' }),
     ).toBeChecked();
     expect(screen.getByLabelText('Parcela br.')).toHaveValue('2090/144');
+});
+
+it('saves a pinned place and refreshes the pack', async () => {
+    vi.mocked(apiPost).mockResolvedValue({ ok: true });
+    const fixture = packFixture();
+
+    render(<PackPage assessment={fixture.assessment_id} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Dalje/ }));
+
+    fireEvent.change(screen.getByLabelText('Opština'), {
+        target: { value: 'Bijelo Polje' },
+    });
+    fireEvent.change(
+        screen.getByLabelText('Katastarska opština (K.O.)', {
+            selector: '#pack-pinned-cadastral',
+        }),
+        { target: { value: 'Zaton' } },
+    );
+    fireEvent.change(screen.getByLabelText('Broj parcele'), {
+        target: { value: '1846' },
+    });
+
+    const packCallsBefore = vi
+        .mocked(apiGet)
+        .mock.calls.filter(([path]) => path.endsWith('/pack')).length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sačuvaj lokaciju' }));
+
+    await waitFor(() => {
+        expect(apiPost).toHaveBeenCalledWith(
+            `/api/assessments/${fixture.assessment_id}/place`,
+            {
+                parcel_no: '1846',
+                cadastral_municipality: 'Zaton',
+                municipality: 'Bijelo Polje',
+            },
+        );
+    });
+
+    await screen.findByText('Sačuvano.');
+
+    await waitFor(() => {
+        expect(
+            vi
+                .mocked(apiGet)
+                .mock.calls.filter(([path]) => path.endsWith('/pack')).length,
+        ).toBe(packCallsBefore + 1);
+    });
 });

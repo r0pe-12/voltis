@@ -15,7 +15,8 @@ const PAGE_CLASS =
     'mx-auto flex w-full max-w-296 flex-col gap-6 px-4 pt-4 pb-12 sm:px-8 sm:pt-10 sm:pb-20';
 
 export default function PackPage({ assessment }: PackPageProps) {
-    const { status, pack, simplifiedMaxKw, retry } = usePackData(assessment);
+    const { status, pack, simplifiedMaxKw, retry, refresh } =
+        usePackData(assessment);
     const blockReason =
         pack === null ? null : packBlockReason(pack, simplifiedMaxKw);
 
@@ -51,6 +52,7 @@ export default function PackPage({ assessment }: PackPageProps) {
                             pack={pack}
                             simplifiedMaxKw={simplifiedMaxKw}
                             assessmentId={assessment}
+                            onPackChanged={refresh}
                         />
                     )}
             </div>

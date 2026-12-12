@@ -181,3 +181,43 @@ it('returns 404 for unknown and malformed ids', function () {
     $this->getJson(route('api.assessments.pack', (string) Str::uuid()))->assertNotFound();
     $this->getJson(route('api.assessments.pack', 'not-a-uuid'))->assertNotFound();
 });
+
+it('lets the person pin the place by hand and uses it over eMapa', function () {
+    fakeEmapaParcel(emptyEmapaAnswer());
+    $assessment = app(AssessmentService::class)->assess(AssessFixtures::input());
+
+    $this->postJson(route('api.assessments.place.save', $assessment->id), [
+        'parcel_no' => ' 1846 ',
+        'cadastral_municipality' => 'Zaton',
+        'municipality' => 'Bijelo Polje',
+    ])->assertOk()->assertJson(['ok' => true]);
+
+    $response = $this->getJson(route('api.assessments.pack', $assessment->id));
+
+    $response->assertOk();
+    expect($response->json('parcel_no'))->toBe(['value' => '1846', 'src' => 'user'])
+        ->and($response->json('cadastral_municipality'))->toBe(['value' => 'Zaton', 'src' => 'user'])
+        ->and($response->json('location'))->toBe(['value' => 'Bijelo Polje', 'src' => 'user']);
+
+    // Posting all-blank clears the pin, so the pack falls back to eMapa.
+    $this->postJson(route('api.assessments.place.save', $assessment->id), [
+        'parcel_no' => '',
+        'cadastral_municipality' => '   ',
+        'municipality' => null,
+    ])->assertOk();
+
+    $response = $this->getJson(route('api.assessments.pack', $assessment->id));
+
+    expect($response->json('parcel_no'))->toBe(['value' => null, 'src' => 'user']);
+});
+
+it('refuses place save for unknown or oversized fields', function () {
+    $assessment = app(AssessmentService::class)->assess(AssessFixtures::input());
+
+    $this->postJson(route('api.assessments.place.save', (string) Str::uuid()), [])
+        ->assertNotFound();
+
+    $this->postJson(route('api.assessments.place.save', $assessment->id), [
+        'parcel_no' => str_repeat('a', 201),
+    ])->assertStatus(422);
+});

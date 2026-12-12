@@ -35,6 +35,7 @@ async function loadSimplifiedMaxKw(): Promise<number | null> {
 /** The technical fields of the pack and the limit of the simplified procedure. */
 export function usePackData(assessmentId: string): PackDataState & {
     retry: () => void;
+    refresh: () => Promise<void>;
 } {
     const [state, setState] = useState<PackDataState>(LOADING);
     const [attempt, setAttempt] = useState(0);
@@ -74,5 +75,18 @@ export function usePackData(assessmentId: string): PackDataState & {
         setAttempt((value) => value + 1);
     }, []);
 
-    return { ...state, retry };
+    /** Silent re-fetch: current data stays visible until the new pack arrives. */
+    const refresh = useCallback(async () => {
+        try {
+            const pack = await apiGet<PackResponse>(
+                packRoute.url(assessmentId),
+            );
+
+            setState((current) => ({ ...current, status: 'ready', pack }));
+        } catch {
+            // Silent refresh keeps the current pack on screen on failure.
+        }
+    }, [assessmentId]);
+
+    return { ...state, retry, refresh };
 }

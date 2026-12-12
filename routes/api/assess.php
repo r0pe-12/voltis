@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Assessment\AssessController;
 use App\Http\Controllers\Api\Assessment\AssessmentPackController;
+use App\Http\Controllers\Api\Assessment\SavePlaceController;
 use App\Http\Controllers\Api\Assessment\ShowAssessmentController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,3 +17,7 @@ Route::get('/assessments/{assessment}', ShowAssessmentController::class)
 Route::get('/assessments/{assessment}/pack', AssessmentPackController::class)
     ->whereUuid('assessment')
     ->name('api.assessments.pack');
+
+Route::post('/assessments/{assessment}/place', SavePlaceController::class)
+    ->whereUuid('assessment')
+    ->name('api.assessments.place.save');
