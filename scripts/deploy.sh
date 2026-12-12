@@ -29,6 +29,13 @@ main() {
 
     composer install --no-dev --optimize-autoloader --no-interaction --no-progress
     npm ci --no-audit --no-fund
+
+    # Clear the cached routes before building: Wayfinder's vite plugin runs
+    # `php artisan wayfinder:generate`, which reads the cached route list when
+    # one is on disk and then misses any route the deploy adds.
+    php artisan route:clear
+    php artisan config:clear
+
     npm run build
 
     php artisan migrate --force
