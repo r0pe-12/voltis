@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="sr-Latn-ME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>Voltis prezentacija</title>
+<style>
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 400 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(/deck/fonts/BricolageGrotesque-400-800-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 400 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(/deck/fonts/BricolageGrotesque-400-800-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexMono-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexMono-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexMono-500-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexMono-500-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexSans-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexSans-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexSans-500-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexSans-500-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexSans-600-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(/deck/fonts/IBMPlexSans-600-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Voltis: tokeni iz docs/design/tokens.json. Noćna scena (ink) + sunce (sun) kao jedini akcenat.
+   Platno 1920x1080 skalirano na prozor; prelazi po vrsti slajda, isti easing. */
+:root {
+  --ink-950: #0A1220; --ink-900: #111B2E; --ink-800: #1B2740; --ink-700: #2C3A55;
+  --ink-500: #5A6781; --ink-400: #8691A6; --ink-300: #B5BDCB; --ink-200: #D8DEE7; --ink-50: #F5F7FA;
+  --sun-700: #8F5200; --sun-500: #F5A300; --sun-400: #FFBE3D; --sun-200: #FFE3A3; --sun-100: #FFF3D6;
+  --blue: #2B66D9; --green: #1B7F52;
+  --display: 'Bricolage Grotesque', Arial, sans-serif;
+  --sans: 'IBM Plex Sans', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', 'Courier New', monospace;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --logo-sun: #F5A300;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { background: #04070D; color: var(--ink-50); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+  overflow: hidden; background: var(--ink-950);
+  -webkit-user-select: none; user-select: none; outline: none;
+}
+
+/* slajdovi */
+.slide { position: absolute; inset: 0; visibility: hidden; overflow: hidden; background: var(--ink-950); color: var(--ink-50); }
+.slide.on { visibility: visible; }
+.slide.tx { will-change: transform, opacity, filter, clip-path; }
+.slide .bg { position: absolute; inset: 0; pointer-events: none; }
+.slide .in { position: absolute; inset: 0; padding: 112px 128px 150px; display: flex; flex-direction: column; }
+.in > * { flex-shrink: 0; }
+.in > h2 { margin-bottom: 36px; }
+.in > h2 + * { margin-top: auto !important; }
+.in > h2 ~ :last-child { margin-bottom: auto; }
+.slide.light { background: var(--ink-50); color: var(--ink-950); }
+.slide.sun { background: var(--sun-500); color: var(--ink-950); }
+.slide:not(.on) * { animation-play-state: paused !important; }
+
+.bg::before, .bg::after { content: ''; position: absolute; border-radius: 50%; }
+.bg::before { left: 1010px; top: 20px; width: 900px; height: 900px; background: radial-gradient(closest-side, rgba(245,163,0,.17), rgba(245,163,0,0)); animation: drift 18s ease-in-out infinite alternate; }
+.bg::after { left: -60px; top: 400px; width: 820px; height: 700px; background: radial-gradient(closest-side, rgba(43,102,217,.17), rgba(43,102,217,0)); animation: drift2 23s ease-in-out infinite alternate; }
+.light .bg::before { background: radial-gradient(closest-side, rgba(245,163,0,.22), rgba(245,163,0,0)); }
+.light .bg::after { background: radial-gradient(closest-side, rgba(43,102,217,.10), rgba(43,102,217,0)); }
+.sun .bg::before { background: radial-gradient(closest-side, rgba(255,243,214,.55), rgba(255,243,214,0)); }
+.sun .bg::after { background: radial-gradient(closest-side, rgba(217,134,0,.5), rgba(217,134,0,0)); }
+.cover .bg::before, .cover .bg::after { display: none; }
+@keyframes drift { to { transform: translate(-160px, 90px); } }
+@keyframes drift2 { to { transform: translate(180px, -80px); } }
+
+/* tipografija: 144 / 64 / 36 / 30 / 24 */
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; }
+h1 { font-size: 144px; font-weight: 700; line-height: 1.02; letter-spacing: -5px; }
+h1.mega { font-size: 200px; letter-spacing: -8px; }
+h2 { font-size: 64px; font-weight: 700; line-height: 1.1; letter-spacing: -2px; }
+h3 { font-size: 36px; font-weight: 600; line-height: 1.15; letter-spacing: -0.5px; }
+p, li { font-size: 30px; line-height: 1.4; }
+.eyebrow { font-family: var(--mono); font-size: 24px; font-weight: 500; line-height: 1.3; letter-spacing: 4px; text-transform: uppercase; color: var(--sun-500); margin-bottom: 20px; }
+.light .eyebrow { color: var(--sun-700); }
+.sun .eyebrow { color: var(--ink-950); }
+.lead { font-size: 36px; line-height: 1.35; color: var(--ink-300); }
+.soft { color: var(--ink-300); }
+.light .soft { color: var(--ink-500); }
+.sun .soft { color: var(--ink-700); }
+.t24 { font-size: 24px; line-height: 1.4; }
+.mono { font-family: var(--mono); }
+.src { font-family: var(--mono); font-size: 20px; line-height: 1.45; color: var(--ink-400); }
+.light .src { color: var(--ink-500); }
+
+.cols { display: flex; gap: 64px; margin-top: 48px; align-items: flex-start; }
+.stack { display: flex; flex-direction: column; gap: 28px; }
+.row { display: flex; gap: 24px; align-items: stretch; }
+
+.card { background: rgba(17,27,46,.86); border: 1px solid var(--ink-700); border-radius: 20px; padding: 32px; }
+.light .card { background: #FFFFFF; border-color: var(--ink-200); }
+.k { font-family: var(--mono); font-size: 24px; line-height: 1.3; letter-spacing: 3px; text-transform: uppercase; color: var(--sun-500); }
+.light .k { color: var(--sun-700); }
+.pill { display: inline-block; font-family: var(--mono); font-size: 24px; line-height: 1.2; padding: 12px 22px; border-radius: 40px; border: 1px solid var(--ink-700); background: var(--ink-900); color: var(--ink-50); white-space: nowrap; }
+.light .pill { background: #FFFFFF; border-color: var(--ink-200); color: var(--ink-950); }
+.pill.hot { background: var(--sun-500); border-color: var(--sun-500); color: var(--ink-950); }
+
+.pt h3 { margin-bottom: 8px; }
+.pt p { color: var(--ink-300); }
+.light .pt p { color: var(--ink-500); }
+.numrow { display: flex; gap: 28px; align-items: flex-start; }
+.numrow > .no { font-family: var(--mono); font-size: 24px; line-height: 42px; letter-spacing: 2px; color: var(--sun-500); width: 48px; flex: none; }
+.numrow > p:last-child, .numrow > div:last-child { flex: 1; }
+
+.shot { border-radius: 20px; overflow: hidden; border: 1px solid var(--ink-700); box-shadow: 0 30px 60px rgba(0,0,0,.45); background: var(--ink-900); }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.light .shot { border-color: var(--ink-200); box-shadow: 0 20px 40px rgba(10,18,32,.18); }
+.cap { font-family: var(--mono); font-size: 22px; line-height: 1.4; color: var(--ink-400); margin-top: 16px; }
+
+.big { font-family: var(--display); font-size: 144px; font-weight: 700; line-height: 1.02; letter-spacing: -5px; color: var(--sun-500); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.big.b2 { font-size: 112px; letter-spacing: -4px; }
+.val { font-family: var(--display); font-size: 64px; font-weight: 700; line-height: 1.1; letter-spacing: -2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.unit { font-family: var(--mono); font-size: 30px; line-height: 1.2; color: var(--ink-300); }
+.vrow { display: flex; gap: 12px; align-items: baseline; }
+
+/* logo */
+.logo { display: inline-block; width: 44px; height: 44px; color: #FFFFFF; flex: none; }
+.logo svg { display: block; width: 100%; height: 100%; }
+.logo .ls { fill: var(--logo-sun); }
+.logo .lr { fill: currentColor; }
+.logo.xl { width: 190px; height: 190px; }
+.logo.lg { width: 150px; height: 150px; }
+
+/* grafikoni */
+.track { height: 20px; border-radius: 10px; background: var(--ink-800); overflow: hidden; }
+.fill { height: 100%; border-radius: 10px; background: var(--sun-500); transform-origin: left center; }
+.fill.dim { background: var(--ink-400); }
+.months { display: flex; gap: 12px; align-items: flex-end; height: 196px; }
+.mcol { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+.mcol .mv { font-family: var(--mono); font-size: 22px; line-height: 1.3; text-align: center; color: var(--ink-300); }
+.bar { background: linear-gradient(180deg, var(--sun-400), var(--sun-500)); border-radius: 8px 8px 3px 3px; transform-origin: center bottom; }
+.mlabels { display: flex; gap: 12px; margin-top: 8px; }
+.mlabels p { flex: 1; font-family: var(--mono); font-size: 22px; line-height: 1.3; text-align: center; color: var(--ink-400); }
+
+/* naslovni */
+.cover .in { padding-top: 150px; }
+.cover .bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: kenburns 26s ease-in-out infinite alternate; }
+@keyframes kenburns { to { transform: scale(1.08) translate(-1%, -1%); } }
+.scrim { position: absolute; inset: 0; background: linear-gradient(90deg, #0A1220 0%, rgba(10,18,32,.86) 38%, rgba(10,18,32,0) 78%); }
+.scrim.full { background: linear-gradient(90deg, #0A1220 0%, rgba(10,18,32,.9) 45%, rgba(10,18,32,.35) 100%); }
+.brandrow { display: flex; gap: 40px; align-items: center; }
+.who { display: flex; gap: 80px; margin-top: 60px; }
+.who .k { margin-bottom: 10px; }
+.hint { position: absolute; left: 128px; bottom: 150px; font-family: var(--mono); font-size: 22px; letter-spacing: 2px; color: var(--ink-400); }
+
+/* ciljevi */
+.goal { flex: 1; display: flex; flex-direction: column; }
+.goal .k { min-height: 62px; }
+.goal .big { margin: 6px 0 4px; }
+.goal .gh { font-size: 30px; line-height: 1.3; font-weight: 600; }
+.goal .gp { font-size: 24px; line-height: 1.4; color: var(--ink-300); margin-top: 10px; }
+.sdg { width: 96px; height: 96px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: none; }
+.sdg svg { width: 46px; height: 46px; }
+.sdg b { font-family: var(--display); font-size: 26px; line-height: 1; font-weight: 700; }
+.sdg.s7 { background: #FCC30B; color: var(--ink-950); }
+.sdg.s13 { background: #3F7E44; color: #FFFFFF; }
+.sdg.ico { background: var(--ink-800); color: var(--sun-500); border: 1px solid var(--ink-700); }
+.tline { position: relative; height: 56px; margin-top: 26px; }
+.tline .tl-base { position: absolute; left: 0; right: 0; top: 12px; height: 3px; background: var(--ink-700); border-radius: 2px; }
+.tline .tl-fill { position: absolute; left: 0; right: 0; top: 12px; height: 3px; background: var(--sun-500); border-radius: 2px; transform-origin: left center; }
+.tline .tl-dot { position: absolute; top: 3px; width: 21px; height: 21px; border-radius: 50%; background: var(--sun-500); box-shadow: 0 0 0 6px rgba(245,163,0,.18); }
+.tline p { position: absolute; top: 30px; font-family: var(--mono); font-size: 22px; line-height: 1.2; color: var(--ink-300); white-space: nowrap; }
+.crow { display: flex; gap: 32px; align-items: center; padding: 13px 28px; }
+.crow .cg { width: 480px; flex: none; }
+.crow .cg .k { font-size: 22px; }
+.crow .cg p:last-child { font-size: 28px; line-height: 1.3; font-weight: 600; margin-top: 4px; }
+.crow .arrow { font-family: var(--mono); font-size: 34px; color: var(--sun-500); flex: none; }
+.crow .cv { flex: 1; font-size: 26px; line-height: 1.35; color: var(--ink-300); }
+.crow .cn { width: 300px; flex: none; text-align: right; }
+.crow .cn .val { color: var(--sun-500); }
+.crow .cn .t24 { color: var(--ink-400); font-family: var(--mono); font-size: 20px; }
+
+/* tok */
+.flowline { display: block; margin-top: 52px; }
+.flowline .pulse { animation: travel 7s linear infinite; }
+@keyframes travel { 0% { transform: translateX(0); opacity: 0; } 6% { opacity: 1; } 94% { opacity: 1; } 100% { transform: translateX(1350.4px); opacity: 0; } }
+.steps { display: flex; gap: 24px; align-items: stretch; margin-top: 16px; }
+.step { flex: 1; background: rgba(17,27,46,.86); border: 1px solid var(--ink-700); border-radius: 20px; padding: 36px 30px 40px; }
+.step .no { font-family: var(--mono); font-size: 24px; letter-spacing: 2px; color: var(--sun-500); margin-bottom: 14px; }
+.step h3 { margin-bottom: 12px; }
+.step h3 { font-size: 40px; }
+.step p:last-child { font-size: 28px; line-height: 1.4; color: var(--ink-300); }
+
+/* arhitektura */
+.arch { display: flex; align-items: stretch; margin-top: 40px; }
+.acol { display: flex; flex-direction: column; gap: 14px; }
+.acol.srv { background: #E9EDF3; border-radius: 24px; padding: 20px; }
+.node { background: #FFFFFF; border: 1px solid var(--ink-200); border-radius: 16px; padding: 16px 20px; }
+.node.hot { background: var(--ink-950); border-color: var(--ink-950); }
+.node.sunny { background: var(--sun-100); border-color: var(--sun-500); }
+.node .nh { font-family: var(--display); font-size: 30px; font-weight: 600; line-height: 1.2; color: var(--ink-950); }
+.node .np { font-size: 23px; line-height: 1.35; color: var(--ink-500); margin-top: 4px; }
+.node.hot .nh { color: var(--ink-50); }
+.node.hot .np { color: var(--ink-300); }
+.wire { width: 84px; flex: none; align-self: center; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--ink-500) 0 12px, transparent 12px 24px); background-size: 24px 4px; animation: flow 0.9s linear infinite; }
+.wire.rev { animation-direction: reverse; }
+@keyframes flow { to { background-position: 24px 0; } }
+.rules3 { display: flex; gap: 16px; margin-top: 22px; }
+
+.stk h3 { margin: 10px 0 18px; }
+.stk p:not(.k) { font-size: 24px; line-height: 1.55; color: var(--ink-300); }
+
+.drow { display: flex; gap: 32px; align-items: flex-start; }
+.drow .dv { width: 350px; flex: none; font-family: var(--display); font-size: 64px; font-weight: 700; line-height: 1.1; letter-spacing: -2px; color: var(--sun-500); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drow .dh { font-size: 30px; line-height: 1.4; font-weight: 600; }
+.drow .dp { font-size: 24px; line-height: 1.4; color: var(--ink-300); }
+.split { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 4px; margin-top: 8px; width: 560px; }
+.split i { display: block; height: 100%; border-radius: 5px; transform-origin: left center; }
+
+.fx-b .ff { font-family: var(--mono); font-size: 30px; line-height: 1.4; margin: 6px 0; white-space: nowrap; }
+.fx-b .fp { font-size: 24px; line-height: 1.4; color: var(--ink-300); }
+.hl { color: var(--sun-500); font-weight: 500; }
+
+.tile { flex: 1; background: rgba(17,27,46,.86); border: 1px solid var(--ink-700); border-radius: 20px; padding: 22px 26px; }
+.tile .tk { font-size: 24px; line-height: 1.4; color: var(--ink-300); margin-bottom: 6px; }
+.tile .ts { font-family: var(--mono); font-size: 21px; line-height: 1.4; color: var(--ink-400); margin-top: 6px; }
+
+.dot { width: 20px; height: 20px; border-radius: 50%; margin-top: 11px; flex: none; }
+.dot.exp { background: var(--ink-300); } .dot.mea { background: var(--blue); } .dot.act { background: var(--sun-500); }
+
+.doc { display: flex; gap: 24px; align-items: center; background: rgba(17,27,46,.86); border: 1px solid var(--ink-700); border-radius: 16px; padding: 14px 24px; }
+.doc .dn { font-family: var(--mono); font-size: 24px; line-height: 1.2; color: var(--ink-950); background: var(--sun-500); border-radius: 10px; padding: 8px 12px; flex: none; }
+.doc .dh2 { font-size: 30px; line-height: 1.3; font-weight: 600; }
+.doc .dp2 { font-size: 24px; line-height: 1.35; color: var(--ink-300); }
+
+.list { list-style: none; margin-top: 18px; }
+.list li { position: relative; padding-left: 40px; margin-top: 22px; font-size: 32px; }
+.list li::before { content: '→'; position: absolute; left: 0; font-family: var(--mono); color: var(--sun-700); }
+
+.seg { display: flex; gap: 8px; margin-top: 18px; height: 26px; }
+.seg i { display: block; border-radius: 13px; transform-origin: left center; }
+.seglab { display: flex; gap: 8px; margin-top: 12px; }
+.seglab p { font-size: 24px; line-height: 1.3; }
+.link { font-family: var(--mono); font-size: 36px; line-height: 1.3; color: var(--sun-500); text-decoration: none; border-bottom: 2px solid rgba(245,163,0,.4); }
+.link:hover, .link:focus-visible { border-bottom-color: var(--sun-500); outline: none; }
+
+
+.when { font-family: var(--display); font-size: 36px; font-weight: 700; line-height: 1.15; color: var(--sun-500); width: 104px; flex: none; font-variant-numeric: tabular-nums; }
+.wh { font-size: 30px; line-height: 1.3; font-weight: 600; }
+.wp { font-size: 25px; line-height: 1.4; color: var(--ink-300); margin-top: 2px; }
+.link.dark { color: var(--ink-950); border-bottom-color: rgba(10,18,32,.45); font-size: 64px; font-weight: 500; }
+.pill.ink { background: var(--ink-950); border-color: var(--ink-950); color: var(--ink-50); }
+.crow .pt p { color: var(--ink-300); }
+
+.slide .in.cta { flex-direction: row; align-items: center; justify-content: space-between; gap: 72px; }
+.cta-l { flex: 1; min-width: 0; }
+.cta .scan { font-size: 36px; line-height: 1.35; margin-top: 36px; color: var(--ink-950); }
+.cta-r { flex: none; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.qrcard { width: 540px; height: 540px; padding: 12px; border-radius: 40px; background: #F5F7FA; box-shadow: 0 30px 70px rgba(10,18,32,.32), 0 0 0 1px rgba(10,18,32,.08); }
+.qrcard .qr { display: block; width: 100%; height: 100%; border-radius: 28px; }
+.qrurl { font-family: var(--mono); font-size: 26px; line-height: 1.2; letter-spacing: 1px; color: var(--ink-950); }
+
+/* efekti i HUD */
+#dust { z-index: 5; position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; mix-blend-mode: screen; transition: opacity .6s; }
+#stage.th-light #dust, #stage.th-sun #dust { opacity: 0; }
+#fx { z-index: 6; position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#band { position: absolute; inset: 0; background: linear-gradient(100deg, var(--sun-400), var(--sun-500)); display: none; will-change: clip-path; }
+.ring { position: absolute; border-radius: 50%; border: 12px solid var(--sun-500); box-shadow: 0 0 80px rgba(245,163,0,.65), inset 0 0 80px rgba(245,163,0,.35); will-change: transform; }
+.ring.pale { border-color: var(--sun-100); box-shadow: 0 0 80px rgba(255,243,214,.7); }
+.flip { position: absolute; margin: 0 !important; transform-origin: 0 0; will-change: transform, opacity; pointer-events: none; }
+
+#hud { z-index: 7; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; color: var(--ink-400); transition: color .5s; }
+#stage.th-light #hud { color: var(--ink-500); --logo-sun: #F5A300; }
+#stage.th-sun #hud { color: var(--ink-700); --logo-sun: #0A1220; }
+#hud .hl-l { position: absolute; left: 128px; bottom: 52px; display: flex; align-items: center; gap: 18px; font-family: var(--mono); font-size: 22px; letter-spacing: 3px; text-transform: uppercase; }
+#hudLogo { color: #FFFFFF; transition: color .5s, opacity .3s; }
+#stage.th-light #hudLogo, #stage.th-sun #hudLogo { color: var(--ink-950); }
+#hudLabel { display: inline-block; }
+#hud .hl-r { position: absolute; right: 128px; bottom: 44px; display: flex; gap: 10px; pointer-events: auto; opacity: 0; transition: opacity .4s; }
+#stage.ui #hud .hl-r, #hud .hl-r:focus-within { opacity: 1; }
+#hud button { width: 56px; height: 56px; border-radius: 28px; border: 1px solid currentColor; background: rgba(10,18,32,.35); color: inherit; font: 500 24px var(--mono); cursor: pointer; display: grid; place-items: center; }
+#hud button:hover { color: var(--sun-500); }
+#hud button:focus-visible { outline: 3px solid var(--sun-500); outline-offset: 3px; }
+#stage.th-light #hud button, #stage.th-sun #hud button { background: rgba(255,255,255,.4); }
+#hud button svg { width: 24px; height: 24px; }
+#prog { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(134,145,166,.18); }
+#prog i { display: block; height: 100%; background: var(--sun-500); transform-origin: left center; transform: scaleX(0); transition: transform .8s var(--ease-out); }
+#stage.th-sun #prog i { background: var(--ink-950); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+  #prog i { transition: none; }
+}
+</style>
+</head>
+<body>
+<div id="stage" tabindex="0" aria-roledescription="prezentacija" aria-label="Voltis, prezentacija projekta">
+
+<!-- 01 -->
+<section class="slide cover on" data-label="Voltis" data-t="zoom">
+<div class="bg"><img src="/deck/img/cover.jpg" alt="3D kadar iz dizajna Voltisa: kuća sa solarnim panelima na krovu i svijetlom linijom toka energije do stuba mreže"><div class="scrim"></div></div>
+<div class="in">
+<p class="eyebrow" data-a>Savremene tehnologije · završni ispit</p>
+<div class="brandrow" data-a><span class="logo xl" data-morph="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="ls" d="M14.18 35.54q-1.617-4.373-1.027-8.998 .59-4.625 3.255-8.451 2.664-3.826 6.797-5.984 4.133-2.158 8.795-2.158 4.662 0 8.795 2.158 4.133 2.158 6.797 5.984 2.665 3.826 3.255 8.451 .59 4.625-1.027 8.998l-17.82-14.84z"/><path class="lr" d="M5.823 45.388l24-20q.459-.382 1.02-.585 .56-.203 1.157-.203 .597 0 1.157 .203 .561 .203 1.02 .585l24 20q.519 .433 .833 1.032 .315 .599 .376 1.272 .061 .674-.14 1.319-.201 .646-.634 1.166-.433 .519-1.032 .833-.599 .315-1.272 .376-.674 .061-1.319-.14-.646-.201-1.166-.634l-24-20 2.177-2.612 2.177 2.612-24 20q-.52 .433-1.166 .634-.645 .201-1.319 .14-.673-.061-1.272-.376-.599-.314-1.032-.833-.433-.52-.634-1.166-.201-.645-.14-1.319 .061-.673 .376-1.272 .314-.599 .833-1.032z"/></svg></span><h1 class="mega">Voltis</h1></div>
+<p class="lead" data-a style="width:900px; margin-top:20px; color:var(--ink-50)">Koliko struje može dati tvoj krov?</p>
+<p class="soft" data-a style="width:900px; margin-top:10px">Procjena, praćenje i papiri za solarni krov u Crnoj Gori</p>
+<div class="who" data-a>
+<div><p class="k">Studenti</p><p>Petar Simonović 24/076</p><p>Ana Vukićević 24/136</p></div>
+<div><p class="k">Mentori</p><p>prof. dr Ivana Ognjanović</p><p>Luka Laković</p></div>
+<div><p class="k">Fakultet</p><p>FIST, Univerzitet Donja Gorica</p><p>decembar 2026.</p></div>
+</div>
+<p class="hint" data-a="fade">→ ili klik za dalje · F za puni ekran</p>
+</div>
+</section>
+
+<!-- 02 -->
+<section class="slide" data-label="Problem" data-t="iris">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Problem</p>
+<h2 data-a>Isplati li se solarna elektrana na mom krovu?</h2>
+<div class="cols">
+<div class="stack" style="width:740px; gap:32px">
+<div class="pt" data-a><h3>Niko ti to ne može reći napamet</h3><p>Odgovor zavisi od strane, nagiba, površine i sjenke baš tvog krova, a ne od prosjeka za grad.</p></div>
+<div class="pt" data-a><h3>A onda dolaze papiri</h3><p>Za priključenje kod CEDIS-a trebaju dva obrasca i prilog, sa tehničkim podacima koje vlasnik kuće nema.</p></div>
+<div class="pt" data-a><h3>I poslije ugradnje ostaje pitanje</h3><p>Radi li elektrana onoliko koliko bi trebalo?</p></div>
+</div>
+<div class="card" data-a="right" style="flex:1; padding:40px">
+<p class="k">Isti paneli, drugačiji krov</p>
+<h3 style="margin:10px 0 34px">Koliko struje daje svaka strana krova</h3>
+<div class="stack" style="gap:26px">
+<div class="row" style="align-items:center"><p style="width:160px">jug</p><div class="track" style="flex:1"><div class="fill" data-a="growx" style="width:100%"></div></div><p class="mono" style="width:110px; text-align:right" data-count="1402">1.402</p></div>
+<div class="row" style="align-items:center"><p style="width:160px">jugoistok</p><div class="track" style="flex:1"><div class="fill" data-a="growx" style="width:94.5%"></div></div><p class="mono" style="width:110px; text-align:right" data-count="1325">1.325</p></div>
+<div class="row" style="align-items:center"><p style="width:160px">istok</p><div class="track" style="flex:1"><div class="fill" data-a="growx" style="width:80.1%"></div></div><p class="mono" style="width:110px; text-align:right" data-count="1123">1.123</p></div>
+<div class="row" style="align-items:center"><p style="width:160px">sjever</p><div class="track" style="flex:1"><div class="fill dim" data-a="growx" style="width:54.7%"></div></div><p class="mono" style="width:110px; text-align:right" data-count="767">767</p></div>
+</div>
+<p style="margin-top:30px">Sjeverna strana daje <span class="hl">45 % manje</span> struje od južne.</p>
+<p class="src" style="margin-top:8px">kWh godišnje po kW panela, nagib 30° · podaci sa voltis.simonovicp.com</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 03 -->
+<section class="slide" data-label="Demo uživo" data-t="wipe">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Demo uživo</p>
+<h2 data-a>Pet koraka od adrese do struje sa krova</h2>
+<svg class="flowline" data-a="fade" width="1664" height="40" viewBox="0 0 1664 40" role="img" aria-label="Linija puta kroz pet koraka">
+<line x1="156.8" y1="20" x2="1507.2" y2="20" stroke="#2C3A55" stroke-width="3"/>
+<line data-a="draw" x1="156.8" y1="20" x2="1507.2" y2="20" stroke="#F5A300" stroke-width="3"/>
+<g fill="#F5A300"><circle cx="156.8" cy="20" r="10"/><circle cx="494.4" cy="20" r="10"/><circle cx="832" cy="20" r="10"/><circle cx="1169.6" cy="20" r="10"/><circle cx="1507.2" cy="20" r="10"/></g>
+<g class="pulse"><circle cx="156.8" cy="20" r="17" fill="#FFBE3D" opacity=".35"/><circle cx="156.8" cy="20" r="7" fill="#FFF3D6"/></g>
+</svg>
+<div class="steps">
+<div class="step" data-a><p class="no">01</p><h3>Ukucaš adresu</h3><p>ili klikneš svoju kuću na 3D mapi</p></div>
+<div class="step" data-a><p class="no">02</p><h3>Vidiš svoj krov</h3><p>površina i strana krova, bez mjerenja i merdevina</p></div>
+<div class="step" data-a><p class="no">03</p><h3>Za minut znaš</h3><p>koliko struje, koliko novca i koliko manje CO₂</p></div>
+<div class="step" data-a><p class="no">04</p><h3>Dobiješ papire</h3><p>obrasci za CEDIS, već popunjeni za tvoj krov</p></div>
+<div class="step" data-a><p class="no">05</p><h3>Pratiš proizvodnju</h3><p>svakog dana vidiš radi li elektrana kako treba</p></div>
+</div>
+<div class="row" data-a style="gap:14px; margin-top:40px; align-items:center"><p class="pill hot">sad uživo</p><p class="mono" style="font-size:30px">voltis.simonovicp.com/mapa</p></div>
+</div>
+</section>
+
+<!-- 04 -->
+<section class="slide" data-label="Zelena tranzicija" data-t="zoom">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Zelena tranzicija · ciljevi</p>
+<h2 data-a>Od Evropskog zelenog dogovora do krova u Crnoj Gori</h2>
+<div class="row" style="gap:24px; margin-top:40px">
+<div class="card goal" data-a>
+<p class="k">Evropska unija</p>
+<p class="big b2" data-count="2050" data-from="2020" data-plain>2050</p>
+<p class="gh">klimatska neutralnost</p>
+<p class="gp">Evropski zeleni dogovor; najmanje 55 % manje neto emisija do 2030. u odnosu na 1990.</p>
+</div>
+<div class="card goal" data-a>
+<p class="k">Zapadni Balkan</p>
+<p class="big b2" data-count="5">5</p>
+<p class="gh">stubova Zelene agende</p>
+<p class="gp">Sofijska deklaracija, 10.11.2020. Prvi stub: klima, energija, mobilnost. Cilj: ugljenično neutralan kontinent do 2050, zajedno sa EU.</p>
+</div>
+<div class="card goal" data-a>
+<p class="k">Crna Gora · 2030</p>
+<div class="vrow"><p class="big b2" data-count="50">50</p><p class="big b2">%</p></div>
+<p class="gh">energije iz obnovljivih izvora</p>
+<p class="gp">u bruto finalnoj potrošnji; 55 % manje emisija nego 1990. Nacionalni energetski i klimatski plan usvojen 10.12.2025.</p>
+</div>
+<div class="card goal" data-a>
+<p class="k">Ujedinjene nacije · Agenda 2030</p>
+<div class="row" style="gap:16px; margin:14px 0 12px">
+<div class="sdg s7" data-morph="sdg7"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="8"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M10.6 37.4l4.2-4.2M33.2 14.8l4.2-4.2"/></svg><b>7</b></div>
+<div class="sdg s13" data-morph="sdg13"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c-7 5-7 29 0 34M24 7c7 5 7 29 0 34"/></svg><b>13</b></div>
+</div>
+<p class="gp" style="margin-top:0"><b style="color:var(--ink-50)">Cilj 7</b>: pristupačna i čista energija. 7.2: znatno povećati udio obnovljive energije do 2030.</p>
+<p class="gp"><b style="color:var(--ink-50)">Cilj 13</b>: akcija za klimu. 13.2: klimatske mjere u nacionalnim politikama.</p>
+</div>
+</div>
+<div class="tline" data-a="fade">
+<div class="tl-base"></div><div class="tl-fill" data-a="growx"></div>
+<div class="tl-dot" style="left:0"></div><p style="left:0">2020 · Sofija</p>
+<div class="tl-dot" style="left:545px"></div><p style="left:500px">2030 · ciljevi</p>
+<div class="tl-dot" style="left:1643px"></div><p style="right:0">2050 · neutralnost</p>
+</div>
+<p class="src" data-a="fade" style="margin-top:10px">Izvori: Uredba (EU) 2021/1119 · Sofijska deklaracija, RCC, 10.11.2020. · Odluka 2022/02/MC-EnC Energetske zajednice, 15.12.2022. (CG: 50,0 % OIE, −55,0 % emisija) · Vlada CG, gov.me, 10.12.2025. · sdgs.un.org</p>
+</div>
+</section>
+
+<!-- 05 -->
+<section class="slide" data-label="Doprinos Voltisa" data-t="morph">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Zelena tranzicija · doprinos</p>
+<h2 data-a>Šta Voltis konkretno doprinosi svakom cilju</h2>
+<div class="stack" style="gap:14px; margin-top:40px">
+<div class="card crow" data-a>
+<div class="sdg s7" data-morph="sdg7"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="8"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M10.6 37.4l4.2-4.2M33.2 14.8l4.2-4.2"/></svg><b>7</b></div>
+<div class="cg"><p class="k">Cilj 7 · 50 % OIE do 2030.</p><p>Više solarnih krovova kod građana</p></div>
+<p class="arrow">→</p>
+<p class="cv">Svako može za minut da provjeri svoj krov, bez prijave.</p>
+<div class="cn"><p class="val" data-count="393662">393.662</p><p class="t24">zgrade na mapi</p></div>
+</div>
+<div class="card crow" data-a>
+<div class="sdg ico"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 24L24 9l18 15M11 21v19h26V21"/><path d="M19 40V29h10v11"/></svg></div>
+<div class="cg"><p class="k">Zakon o OIE · 82/24</p><p>Građani kao proizvođači struje</p></div>
+<p class="arrow">→</p>
+<p class="cv">Voltis ti kaže koji postupak važi: do 16 kW pojednostavljeni postupak i neto mjerenje.</p>
+<div class="cn"><div class="vrow" style="justify-content:flex-end"><p class="val" data-count="16">16</p><p class="unit">kW</p></div><p class="t24">prag pojednostavljenog postupka</p></div>
+</div>
+<div class="card crow" data-a>
+<div class="sdg s13" data-morph="sdg13"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c-7 5-7 29 0 34M24 7c7 5 7 29 0 34"/></svg><b>13</b></div>
+<div class="cg"><p class="k">Cilj 13 · 55 % manje emisija</p><p>Manje CO₂ iz struje</p></div>
+<p class="arrow">→</p>
+<p class="cv">Ušteda CO₂ stoji uz svaku procjenu. Krov iz primjera: 5.991 kWh × 0,739 kg po kWh.</p>
+<div class="cn"><div class="vrow" style="justify-content:flex-end"><p class="val" data-count="4427">4.427</p><p class="unit">kg</p></div><p class="t24">CO₂ manje godišnje</p></div>
+</div>
+<div class="card crow" data-a>
+<div class="sdg ico"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 6h15l8 8v28H13z"/><path d="M28 6v8h8M19 24h11M19 31h11"/></svg></div>
+<div class="cg"><p class="k">Zelena agenda · prvi stub</p><p>Kraći put do priključenja</p></div>
+<p class="arrow">→</p>
+<p class="cv">Papiri za CEDIS nastaju iz procjene, pa ih vlasnik ne popunjava sam.</p>
+<div class="cn"><div class="vrow" style="justify-content:flex-end"><p class="val" data-count="5">5</p><p class="unit">PDF</p></div><p class="t24">dokumenata u paketu</p></div>
+</div>
+</div>
+<p class="src" data-a="fade" style="margin-top:14px">Brojke: voltis.simonovicp.com, procjena od 11.12.2026. Faktor emisije 0,739 kg/kWh: IFI v3.2 (UNFCCC). Prag od 16 kW: Zakon o OIE (82/24), CEDIS Procedura 153-DEV.</p>
+</div>
+</section>
+
+<!-- 06 -->
+<section class="slide sun" data-label="Probaj" data-t="iris" data-origin="logo">
+<div class="bg"></div>
+<div class="in cta">
+<div class="cta-l">
+<p class="eyebrow" data-a>Probaj na svom krovu</p>
+<h1 data-a>Ukucaj adresu.<br>Za minut znaš.</h1>
+<p class="scan" data-a>Skeniraj kod telefonom i provjeri svoj krov.</p>
+<div class="row" data-a style="gap:14px; margin-top:40px"><p class="pill ink">bez prijave</p><p class="pill ink">1 do 2 minuta</p><p class="pill ink">svaki broj ima izvor</p></div>
+</div>
+<div class="cta-r" data-a="pop">
+<div class="qrcard"><svg class="qr" viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="QR kod za voltis.simonovicp.com"><rect width="37" height="37" fill="#F5F7FA"/><path d="M4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM14 4h1v1h-1zM20 4h1v1h-1zM22 4h1v1h-1zM26 4h1v1h-1zM27 4h1v1h-1zM28 4h1v1h-1zM29 4h1v1h-1zM30 4h1v1h-1zM31 4h1v1h-1zM32 4h1v1h-1zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM15 5h1v1h-1zM17 5h1v1h-1zM23 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1zM17 6h1v1h-1zM18 6h1v1h-1zM22 6h1v1h-1zM26 6h1v1h-1zM28 6h1v1h-1zM29 6h1v1h-1zM30 6h1v1h-1zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM16 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM24 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM29 7h1v1h-1zM30 7h1v1h-1zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM19 8h1v1h-1zM20 8h1v1h-1zM23 8h1v1h-1zM26 8h1v1h-1zM28 8h1v1h-1zM29 8h1v1h-1zM30 8h1v1h-1zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM17 9h1v1h-1zM24 9h1v1h-1zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM27 10h1v1h-1zM28 10h1v1h-1zM29 10h1v1h-1zM30 10h1v1h-1zM31 10h1v1h-1zM32 10h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM15 11h1v1h-1zM20 11h1v1h-1zM5 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM20 12h1v1h-1zM21 12h1v1h-1zM25 12h1v1h-1zM26 12h1v1h-1zM28 12h1v1h-1zM29 12h1v1h-1zM31 12h1v1h-1zM4 13h1v1h-1zM5 13h1v1h-1zM6 13h1v1h-1zM7 13h1v1h-1zM8 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM17 13h1v1h-1zM18 13h1v1h-1zM19 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM27 13h1v1h-1zM28 13h1v1h-1zM29 13h1v1h-1zM31 13h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM19 14h1v1h-1zM21 14h1v1h-1zM24 14h1v1h-1zM25 14h1v1h-1zM26 14h1v1h-1zM27 14h1v1h-1zM29 14h1v1h-1zM30 14h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1zM8 15h1v1h-1zM11 15h1v1h-1zM16 15h1v1h-1zM18 15h1v1h-1zM21 15h1v1h-1zM22 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM28 15h1v1h-1zM29 15h1v1h-1zM32 15h1v1h-1zM5 16h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM13 16h1v1h-1zM16 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM24 16h1v1h-1zM25 16h1v1h-1zM26 16h1v1h-1zM29 16h1v1h-1zM31 16h1v1h-1zM6 17h1v1h-1zM9 17h1v1h-1zM14 17h1v1h-1zM18 17h1v1h-1zM19 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM26 17h1v1h-1zM28 17h1v1h-1zM30 17h1v1h-1zM32 17h1v1h-1zM4 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM15 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM20 18h1v1h-1zM23 18h1v1h-1zM25 18h1v1h-1zM27 18h1v1h-1zM29 18h1v1h-1zM32 18h1v1h-1zM4 19h1v1h-1zM5 19h1v1h-1zM7 19h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM13 19h1v1h-1zM17 19h1v1h-1zM19 19h1v1h-1zM20 19h1v1h-1zM23 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM28 19h1v1h-1zM29 19h1v1h-1zM30 19h1v1h-1zM31 19h1v1h-1zM32 19h1v1h-1zM4 20h1v1h-1zM7 20h1v1h-1zM10 20h1v1h-1zM11 20h1v1h-1zM12 20h1v1h-1zM15 20h1v1h-1zM17 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM24 20h1v1h-1zM29 20h1v1h-1zM31 20h1v1h-1zM32 20h1v1h-1zM4 21h1v1h-1zM5 21h1v1h-1zM6 21h1v1h-1zM8 21h1v1h-1zM12 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM22 21h1v1h-1zM23 21h1v1h-1zM28 21h1v1h-1zM29 21h1v1h-1zM30 21h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM9 22h1v1h-1zM10 22h1v1h-1zM14 22h1v1h-1zM15 22h1v1h-1zM20 22h1v1h-1zM21 22h1v1h-1zM22 22h1v1h-1zM23 22h1v1h-1zM24 22h1v1h-1zM32 22h1v1h-1zM4 23h1v1h-1zM5 23h1v1h-1zM7 23h1v1h-1zM8 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM23 23h1v1h-1zM24 23h1v1h-1zM25 23h1v1h-1zM26 23h1v1h-1zM27 23h1v1h-1zM30 23h1v1h-1zM31 23h1v1h-1zM4 24h1v1h-1zM5 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM15 24h1v1h-1zM17 24h1v1h-1zM18 24h1v1h-1zM21 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM26 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM29 24h1v1h-1zM30 24h1v1h-1zM12 25h1v1h-1zM14 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM19 25h1v1h-1zM21 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM28 25h1v1h-1zM29 25h1v1h-1zM30 25h1v1h-1zM4 26h1v1h-1zM5 26h1v1h-1zM6 26h1v1h-1zM7 26h1v1h-1zM8 26h1v1h-1zM9 26h1v1h-1zM10 26h1v1h-1zM14 26h1v1h-1zM15 26h1v1h-1zM16 26h1v1h-1zM18 26h1v1h-1zM19 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM30 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM14 27h1v1h-1zM17 27h1v1h-1zM19 27h1v1h-1zM22 27h1v1h-1zM23 27h1v1h-1zM24 27h1v1h-1zM28 27h1v1h-1zM29 27h1v1h-1zM31 27h1v1h-1zM4 28h1v1h-1zM6 28h1v1h-1zM7 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM12 28h1v1h-1zM13 28h1v1h-1zM15 28h1v1h-1zM18 28h1v1h-1zM21 28h1v1h-1zM23 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1zM27 28h1v1h-1zM28 28h1v1h-1zM31 28h1v1h-1zM32 28h1v1h-1zM4 29h1v1h-1zM6 29h1v1h-1zM7 29h1v1h-1zM8 29h1v1h-1zM10 29h1v1h-1zM12 29h1v1h-1zM14 29h1v1h-1zM15 29h1v1h-1zM17 29h1v1h-1zM22 29h1v1h-1zM27 29h1v1h-1zM31 29h1v1h-1zM4 30h1v1h-1zM6 30h1v1h-1zM7 30h1v1h-1zM8 30h1v1h-1zM10 30h1v1h-1zM13 30h1v1h-1zM14 30h1v1h-1zM16 30h1v1h-1zM19 30h1v1h-1zM21 30h1v1h-1zM22 30h1v1h-1zM24 30h1v1h-1zM25 30h1v1h-1zM27 30h1v1h-1zM28 30h1v1h-1zM29 30h1v1h-1zM30 30h1v1h-1zM31 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h1v1h-1zM16 31h1v1h-1zM18 31h1v1h-1zM20 31h1v1h-1zM23 31h1v1h-1zM26 31h1v1h-1zM28 31h1v1h-1zM29 31h1v1h-1zM30 31h1v1h-1zM32 31h1v1h-1zM4 32h1v1h-1zM5 32h1v1h-1zM6 32h1v1h-1zM7 32h1v1h-1zM8 32h1v1h-1zM9 32h1v1h-1zM10 32h1v1h-1zM13 32h1v1h-1zM15 32h1v1h-1zM16 32h1v1h-1zM19 32h1v1h-1zM22 32h1v1h-1zM23 32h1v1h-1zM24 32h1v1h-1zM26 32h1v1h-1zM27 32h1v1h-1zM28 32h1v1h-1z" fill="#0A1220"/></svg></div>
+<p class="qrurl">voltis.simonovicp.com</p>
+</div>
+</div>
+</section>
+
+<!-- 07 -->
+<section data-reserve class="slide" data-label="Rješenje" data-t="parallax">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Rješenje</p>
+<h2 data-a>Voltis računa za tvoj krov, ne za prosjek</h2>
+<div class="cols">
+<div class="stack" style="width:700px; gap:30px">
+<p class="lead" data-a style="color:var(--ink-50)">Za tvoj krov u Crnoj Gori procjenjuje koliko struje daje, koliko štedi i za koliko se isplati.</p>
+<p class="soft" data-a>Poslije ugradnje svaki dan provjerava radi li sve kako treba.</p>
+<div class="row" data-a style="gap:14px; margin-top:6px; flex-wrap:wrap"><p class="pill">bez prijave</p><p class="pill">1 do 2 minuta</p><p class="pill hot">svaki broj ima izvor</p></div>
+</div>
+<div style="width:900px" data-depth="1">
+<div class="shot" data-a="right" style="width:900px; height:506px"><img src="/deck/img/naslovna.jpg" alt="Snimak naslovne strane Voltisa: naslov „Koliko struje može dati tvoj krov?“ pored 3D kuće u zoru"></div>
+<p class="cap" data-a="fade">voltis.simonovicp.com · radi već sada</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 08 -->
+<section data-reserve class="slide" data-label="Tvoj krov na mapi" data-t="parallax">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Korak 1 i 2 · mapa</p>
+<h2 data-a>Pronađi svoj krov na 3D mapi</h2>
+<div class="cols">
+<div style="width:600px">
+<p class="big" data-a data-count="393662">393.662</p>
+<p data-a style="margin-top:6px">zgrade u Crnoj Gori su već na mapi</p>
+<div class="stack" style="gap:16px; margin-top:32px">
+<div class="numrow" data-a><p class="no">→</p><p class="soft">Klikneš svoju kuću i Voltis već zna površinu i stranu krova</p></div>
+<div class="numrow" data-a><p class="no">→</p><p class="soft">Tamnija boja znači više struje sa istih panela</p></div>
+<div class="numrow" data-a><p class="no">→</p><p class="soft">Nema tvoje kuće? Nacrtaj krov sam</p></div>
+</div>
+</div>
+<div style="width:1000px" data-depth="1">
+<div class="shot" data-morph="frame" style="width:1000px; height:562px"><img src="/deck/img/mapa-izabrana.jpg" alt="Snimak 3D mape Voltisa u Podgorici: izabrana zgrada sa strelicom strane krova i panelom „Izabrana zgrada“ (131,76 m², jugoistok, dvovodni krov)"></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 09 -->
+<section data-reserve class="slide" data-label="Asistent" data-t="morph">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Ili bez mape</p>
+<h2 data-a>Samo odgovori na par pitanja</h2>
+<div class="cols">
+<div style="width:1000px">
+<div class="shot" data-morph="frame" style="width:1000px; height:562px"><img src="/deck/img/chat.jpg" alt="Snimak mape sa otvorenim panelom „Voltis asistent“: korak 1 od 6, upisana adresa Aerodromska 22 i ponuđena mjesta Podgorica i Berane"></div>
+</div>
+<div class="stack" style="flex:1; gap:26px">
+<div class="pt" data-a><h3>Voltis asistent te vodi</h3><p>Od adrese do procjene u šest kratkih koraka.</p></div>
+<div class="pt" data-a><h3>Pita samo ono što znaš</h3><p>Adresu, kakav je krov i koliki ti je račun za struju.</p></div>
+<div class="pt" data-a><h3>Isti rezultat</h3><p>Dobijaš istu procjenu kao na mapi.</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 10 -->
+<section data-reserve class="slide" data-label="Za minut znaš" data-t="zoom">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Korak 3 · procjena</p>
+<h2 data-a>Za minut znaš šta tvoj krov može</h2>
+<div class="cols">
+<div style="width:720px">
+<div class="vrow" style="gap:18px"><p class="big" data-morph="kwp">4,4</p><p class="unit" style="font-size:36px">kW panela</p></div>
+<p data-a style="margin-top:4px">preporuka za ovaj krov u Podgorici</p>
+<p class="soft" data-a style="margin-top:26px">Ovoliki sistem godišnje proizvede otprilike koliko domaćinstvo potroši: 6.000 kWh.</p>
+<p class="soft" data-a style="margin-top:16px">Višak ide u mrežu i računa ti se. Obračun je jednom godišnje.</p>
+<div class="row" data-a style="gap:14px; margin-top:28px"><p class="pill hot">neto mjerenje</p><p class="pill">pojednostavljeni postupak</p></div>
+</div>
+<div style="flex:1" data-depth="1">
+<div class="shot" data-morph="frame" style="width:880px; height:495px"><img src="/deck/img/rezultat.png" alt="Snimak strane „Procjena za tvoj krov“: preporučena snaga 4,4 kWp, neto mjerenje, pločice sa proizvodnjom, investicijom, uštedom, rokom povrata i uštedom CO₂"></div>
+<p class="cap" data-a="fade">Stvarna procjena sa voltis.simonovicp.com, 11.12.2026.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 11 -->
+<section data-reserve class="slide" data-label="Jedan krov u brojkama" data-t="morph">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Stvarna procjena · Podgorica, 11.12.2026.</p>
+<h2 data-a>Jedan krov, pet brojeva</h2>
+<div class="row" style="margin-top:40px">
+<div class="tile" data-a><p class="tk">Struja godišnje</p><div class="vrow"><p class="val" data-count="5991">5.991</p><p class="unit">kWh</p></div><p class="ts">skoro cijela godišnja potrošnja</p></div>
+<div class="tile" data-a><p class="tk">Ušteda godišnje</p><div class="vrow"><p class="val" data-count="614" style="color:var(--sun-500)">614</p><p class="unit">€</p></div><p class="ts">sa PDV-om</p></div>
+<div class="tile" data-a><p class="tk">Investicija</p><div class="vrow"><p class="val" data-count="5720">5.720</p><p class="unit">€</p></div><p class="ts">procjena cijene ugradnje</p></div>
+<div class="tile" data-a><p class="tk">Isplati se za</p><div class="vrow"><p class="val" data-count="9.3" data-dec="1" style="color:var(--sun-500)">9,3</p><p class="unit">god.</p></div><p class="ts">investicija ÷ ušteda</p></div>
+<div class="tile" data-a><p class="tk">Manje CO₂</p><div class="vrow"><p class="val" data-count="4427">4.427</p><p class="unit">kg</p></div><p class="ts">svake godine</p></div>
+</div>
+<div class="row" style="gap:48px; margin-top:28px; align-items:flex-start">
+<div style="width:540px">
+<div class="vrow" style="gap:18px"><p class="big" data-morph="kwp">4,4</p><p class="unit" style="font-size:36px">kW panela</p></div>
+<p data-a style="margin-top:4px">na krovu od 131,76 m², okrenutom na jugoistok</p>
+<p class="t24 soft" data-a style="margin-top:14px">Domaćinstvo troši 6.000 kWh godišnje. Podaci o suncu: PVGIS, Evropska komisija.</p>
+</div>
+<div class="card" data-a style="flex:1; padding:22px 30px 20px">
+<p class="t24 soft" style="margin-bottom:6px">Struja po mjesecima, kWh</p>
+<div class="months">
+<div class="mcol"><p class="mv">322</p><div class="bar" data-a="growy" style="height:67px"></div></div>
+<div class="mcol"><p class="mv">346</p><div class="bar" data-a="growy" style="height:72px"></div></div>
+<div class="mcol"><p class="mv">487</p><div class="bar" data-a="growy" style="height:102px"></div></div>
+<div class="mcol"><p class="mv">547</p><div class="bar" data-a="growy" style="height:114px"></div></div>
+<div class="mcol"><p class="mv">621</p><div class="bar" data-a="growy" style="height:130px"></div></div>
+<div class="mcol"><p class="mv">658</p><div class="bar" data-a="growy" style="height:137px"></div></div>
+<div class="mcol"><p class="mv">719</p><div class="bar" data-a="growy" style="height:150px"></div></div>
+<div class="mcol"><p class="mv">675</p><div class="bar" data-a="growy" style="height:141px"></div></div>
+<div class="mcol"><p class="mv">552</p><div class="bar" data-a="growy" style="height:115px"></div></div>
+<div class="mcol"><p class="mv">458</p><div class="bar" data-a="growy" style="height:96px"></div></div>
+<div class="mcol"><p class="mv">316</p><div class="bar" data-a="growy" style="height:66px"></div></div>
+<div class="mcol"><p class="mv">290</p><div class="bar" data-a="growy" style="height:61px"></div></div>
+</div>
+<div class="mlabels"><p>jan</p><p>feb</p><p>mar</p><p>apr</p><p>maj</p><p>jun</p><p>jul</p><p>avg</p><p>sep</p><p>okt</p><p>nov</p><p>dec</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 12 -->
+<section data-reserve class="slide" data-label="Gotovi papiri" data-t="curtain">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Korak 4 · papiri za CEDIS</p>
+<h2 data-a>Dobiješ popunjene papire, ne prazne obrasce</h2>
+<div class="cols" style="margin-top:40px">
+<div class="stack" style="width:720px; gap:12px">
+<div class="doc" data-a><p class="dn">01</p><div><p class="dh2">Zahtjev 153-DEV-001</p><p class="dp2">zahtjev za tehničke uslove</p></div></div>
+<div class="doc" data-a><p class="dn">02</p><div><p class="dh2">Obavještenje 153-DEV-002</p><p class="dp2">obavještenje o izgradnji</p></div></div>
+<div class="doc" data-a><p class="dn">03</p><div><p class="dh2">Prilog 1</p><p class="dp2">izjava izvođača</p></div></div>
+<div class="doc" data-a><p class="dn">04</p><div><p class="dh2">Dopis opštini</p><p class="dp2">nacrt prijave građenja</p></div></div>
+<div class="doc" data-a><p class="dn">05</p><div><p class="dh2">Koraci i rokovi</p><p class="dp2">sedam koraka do priključenja</p></div></div>
+<p data-a style="margin-top:12px">Tvoje ime, JMB i adresa <span class="hl">ne napuštaju tvoj pregledač</span>.</p>
+</div>
+<div style="flex:1" data-depth="1">
+<div class="shot" data-a="right" style="width:880px; height:495px"><img src="/deck/img/paket.png" alt="Snimak strane „Dokumentacija za priključenje“: provjera uslova za paket, podaci koje je Voltis već popunio (4,4 kW, 5.991 kWh) i koraci sa rokovima"></div>
+<p class="cap" data-a="fade">Paket važi za sisteme do 16 kW. Ne važi za zgrade sa više stanova.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 13 -->
+<section data-reserve class="slide" data-label="Praćenje" data-t="parallax">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Korak 5 · poslije ugradnje</p>
+<h2 data-a>Radi li elektrana kako treba?</h2>
+<div class="cols">
+<div class="stack" style="width:700px; gap:22px">
+<div class="numrow" data-a><div class="dot exp"></div><div class="pt"><h3>Očekivano</h3><p>Koliko bi trebalo da proizvede, po vremenskoj prognozi.</p></div></div>
+<div class="numrow" data-a><div class="dot mea"></div><div class="pt"><h3>Izmjereno</h3><p>Koliko je sunca stvarno bilo, po satelitu.</p></div></div>
+<div class="numrow" data-a><div class="dot act"></div><div class="pt"><h3>Stvarno</h3><p>Koliko je tvoja elektrana zaista dala. Upišeš sam ili učitaš fajl.</p></div></div>
+<p data-a style="margin-top:10px">Novi podaci stižu <span class="hl">svakog sata</span>. Ako stvarna proizvodnja kasni za izmjerenom, vidiš to na grafikonu.</p>
+</div>
+<div style="width:900px" data-depth="1">
+<div class="shot" data-a="right" style="width:900px; height:506px"><img src="/deck/img/pracenje.jpg" alt="Snimak poglavlja „Očekivano, izmjereno, stvarno“ na naslovnoj: grafikon javnog primjera od 3,9 kW u Podgorici sa linijama očekivane i izmjerene proizvodnje od 5.12. do 12.12, pored 3D kuće sa panelima"></div>
+<p class="cap" data-a="fade">Javni primjer na naslovnoj: krov od 3,9 kW u Podgorici, 5. do 12.12.2026. Izmjereno i očekivano po danima.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 14 -->
+<section data-reserve class="slide" data-label="Kome i zašto sad" data-t="iris" data-origin="1440,560">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Kome služi i zašto sad</p>
+<h2 data-a>Za svakog ko ima krov, baš sada</h2>
+<div class="cols">
+<div class="stack" style="width:800px; gap:14px">
+<div class="card crow" data-a style="padding:30px 32px"><div class="sdg ico"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 24L24 9l18 15M11 21v19h26V21"/><path d="M19 40V29h10v11"/></svg></div><div class="pt"><h3>Razmišljaš o solaru</h3><p style="font-size:28px">Znaš isplati li se prije prvog poziva instalateru.</p></div></div>
+<div class="card crow" data-a style="padding:30px 32px"><div class="sdg ico"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 6h15l8 8v28H13z"/><path d="M28 6v8h8M19 24h11M19 31h11"/></svg></div><div class="pt"><h3>Odlučio si se</h3><p style="font-size:28px">Papiri za CEDIS su spremni za štampu i potpis.</p></div></div>
+<div class="card crow" data-a style="padding:30px 32px"><div class="sdg ico"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 41h34M12 34V24M21 34V14M30 34V20M39 34V9"/></svg></div><div class="pt"><h3>Već imaš panele</h3><p style="font-size:28px">Svaki dan vidiš da li rade kako treba.</p></div></div>
+</div>
+<div class="card" data-a="right" style="flex:1; padding:34px 38px">
+<p class="k">Zašto baš sad</p>
+<div class="stack" style="gap:30px; margin-top:24px">
+<div class="numrow"><p class="when">2024</p><div><p class="wh">Zakon o korišćenju energije iz obnovljivih izvora</p><p class="wp">uređuje model kupca-proizvođača (Sl. list CG 82/24)</p></div></div>
+<div class="numrow"><p class="when">2025</p><div><p class="wh">CEDIS Procedura 153-DEV</p><p class="wp">pojednostavljeni postupak priključenja do 16 kW, od 25.09.2025.</p></div></div>
+<div class="numrow"><p class="when">2030</p><div><p class="wh">Cilj: 50 % energije iz obnovljivih izvora</p><p class="wp">Nacionalni energetski i klimatski plan, usvojen 10.12.2025.</p></div></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 15 -->
+<section data-reserve class="slide light" data-label="Povjerenje" data-t="wipe">
+<div class="bg"></div>
+<div class="in">
+<p class="eyebrow" data-a>Povjerenje</p>
+<h2 data-a>Svaki broj ima izvor. I pošteno o granicama.</h2>
+<div class="row" style="gap:32px; margin-top:44px">
+<div class="card" data-a="left" style="flex:1; padding:36px 40px">
+<p class="k">Odakle su podaci</p>
+<ul class="list">
+<li>Sunce i proizvodnja: PVGIS, Evropska komisija (EU JRC)</li>
+<li>Vrijeme po satima: Open-Meteo</li>
+<li>Reljef: Copernicus, program Evropske unije</li>
+<li>Zgrade: Overture Maps i OpenStreetMap</li>
+<li>Cijene i pravila: EPCG, CEDIS, Zakon o OIE</li>
+</ul>
+</div>
+<div class="card" data-a="right" style="flex:1; padding:36px 40px">
+<p class="k">Šta Voltis nije</p>
+<ul class="list">
+<li>Procjena nije ponuda ni pravni savjet</li>
+<li>Papire predaješ sam, lično u CEDIS-u</li>
+<li>Asistent je vođen razgovor, a ne vještačka inteligencija</li>
+<li>Paket papira važi za sisteme do 16 kW</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<canvas id="dust" width="1920" height="1080" aria-hidden="true"></canvas>
+<div id="fx" aria-hidden="true"><div id="band"></div></div>
+
+<div id="hud">
+<div class="hl-l"><span id="hudLogo" class="logo" data-morph="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="ls" d="M14.18 35.54q-1.617-4.373-1.027-8.998 .59-4.625 3.255-8.451 2.664-3.826 6.797-5.984 4.133-2.158 8.795-2.158 4.662 0 8.795 2.158 4.133 2.158 6.797 5.984 2.665 3.826 3.255 8.451 .59 4.625-1.027 8.998l-17.82-14.84z"/><path class="lr" d="M5.823 45.388l24-20q.459-.382 1.02-.585 .56-.203 1.157-.203 .597 0 1.157 .203 .561 .203 1.02 .585l24 20q.519 .433 .833 1.032 .315 .599 .376 1.272 .061 .674-.14 1.319-.201 .646-.634 1.166-.433 .519-1.032 .833-.599 .315-1.272 .376-.674 .061-1.319-.14-.646-.201-1.166-.634l-24-20 2.177-2.612 2.177 2.612-24 20q-.52 .433-1.166 .634-.645 .201-1.319 .14-.673-.061-1.272-.376-.599-.314-1.032-.833-.433-.52-.634-1.166-.201-.645-.14-1.319 .061-.673 .376-1.272 .314-.599 .833-1.032z"/></svg></span><span id="hudNo">01 / 06</span><span aria-hidden="true">·</span><span id="hudLabel">Voltis</span></div>
+<div class="hl-r">
+<button id="bPrev" type="button" aria-label="Prethodni slajd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button id="bNext" type="button" aria-label="Sljedeći slajd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+<button id="bFs" type="button" aria-label="Puni ekran"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+<div id="prog"><i></i></div>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const stage = document.getElementById('stage');
+  const slides = [...stage.querySelectorAll('.slide')];
+  const fx = document.getElementById('fx');
+  const band = document.getElementById('band');
+  const hudLogo = document.getElementById('hudLogo');
+  const hudNo = document.getElementById('hudNo');
+  const hudLabel = document.getElementById('hudLabel');
+  const prog = document.querySelector('#prog i');
+  const live = document.getElementById('live');
+  const RM = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const EASE = 'cubic-bezier(0.76, 0, 0.24, 1)';      // prelazi slajdova (simetričan, radi i unazad)
+  const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';  // ulazi elemenata
+  const DUR = { iris: 900, wipe: 880, zoom: 820, parallax: 860, morph: 860, curtain: 840, fade: 220 };
+  const N = slides.length;
+  const MAIN = slides.filter(x => !('reserve' in x.dataset)).length || N;  // glavni dio; ostalo su rezervni slajdovi
+  let cur = 0, scale = 1, endTx = null, entry = [], uiTimer = 0;
+
+  const pad = n => String(n).padStart(2, '0');
+  const theme = s => s.classList.contains('light') ? 'light' : s.classList.contains('sun') ? 'sun' : 'dark';
+  const ownLogo = s => s.querySelector('[data-morph="logo"]');
+
+  function fit() {
+    scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.setProperty('--s', scale);
+  }
+  function toStage(clientX, clientY) {
+    const r = stage.getBoundingClientRect();
+    return { x: (clientX - r.left) / scale, y: (clientY - r.top) / scale };
+  }
+  function rectOf(el) {
+    const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    return { x: (r.left - s.left) / scale, y: (r.top - s.top) / scale, w: r.width / scale, h: r.height / scale };
+  }
+
+  function setHud(i) {
+    const s = slides[i];
+    const res = 'reserve' in s.dataset;
+    hudNo.textContent = res ? 'Rezerva ' + pad(i + 1 - MAIN) + ' / ' + pad(N - MAIN) : pad(i + 1) + ' / ' + pad(MAIN);
+    hudLabel.textContent = s.dataset.label;
+    prog.style.transform = 'scaleX(' + (res ? 1 : (i + 1) / MAIN) + ')';
+    stage.classList.remove('th-dark', 'th-light', 'th-sun');
+    stage.classList.add('th-' + theme(s));
+    hudLogo.style.opacity = ownLogo(s) ? 0 : 1;
+    live.textContent = (res ? 'Rezervni slajd ' + (i + 1 - MAIN) + ' od ' + (N - MAIN) : 'Slajd ' + (i + 1) + ' od ' + MAIN) + ': ' + s.dataset.label;
+    slides.forEach((el, k) => el.setAttribute('aria-hidden', k === i ? 'false' : 'true'));
+    try { history.replaceState(null, '', '#s-' + (i + 1)); } catch (e) {}
+  }
+
+  /* ulazi elemenata poslije prelaza */
+  const fmt = (v, dec, plain) => {
+    let [a, b] = v.toFixed(dec).split('.');
+    if (!plain) a = a.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return b ? a + ',' + b : a;
+  };
+  function countUp(el, delay) {
+    const to = parseFloat(el.dataset.count), from = parseFloat(el.dataset.from || '0');
+    const dec = +(el.dataset.dec || 0), plain = 'plain' in el.dataset;
+    const final = el.dataset.final || (el.dataset.final = el.textContent);
+    const tok = el._tok = {};
+    el.style.minWidth = el.offsetWidth + 'px';
+    el.textContent = fmt(from, dec, plain);
+    const t0 = performance.now() + delay, D = 1400;
+    const tick = now => {
+      if (el._tok !== tok) return;
+      const p = Math.min(1, Math.max(0, (now - t0) / D));
+      el.textContent = p >= 1 ? final : fmt(from + (to - from) * (1 - Math.pow(1 - p, 4)), dec, plain);
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  const ENTRY = {
+    rise: [{ opacity: 0, transform: 'translateY(38px)' }, { opacity: 1, transform: 'none' }],
+    fade: [{ opacity: 0 }, { opacity: 1 }],
+    pop: [{ opacity: 0, transform: 'scale(0.86) translateY(24px)' }, { opacity: 1, transform: 'none' }],
+    left: [{ opacity: 0, transform: 'translateX(-80px)' }, { opacity: 1, transform: 'none' }],
+    right: [{ opacity: 0, transform: 'translateX(80px)' }, { opacity: 1, transform: 'none' }],
+    growx: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+    growy: [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }],
+  };
+  function stopEntry() {
+    entry.forEach(a => a.cancel());
+    entry = [];
+    stage.querySelectorAll('[data-count]').forEach(el => { if (el._tok) { el._tok = null; el.textContent = el.dataset.final; } });
+  }
+  function playEntry(slide, base, targets, dur) {
+    stopEntry();
+    if (RM.matches) return;
+    targets = targets || [];
+    const els = [...slide.querySelectorAll('[data-a]')];
+    const step = Math.min(75, 900 / Math.max(1, els.length));
+    els.forEach((el, i) => {
+      if (targets.some(t => el.contains(t))) {
+        entry.push(el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }], { duration: dur * 0.8, easing: 'linear', fill: 'backwards' }));
+        return;
+      }
+      const kind = el.dataset.a || 'rise', delay = base + i * step;
+      if (kind === 'draw') {
+        const len = el.getTotalLength ? el.getTotalLength() : 1407;
+        el.style.strokeDasharray = len;
+        entry.push(el.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 1500, delay, easing: EASE_OUT, fill: 'backwards' }));
+        return;
+      }
+      const grow = kind === 'growx' || kind === 'growy';
+      entry.push(el.animate(ENTRY[kind] || ENTRY.rise, { duration: grow ? 1100 : 760, delay: delay + (grow ? 140 : 0), easing: EASE_OUT, fill: 'backwards' }));
+    });
+    slide.querySelectorAll('[data-count]').forEach((el, i) => countUp(el, base + 260 + i * 90));
+  }
+
+  /* zajednički elementi: FLIP iz starog u novi položaj */
+  function morphPairs(from, to) {
+    const src = new Map();
+    from.querySelectorAll('[data-morph]').forEach(e => src.set(e.dataset.morph, e));
+    if (!src.has('logo')) src.set('logo', hudLogo);
+    const pairs = [];
+    to.querySelectorAll('[data-morph]').forEach(e => { if (src.has(e.dataset.morph)) pairs.push([src.get(e.dataset.morph), e]); });
+    if (!ownLogo(to) && src.get('logo') !== hudLogo) pairs.push([src.get('logo'), hudLogo]);
+    return pairs;
+  }
+  function flip(pair, dur, done, kind) {
+    const { a, b, ra, rb } = pair;
+    const mk = (el, r) => {
+      const c = el.cloneNode(true);
+      c.removeAttribute('id'); c.removeAttribute('data-a'); c.removeAttribute('data-morph');
+      c.classList.add('flip');
+      const cs = getComputedStyle(el);
+      c.style.cssText += ';left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px;color:' + cs.color + ';font:' + cs.font + ';letter-spacing:' + cs.letterSpacing + ';line-height:' + cs.lineHeight + ';opacity:1;--logo-sun:' + cs.getPropertyValue('--logo-sun');
+      fx.appendChild(c);
+      return c;
+    };
+    const opt = { duration: dur, easing: EASE, fill: 'both' };
+    const T = (from, to) => 'translate(' + (to.x - from.x) + 'px,' + (to.y - from.y) + 'px) scale(' + (to.w / from.w) + ',' + (to.h / from.h) + ')';
+    const anims = [], clones = [];
+    if (kind === 'iris' && b.dataset.morph === 'logo') {
+      const ca = mk(a, ra), cb = mk(b, rb); clones.push(ca, cb);
+      ca.style.transformOrigin = cb.style.transformOrigin = '50% 50%';
+      anims.push(ca.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.6)', offset: 0.4 }, { opacity: 0, transform: 'scale(0.6)' }], opt));
+      anims.push(cb.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 0, transform: 'scale(0.6)', offset: 0.55 }, { opacity: 1, transform: 'scale(1)' }], opt));
+    } else if (b.dataset.morph !== 'frame') {
+      // isti sadržaj (logo, broj, pločica): leti jedna neprozirna kopija, veća od dvije da ostane oštra
+      const bigIsA = ra.w >= rb.w, big = bigIsA ? a : b, rbig = bigIsA ? ra : rb;
+      const c = mk(big, rbig); clones.push(c);
+      anims.push(c.animate([{ transform: T(rbig, ra), color: getComputedStyle(a).color }, { transform: T(rbig, rb), color: getComputedStyle(b).color }], opt));
+    } else {
+      // okvir sa drugom slikom: stari okvir ostaje neproziran cijelim putem, nova slika se pretapa preko njega
+      const ca = mk(a, ra), cb = mk(b, rb); clones.push(ca, cb);
+      cb.style.boxShadow = 'none';
+      anims.push(ca.animate([{ transform: 'none' }, { transform: T(ra, rb) }], opt));
+      anims.push(cb.animate([{ transform: T(rb, ra), opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 1 }], opt));
+    }
+    a.style.visibility = 'hidden'; b.style.visibility = 'hidden';
+    done.push(() => { anims.forEach(x => x.cancel()); clones.forEach(c => c.remove()); a.style.visibility = ''; b.style.visibility = ''; });
+    return anims;
+  }
+
+  /* prelazi: top = slajd sa većim brojem; unazad se isti ključni kadrovi puštaju obrnuto */
+  const KF = {
+    iris(top, bottom, ctx) {
+      const { x, y } = ctx.point;
+      const R = Math.hypot(Math.max(x, 1920 - x), Math.max(y, 1080 - y)) + 40;
+      const ring = document.createElement('div');
+      ring.className = 'ring' + (theme(top) === 'sun' ? ' pale' : '');
+      ring.style.cssText = 'left:' + (x - R) + 'px;top:' + (y - R) + 'px;width:' + 2 * R + 'px;height:' + 2 * R + 'px';
+      fx.appendChild(ring); ctx.done.push(() => ring.remove());
+      return [
+        [top, [{ clipPath: 'circle(0px at ' + x + 'px ' + y + 'px)' }, { clipPath: 'circle(' + R + 'px at ' + x + 'px ' + y + 'px)' }]],
+        [top.querySelector('.in'), [{ transform: 'scale(1.09)' }, { transform: 'scale(1)' }]],
+        [bottom, [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.07)', filter: 'brightness(0.4)' }]],
+        [ring, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }]],
+      ];
+    },
+    wipe(top, bottom, ctx) {
+      band.style.display = 'block'; ctx.done.push(() => { band.style.display = 'none'; });
+      return [
+        [band, [{ clipPath: 'polygon(-38% 0%, 0% 0%, -20% 100%, -58% 100%)' }, { clipPath: 'polygon(118% 0%, 156% 0%, 136% 100%, 98% 100%)' }]],
+        [top, [{ clipPath: 'polygon(0% 0%, -19% 0%, -39% 100%, 0% 100%)' }, { clipPath: 'polygon(0% 0%, 137% 0%, 117% 100%, 0% 100%)' }]],
+        [top.querySelector('.in'), [{ transform: 'translateX(-110px)' }, { transform: 'translateX(0px)' }]],
+        [bottom, [{ transform: 'translateX(0px)', filter: 'brightness(1)' }, { transform: 'translateX(90px)', filter: 'brightness(0.55)' }]],
+      ];
+    },
+    zoom(top, bottom) {
+      return [
+        [top, [{ opacity: 0, transform: 'scale(0.82)', filter: 'blur(18px)' }, { opacity: 1, offset: 0.7 }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }]],
+        [bottom, [{ opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }, { opacity: 0, offset: 0.75 }, { opacity: 0, transform: 'scale(1.28)', filter: 'blur(18px)' }]],
+      ];
+    },
+    parallax(top, bottom) {
+      const out = [
+        [top, [{ transform: 'translateX(100%)' }, { transform: 'translateX(0%)' }]],
+        [top.querySelector('.bg'), [{ transform: 'translateX(-38%)' }, { transform: 'translateX(0%)' }]],
+        [top.querySelector('.in'), [{ transform: 'translateX(14%)' }, { transform: 'translateX(0%)' }]],
+        [bottom, [{ transform: 'translateX(0%)', filter: 'brightness(1)' }, { transform: 'translateX(-30%)', filter: 'brightness(0.4)' }]],
+        [bottom.querySelector('.in'), [{ transform: 'translateX(0%)' }, { transform: 'translateX(-10%)' }]],
+      ];
+      top.querySelectorAll('[data-depth]').forEach(el => out.push([el, [{ transform: 'translateX(260px)' }, { transform: 'translateX(0px)' }]]));
+      return out;
+    },
+    morph(top, bottom) {
+      return [
+        // linearno po vremenu: stari sadržaj nestane dok zajednički element tek kreće, novi stiže kad on slijeće
+        [top, [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1, offset: 0.85 }, { opacity: 1 }], { easing: 'linear' }],
+        [bottom.querySelector('.in'), [{ opacity: 1, transform: 'translateY(0px)' }, { opacity: 0, transform: 'translateY(-28px)', offset: 0.3 }, { opacity: 0, transform: 'translateY(-28px)' }], { easing: 'linear' }],
+      ];
+    },
+    curtain(top, bottom) {
+      return [
+        [top, [{ clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)' }]],
+        [top.querySelector('.in'), [{ transform: 'translateY(180px)' }, { transform: 'translateY(0px)' }]],
+        [bottom, [{ transform: 'translateY(0%)', filter: 'brightness(1)' }, { transform: 'translateY(-14%)', filter: 'brightness(0.45)' }]],
+      ];
+    },
+    fade(top) { return [[top, [{ opacity: 0 }, { opacity: 1 }]]]; },
+  };
+
+  function irisPoint(top, bottom, fwd, point) {
+    if (point) return point;
+    const o = top.dataset.origin;
+    const logoEl = ownLogo(bottom) || (o === 'logo' ? hudLogo : null);
+    if (logoEl) { const r = rectOf(logoEl); return { x: r.x + r.w / 2, y: r.y + r.h * 0.4 }; }
+    if (o && o.includes(',')) { const [x, y] = o.split(',').map(Number); return { x, y }; }
+    const r = rectOf(hudLogo); return { x: r.x + r.w / 2, y: r.y + r.h * 0.4 };
+  }
+
+  function go(to, opts) {
+    opts = opts || {};
+    to = Math.max(0, Math.min(N - 1, to));
+    if (to === cur) return;
+    if (endTx) endTx();
+    const from = cur, fwd = to > from;
+    const A = slides[from], B = slides[to];
+    const top = fwd ? B : A, bottom = fwd ? A : B;
+    let kind = Math.abs(to - from) === 1 ? (top.dataset.t || 'zoom') : 'zoom';
+    if (RM.matches) kind = 'fade';
+    const dur = DUR[kind];
+    const done = [];
+    stopEntry();
+
+    B.classList.add('on');
+    A.style.zIndex = fwd ? 1 : 2; B.style.zIndex = fwd ? 2 : 1;
+    A.classList.add('tx'); B.classList.add('tx');
+
+    // mjeri se prije bilo kakve transformacije slajdova, inače cilj morpha dobije pogrešan položaj
+    const pairs = RM.matches ? [] : morphPairs(A, B).map(([a, b]) => ({ a, b, ra: rectOf(a), rb: rectOf(b) }));
+    const ctx = { done, point: null };
+    if (kind === 'iris') ctx.point = irisPoint(top, bottom, fwd, opts.point);
+    const specs = KF[kind](top, bottom, ctx);
+    const anims = specs.filter(s => s[0]).map(([el, kf, o]) => el.animate(kf, Object.assign({ duration: dur, easing: EASE, fill: 'both', direction: fwd ? 'normal' : 'reverse' }, o || {})));
+    pairs.forEach(pr => anims.push(...flip(pr, dur, done, kind)));
+
+    cur = to;
+    const hudT = setTimeout(() => setHud(to), RM.matches ? 0 : dur * 0.35);
+    playEntry(B, RM.matches ? 0 : dur * 0.5, pairs.map(pr => pr.b), dur);
+
+    let ended = false;
+    endTx = () => {
+      if (ended) return; ended = true; endTx = null;
+      clearTimeout(hudT); setHud(to);
+      A.classList.remove('on', 'tx'); B.classList.remove('tx');
+      A.style.zIndex = ''; B.style.zIndex = '';
+      anims.forEach(a => a.cancel());
+      done.forEach(f => f());
+    };
+    const mine = endTx;
+    Promise.all(anims.map(a => a.finished)).then(() => { if (endTx === mine) mine(); }, () => {});
+  }
+  const next = o => go(cur + 1, o), prev = o => go(cur - 1, o);
+
+  /* navigacija */
+  function showUi() { stage.classList.add('ui'); clearTimeout(uiTimer); uiTimer = setTimeout(() => stage.classList.remove('ui'), 2600); }
+  function fullscreen() {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    } catch (e) {}
+  }
+  window.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown' || k === ' ' || k === 'Enter') { if (document.activeElement && document.activeElement.closest('a,button') && (k === ' ' || k === 'Enter')) return; e.preventDefault(); next(); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp' || k === 'Backspace') { e.preventDefault(); prev(); }
+    else if (k === 'Home') { e.preventDefault(); go(0); }
+    else if (k === 'End') { e.preventDefault(); go(cur < MAIN - 1 ? MAIN - 1 : N - 1); }
+    else if (k === 'f' || k === 'F') fullscreen();
+  });
+  let swiped = false;
+  stage.addEventListener('click', e => {
+    if (swiped) { swiped = false; return; }
+    if (e.target.closest('a,button')) return;
+    const p = toStage(e.clientX, e.clientY);
+    if (p.x < 1920 * 0.2) prev({ point: p }); else next({ point: p });
+  });
+  let t0 = null;
+  stage.addEventListener('touchstart', e => { const t = e.changedTouches[0]; t0 = { x: t.clientX, y: t.clientY }; }, { passive: true });
+  stage.addEventListener('touchend', e => {
+    if (!t0) return;
+    const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y; t0 = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped = true; setTimeout(() => { swiped = false; }, 400); if (dx < 0) next(); else prev(); }
+  }, { passive: true });
+  document.getElementById('bPrev').addEventListener('click', () => prev());
+  document.getElementById('bNext').addEventListener('click', () => next());
+  const bFs = document.getElementById('bFs');
+  if (!document.fullscreenEnabled) { bFs.hidden = true; const h = document.querySelector('.hint'); if (h) h.textContent = '→ ili klik za dalje'; }
+  bFs.addEventListener('click', fullscreen);
+  window.addEventListener('mousemove', showUi, { passive: true });
+  window.addEventListener('resize', fit);
+  window.addEventListener('hashchange', () => { const m = /^#s-(\d+)$/.exec(location.hash); if (m) go(+m[1] - 1); });
+
+  /* pozadina: spora prašina svjetla preko tamnih slajdova */
+  const cv = document.getElementById('dust'), c2 = cv.getContext('2d');
+  const P = Array.from({ length: 64 }, () => ({ x: Math.random() * 1920, y: Math.random() * 1080, r: 0.8 + Math.random() * 2.4, vx: 0.04 + Math.random() * 0.12, vy: -(0.03 + Math.random() * 0.1), a: 0.12 + Math.random() * 0.34, ph: Math.random() * 6.28 }));
+  function dust(t) {
+    c2.clearRect(0, 0, 1920, 1080);
+    c2.fillStyle = '#FFE3A3';
+    for (const p of P) {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x > 1930) p.x = -10; if (p.y < -10) p.y = 1090;
+      c2.globalAlpha = p.a * (0.6 + 0.4 * Math.sin(t / 1600 + p.ph));
+      c2.beginPath(); c2.arc(p.x, p.y, p.r, 0, 6.283); c2.fill();
+    }
+    if (!RM.matches && !document.hidden) requestAnimationFrame(dust);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !RM.matches) requestAnimationFrame(dust); });
+
+  /* start */
+  fit();
+  const m = /^#s-(\d+)$/.exec(location.hash);
+  if (m) { const i = Math.max(0, Math.min(N - 1, +m[1] - 1)); slides[0].classList.remove('on'); slides[i].classList.add('on'); cur = i; }
+  setHud(cur);
+  requestAnimationFrame(dust);
+  playEntry(slides[cur], 150);
+  try { stage.focus({ preventScroll: true }); } catch (e) {}
+  window.__deck = { go, next, prev, get cur() { return cur; }, n: N, end() { if (endTx) endTx(); } };
+})();
+</script>
+</body>
+</html>

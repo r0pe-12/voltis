@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /*
 |--------------------------------------------------------------------------
@@ -43,3 +44,13 @@ Route::get('/dokumentacija/{assessment}', fn (string $assessment): Response => I
 ]))->name('pack');
 
 Route::inertia('/izvori', 'sources/index')->name('sources');
+
+/*
+| The exam presentation is a self-contained static page (public/deck). It is
+| served here, not from a public/prezentacija directory, because nginx would
+| answer a directory of that name with 403 (index index.php).
+*/
+Route::get('/prezentacija', fn (): BinaryFileResponse => response()->file(
+    public_path('deck/index.html'),
+    ['Content-Type' => 'text/html; charset=UTF-8'],
+))->name('presentation');
