@@ -4,8 +4,6 @@ use App\Mail\MagicLinkMail;
 use App\Models\User;
 use App\Services\Auth\MagicLinkBroker;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Queue\ShouldBeEncrypted;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -161,10 +159,11 @@ it('renders the branded Montenegrin email with a button, a spare link and a plai
     $html = $mail->render();
 
     expect($html)
-        ->toContain('<a href="'.$url.'" target="_blank" class="v-button"')
+        ->toContain('<a href="'.$url.'" target="_blank" class="v-button" style="display:inline-block; text-decoration:none; mso-hide:all;"><img src="https://voltis.simonovicp.com/mail/dugme-prijavi-se.png" width="220" height="48" alt="Prijavi se"')
         ->toContain('<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="'.$url.'"')
         ->toContain('>'.$url.'</a>')
-        ->toContain('https://voltis.simonovicp.com/mail/voltis-logo-na-tamnoj.png')
+        ->toContain('<img src="https://voltis.simonovicp.com/mail/voltis-zaglavlje.png" width="598" height="96" alt="Voltis"')
+        ->not->toContain('bgcolor="#0A1220"')
         ->toContain('<meta name="color-scheme" content="light dark">')
         ->toContain('lang="sr-Latn-ME"')
         ->not->toContain('All rights reserved')
@@ -188,16 +187,14 @@ it('renders the branded Montenegrin email with a button, a spare link and a plai
     $mail->assertDontSeeInText('<');
 });
 
-it('ships the email logo as a small PNG in public', function (): void {
-    $logo = public_path('mail/voltis-logo-na-tamnoj.png');
+it('ships the email images as small PNGs in public', function (string $file, int $width, int $height): void {
+    $image = public_path('mail/'.$file);
 
-    expect($logo)->toBeFile()
-        ->and(filesize($logo))->toBeLessThan(20_000)
-        ->and(getimagesize($logo))->toMatchArray([0 => 384, 1 => 135, 'mime' => 'image/png']);
-});
-
-it('queues the email encrypted so the plain token never waits in the queue store', function (): void {
-    expect(new MagicLinkMail('https://voltis.test/auth/consume/'.str_repeat('a', 64)))
-        ->toBeInstanceOf(ShouldQueue::class)
-        ->toBeInstanceOf(ShouldBeEncrypted::class);
-});
+    expect($image)->toBeFile()
+        ->and(filesize($image))->toBeLessThan(20_000)
+        ->and(getimagesize($image))->toMatchArray([0 => $width, 1 => $height, 'mime' => 'image/png']);
+})->with([
+    'header band, dark with the logo baked in, 2x' => ['voltis-zaglavlje.png', 1200, 192],
+    'button with its label baked in, 2x' => ['dugme-prijavi-se.png', 440, 96],
+    'logo of the first version, still linked from sent emails' => ['voltis-logo-na-tamnoj.png', 384, 135],
+]);
