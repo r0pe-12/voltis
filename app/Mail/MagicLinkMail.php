@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Services\Auth\MagicLinkBroker;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -11,8 +12,9 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * The email with the one-time sign-in link. The queued payload carries the
- * plain token, so it is encrypted while it waits in the queue.
+ * The email with the one-time sign-in link, as branded HTML (mail.layout) with
+ * a plain-text alternative. The queued payload carries the plain token, so it
+ * is encrypted while it waits in the queue.
  */
 final class MagicLinkMail extends Mailable implements ShouldBeEncrypted, ShouldQueue
 {
@@ -33,7 +35,9 @@ final class MagicLinkMail extends Mailable implements ShouldBeEncrypted, ShouldQ
     public function content(): Content
     {
         return new Content(
-            markdown: 'mail.magic-link',
+            view: 'mail.magic-link',
+            text: 'mail.magic-link-text',
+            with: ['minutes' => MagicLinkBroker::TTL_MINUTES],
         );
     }
 }

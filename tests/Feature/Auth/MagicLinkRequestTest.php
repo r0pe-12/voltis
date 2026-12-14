@@ -154,6 +154,48 @@ it('writes the link into the email', function (): void {
     $mail->assertSeeInText($url);
 });
 
+it('renders the branded Montenegrin email with a button, a spare link and a plain-text part', function (): void {
+    config()->set('app.url', 'https://voltis.simonovicp.com');
+    $url = 'https://voltis.simonovicp.com/auth/consume/'.str_repeat('b', 64).'?assessment=0196f0aa-1111-7222-8333-444455556666';
+    $mail = new MagicLinkMail($url);
+    $html = $mail->render();
+
+    expect($html)
+        ->toContain('<a href="'.$url.'" target="_blank" class="v-button"')
+        ->toContain('<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="'.$url.'"')
+        ->toContain('>'.$url.'</a>')
+        ->toContain('https://voltis.simonovicp.com/mail/voltis-logo-na-tamnoj.png')
+        ->toContain('<meta name="color-scheme" content="light dark">')
+        ->toContain('lang="sr-Latn-ME"')
+        ->not->toContain('All rights reserved')
+        ->not->toContain('—');
+
+    $mail->assertSeeInOrderInHtml([
+        'Jedan klik i u nalogu si. Link važi 15 minuta.',
+        'Prijavi se na Voltis',
+        'Lozinka ti ne treba.',
+        'Dugme ne radi? Kopiraj ovaj link u pregledač:',
+        'Ako nisi tražio prijavu, ignoriši ovaj mail.',
+        'voltis.simonovicp.com',
+    ]);
+    $mail->assertSeeInOrderInText([
+        'Prijavi se na Voltis',
+        $url,
+        'Link važi 15 minuta i može se iskoristiti jednom.',
+        'Ako nisi tražio prijavu, ignoriši ovaj mail.',
+        'https://voltis.simonovicp.com',
+    ]);
+    $mail->assertDontSeeInText('<');
+});
+
+it('ships the email logo as a small PNG in public', function (): void {
+    $logo = public_path('mail/voltis-logo-na-tamnoj.png');
+
+    expect($logo)->toBeFile()
+        ->and(filesize($logo))->toBeLessThan(20_000)
+        ->and(getimagesize($logo))->toMatchArray([0 => 384, 1 => 135, 'mime' => 'image/png']);
+});
+
 it('queues the email encrypted so the plain token never waits in the queue store', function (): void {
     expect(new MagicLinkMail('https://voltis.test/auth/consume/'.str_repeat('a', 64)))
         ->toBeInstanceOf(ShouldQueue::class)

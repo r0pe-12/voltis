@@ -1,15 +1,45 @@
-<x-mail::message>
-Zdravo,
+@extends('mail.layout')
 
-klikni na dugme da se prijaviš na Voltis.
+@section('title', 'Link za prijavu na Voltis')
 
-<x-mail::button :url="$url">
-Prijavi se
-</x-mail::button>
+@section('preheader', "Jedan klik i u nalogu si. Link važi {$minutes} minuta.")
 
-Link važi 15 minuta i može se iskoristiti jednom.
+@section('content')
+                        <p class="v-eyebrow" style="margin:0 0 12px; font-size:12px; line-height:16px; font-weight:600; letter-spacing:1.2px; text-transform:uppercase; color:#8F5200;">Prijava</p>
+                        <h1 class="v-h1" style="margin:0 0 16px; font-family:'Bricolage Grotesque', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:28px; line-height:34px; font-weight:600; letter-spacing:-0.3px; color:#0A1220;">Prijavi se na Voltis</h1>
+                        <p class="v-text" style="margin:0 0 28px; font-size:16px; line-height:26px; color:#44526D;">Klikni na dugme i u svom si nalogu. Lozinka ti ne treba.</p>
 
-Ako ovu poruku ne očekuješ, slobodno je zanemari — bez klika na link niko ne može da se prijavi tvojim emailom.
+                        <table role="presentation" class="v-button-wrap" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">
+                            <tr>
+                                <td align="center" style="border-radius:10px;">
+                                    <!--[if mso]>
+                                    <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{ $url }}" style="height:50px; v-text-anchor:middle; width:220px;" arcsize="20%" stroke="f" fillcolor="#F5A300">
+                                    <w:anchorlock/>
+                                    <center style="color:#0A1220; font-family:'Segoe UI', Arial, sans-serif; font-size:16px; font-weight:bold;">Prijavi se</center>
+                                    </v:roundrect>
+                                    <![endif]-->
+                                    <!--[if !mso]><!-- -->
+                                    <a href="{{ $url }}" target="_blank" class="v-button" style="display:inline-block; padding:14px 40px; background-color:#F5A300; border-radius:10px; font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:16px; line-height:22px; font-weight:600; color:#0A1220; text-align:center; text-decoration:none; -webkit-text-size-adjust:none; mso-hide:all;">Prijavi se</a>
+                                    <!--<![endif]-->
+                                </td>
+                            </tr>
+                        </table>
 
-Voltis
-</x-mail::message>
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:0 0 28px;">
+                            <tr>
+                                <td bgcolor="#F5A300" width="3" style="width:3px; background-color:#F5A300; font-size:0; line-height:0;">&nbsp;</td>
+                                <td class="v-note" bgcolor="#FFF3D6" style="background-color:#FFF3D6; padding:12px 16px; font-size:14px; line-height:22px; font-weight:500; color:#0A1220;">Link važi {{ $minutes }} minuta i može se iskoristiti jednom.</td>
+                            </tr>
+                        </table>
+
+                        <p class="v-muted" style="margin:0 0 6px; font-size:13px; line-height:20px; color:#5A6781;">Dugme ne radi? Kopiraj ovaj link u pregledač:</p>
+                        <p style="margin:0 0 28px; font-family:'IBM Plex Mono', ui-monospace, Menlo, Consolas, 'Courier New', monospace; font-size:12px; line-height:19px; word-break:break-all; overflow-wrap:anywhere;"><a href="{{ $url }}" target="_blank" class="v-link" style="color:#8F5200; text-decoration:underline; word-break:break-all;">{{ $url }}</a></p>
+
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
+                            <tr>
+                                <td class="v-rule v-muted" style="border-top:1px solid #D8DEE7; padding-top:20px; font-size:13px; line-height:20px; color:#5A6781;">Ako nisi tražio prijavu, ignoriši ovaj mail. Bez klika na link niko ne može ući u tvoj nalog.</td>
+                            </tr>
+                        </table>
+@endsection
+
+@section('reason', 'Ovaj mail je stigao jer je neko upisao tvoju adresu na stranici za prijavu.')
