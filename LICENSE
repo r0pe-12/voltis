@@ -1,0 +1,56 @@
+Voltis - Proprietary License (All Rights Reserved)
+
+Copyright (c) 2026 Petar Simonović and Ana Vukićević. All rights reserved.
+
+This repository is public so that it can be viewed and evaluated. It is NOT
+open source.
+
+1. What is covered
+   "The Work" means the Voltis source code, design, texts, images, documentation
+   and presentation in this repository, in every version. This includes every
+   commit in the repository's history, starting with the first one, also where
+   the commit was made before this file was added.
+
+2. What you may do
+   You may view the Work on GitHub. Teachers and examiners of the University of
+   Donja Gorica may also download and run it, only to evaluate it as a student
+   project. Rights that GitHub's Terms of Service give to GitHub users remain
+   as stated there.
+
+3. What you may not do without prior written permission of the copyright holders
+   - use the Work, or any part of it, in another product, service or project,
+     commercial or not;
+   - copy, modify, publish, distribute, sublicense, sell or host it;
+   - submit it, or any part of it, as your own work, including as school or
+     university work;
+   - use it to train or fine-tune machine learning models;
+   - use the Voltis name or logo.
+
+4. Third-party material
+   This license does not cover, and does not limit, material that belongs to
+   others. Open source libraries, the Laravel starter kit this project was
+   created from, fonts, map data, satellite data and other datasets stay under
+   their own licenses and terms.
+
+5. Earlier "MIT" entry
+   Earlier versions of composer.json contained "license": "MIT". That entry came
+   with the Laravel starter kit and refers to the starter kit. It was not meant
+   as a license for the Work.
+
+6. No warranty
+   The Work is provided "as is", without warranty of any kind. To the extent
+   permitted by law, the copyright holders are not liable for any damage that
+   arises from it. Solar, financial and legal figures it shows are estimates,
+   not advice.
+
+To ask for permission, open an issue at https://github.com/r0pe-12/voltis.
+
+--------------------------------------------------------------------------------
+
+Sažetak na crnogorskom (mjerodavan je engleski tekst iznad)
+
+Sva prava zadržana. Repozitorijum je javan samo radi uvida i ocjenjivanja. Bez
+prethodne pisane dozvole autora nije dozvoljeno korišćenje, kopiranje, izmjena,
+objavljivanje, prodaja niti predaja ovog rada, ili njegovog dijela, kao svog.
+Ovo važi za sve verzije, od prvog commita. Biblioteke, fontovi i podaci trećih
+strana ostaju pod svojim licencama.
